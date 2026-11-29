@@ -993,7 +993,8 @@ bool vr_persp_offset(float *x, float *y) {
 //
 // The stamina wheel (its caller, 1.9.0 main+0xe1ad80, asks for a spot 1.8 m above Link's feet): in first person that is
 // in his head, by the eye, and the wheel went anywhere. It stays under the hearts there, as BetterVR's
-// hook_FixStaminaGaugeScreenPosition (layout -482, +170)
+// hook_FixStaminaGaugeScreenPosition (layout -482, +170), but further right: there it sat on the champions' abilities
+// (Mipha's Grace and its count) under the rune and the d-pad, which a save past the Divine Beasts shows (2026-11-28)
 #define VR_UI_STAMINA 0x7000e1ad80ull
 void vr_ui_project(float *xy, uint64_t caller, const float *half) {
     static int on = -1;
@@ -1004,7 +1005,7 @@ void vr_ui_project(float *xy, uint64_t caller, const float *half) {
         bool fp = c.fp_now;
         if (fp) c.ui_stamina++;
         pthread_mutex_unlock(&lock);
-        if (fp && half && half[0] > 1 && half[1] > 1) xy[0] = -482.0f / half[0], xy[1] = 170.0f / half[1];
+        if (fp && half && half[0] > 1 && half[1] > 1) xy[0] = -400.0f / half[0], xy[1] = 170.0f / half[1];
         return;
     }
     extern bool vr_hud_panel(float *dist, float *w, float *aspect);

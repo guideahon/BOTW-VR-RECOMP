@@ -111,9 +111,32 @@ static int row(const char *label, const std::string &value, bool changed, const 
     ImU32 label_col = off ? IM_COL32(110, 110, 102, 255) : IM_COL32(240, 236, 224, 255);  // (greyed out: clearly dim)
     dl->AddText(ImVec2(p.x + pad, ty), label_col, t.c_str());
     float right = p.x + w - pad;  // (the value's right edge)
+    // a value too long for the room the label leaves is drawn smaller, down to 80%, then cut with "...": it went over
+    // the label ("Multiview (faster, experimental) (needs Experimental features)" over RENDERING, 2026-11-29)
+    std::string shown = value;
+    float vfs = fs;
+    if (!value.empty()) {
+        float room = right - (p.x + pad + ImGui::CalcTextSize(t.c_str()).x + fs * 0.8f) -
+                     (arrows || drop ? fs * (0.42f * 2 + 0.55f * 2) : 0);
+        float full = ImGui::CalcTextSize(value.c_str()).x;
+        if (full > room && room > fs) {
+            vfs = fs * std::max(0.8f, room / full);
+            auto width = [&](const std::string &s) { return ImGui::CalcTextSize(s.c_str()).x * vfs / fs; };
+            if (width(shown) > room) {
+                const char *dots = "...";  // (the menu fonts have no "…")
+                while (!shown.empty() && width(shown + dots) > room) {
+                    shown.pop_back();
+                    while (!shown.empty() && ((unsigned char)shown.back() & 0xC0) == 0x80) shown.pop_back();  // (UTF-8)
+                }
+                while (!shown.empty() && (shown.back() == ' ' || shown.back() == '(')) shown.pop_back();
+                shown += dots;
+            }
+        }
+    }
+    float vw_shown = ImGui::CalcTextSize(shown.c_str()).x * vfs / fs;
     if (arrows && !value.empty()) {  // ◀ value ▶, drawn (the fonts have no arrow glyphs); a click on one steps
         float aw = fs * 0.42f, gap = fs * 0.55f, cy = ty + fs * 0.52f;
-        float rx = right - aw, lx = rx - gap - ImGui::CalcTextSize(value.c_str()).x - gap - aw;
+        float rx = right - aw, lx = rx - gap - vw_shown - gap - aw;
         ImU32 ac = off ? IM_COL32(110, 110, 100, 255) : hov || foc ? kGold : IM_COL32(170, 170, 160, 255);
         dl->AddTriangleFilled(ImVec2(lx, cy), ImVec2(lx + aw, cy - aw * 0.75f), ImVec2(lx + aw, cy + aw * 0.75f), ac);
         dl->AddTriangleFilled(ImVec2(rx + aw, cy), ImVec2(rx, cy - aw * 0.75f), ImVec2(rx, cy + aw * 0.75f), ac);
@@ -126,7 +149,7 @@ static int row(const char *label, const std::string &value, bool changed, const 
     }
     if (drop && !value.empty()) {  // [ value  ▼ ], drawn like arrows above
         float aw = fs * 0.42f, gap = fs * 0.55f, cy = ty + fs * 0.52f;
-        float vw = ImGui::CalcTextSize(value.c_str()).x, bx0 = right - aw - gap * 2 - vw - gap;
+        float vw = vw_shown, bx0 = right - aw - gap * 2 - vw - gap;
         ImU32 ac = off ? IM_COL32(110, 110, 100, 255) : hov || foc ? kGold : IM_COL32(170, 170, 160, 255);
         dl->AddRectFilled(ImVec2(bx0, p.y + h * 0.14f), ImVec2(right + gap * 0.4f, p.y + h * 0.86f), IM_COL32(0, 0, 0, 70),
                           r * 0.6f);
@@ -138,9 +161,10 @@ static int row(const char *label, const std::string &value, bool changed, const 
         if (step == 1 || step == -1) step = 0;
     }
     if (!value.empty()) {
-        float vw = ImGui::CalcTextSize(value.c_str()).x, vx = right - vw;
-        dl->AddText(ImVec2(vx, ty), dim ? IM_COL32(110, 110, 102, 255) : changed ? IM_COL32(255, 255, 255, 255)
-                                                                                 : IM_COL32(205, 205, 195, 255), value.c_str());
+        float vx = right - vw_shown;
+        dl->AddText(ImGui::GetFont(), vfs, ImVec2(vx, ty + (fs - vfs) * 0.5f),
+                    dim ? IM_COL32(110, 110, 102, 255) : changed ? IM_COL32(255, 255, 255, 255) : IM_COL32(205, 205, 195, 255),
+                    shown.c_str());
     }
     ImGui::PopID();
     return step;

@@ -383,6 +383,8 @@ const char *const k_vr_guide[] = {"When a hand is near", "Off", "Always"};
 const char *const k_vr_comfort[] = {"Gentle (new to VR)", "Balanced", "Immersive (VR veterans)", "Custom"};
 const char *const k_vr_render[] = {"Automatic (recommended)", "Stereo (most compatible)", "Multiview (faster, experimental)",
                                    "Mono (same picture in each eye)"};
+// (the same, short: with "after a restart" after it the long name did not fit the row, 2026-11-29)
+const char *const k_vr_render_short[] = {"Automatic", "Stereo", "Multiview", "Mono"};
 constexpr int k_vr_deadzone[] = {5, 8, 12, 16, 20, 25, 30};       // %
 // BetterVR's comfort presets (imgui_menus.cpp kComfortPresets): turning, the vignette, cutscenes' black bars, the
 // bow's arc, one hit per swing ({turn, snap degrees, vignette, bars, arc, one hit (0 on)})
@@ -434,7 +436,10 @@ static bool vr_page_as_in_vr(void) {
     const char *live = getenv("SAVAGEWIND_LIVE"), *vr = getenv("SAVAGEWIND_LIVE_VR");
     return live && *live == '1' && !(vr && (!strcmp(vr, "0") || !strcmp(vr, "off")));
 }
-static const int k_vr_eye_res[] = {1080, 1440, 1800, 2160};
+// (2026-11-29: 1080 to 2160 only was too few; 1440 stays the default, so its index is the row's default)
+static const int k_vr_eye_res[] = {720, 900, 1080, 1200, 1320, 1440, 1560, 1680, 1800, 1920, 2040, 2160, 2400, 2640, 2880,
+                                   3240, 3600};
+static const int k_vr_eye_res_default = 5;   // (1440)
 
 void build_vr_items(std::vector<Item> &v) {
     // In VR the headset sets the window's shape, the frame rate (its refresh) and the field of view, and the window is
@@ -504,7 +509,7 @@ void build_vr_items(std::vector<Item> &v) {
                        [](const Item &, int x) {
                            g_settings.vr[VR_OPT_EYE_RES] = k_vr_eye_res[x] == 1440 ? 0 : k_vr_eye_res[x];   // (applied live: xr_vulkan.c)
                        },
-                       0);
+                       k_vr_eye_res_default);
     v.push_back(eyes);
     Item world_scale = choice(P_VR, "World scale", "How physical head movement maps into the game world. 100% keeps the current 1:1 scale.",
                               [](const Item &) { return N(k_vr_world_scale); },
@@ -572,9 +577,16 @@ void build_vr_items(std::vector<Item> &v) {
         static char b[4][200];
         static int k;
         char *o = b[k++ & 3];
-        snprintf(o, sizeof b[0], "%s (%s)", tr(k_vr_render[x]),
+        snprintf(o, sizeof b[0], "%s (%s)", tr(k_vr_render_short[x]),
                  locked ? tr("needs Experimental features") : tr("after a restart"));
         return (const char *)o;
+    };
+    // picking Multiview is the player asking for the experimental path: Experimental features goes on with it. Off, the
+    // choice drew Stereo, and a tester compared that with Mono thinking it was Multiview (2026-11-29). Experimental
+    // features stays the gate for what picks Multiview by itself (Automatic)
+    render.set = [](const Item &i, int x) {
+        g_settings.vr[i.arg] = x;
+        if (x == 2) g_settings.vr[VR_OPT_EXPERIMENTAL] = 1;
     };
     v.push_back(render);
     v.push_back(vr_toggle("Hide the window on the monitor", "While the headset shows the game, its window on the "
@@ -759,7 +771,7 @@ void build_vr_items(std::vector<Item> &v) {
     af.label = [](const Item &, int x) { return tr(k_vr_angfix[x]); };
     v.push_back(af);
     Item sg = vr_choice("Body slot guide", "Discs where the body slots are (shoulders: weapon and bow; hips: rune and "
-                        "drop; mouth: whistle), bigger when your hand is over one.", VR_OPT_SLOT_GUIDE, k_vr_guide, 3);
+                        "drop), bigger when your hand is over one.", VR_OPT_SLOT_GUIDE, k_vr_guide, 3);
     sg.label = [](const Item &, int x) { return tr(k_vr_guide[x]); };
     v.push_back(sg);
     v.push_back(vr_toggle("Show the controllers", "A marker at each controller in menus, on the flat screen and in "

@@ -43,6 +43,18 @@ CASES = [
                                                            '--save', '{save}', '--out', '{out}', '--mode', 'compat']),
     ('body-walk-stereo', True, 'walking, Link\'s body posed again in the right eye\'s frame: "the whole body flickers" '
      '(2026-11-27)', [PY, 'tools/vr/test_vr_body_walk.py', '--exe', '{exe}', '--save', '{save}', '--out', '{out}']),
+    ('body-run-gear', True, 'running, the weapons on Link\'s back went in and out of his body\'s turn frame to frame: '
+     '"cuando corro a veces aparecen y desaparecen las armas o el cuerpo de link" (2026-11-29); a claymore and another '
+     'shield on his back', [PY, 'tools/vr/save_equip.py', '{save}', '{out}/save_claymore', 'Weapon_Lsword_037',
+                            'Weapon_Shield_022', '&&', PY, 'tools/vr/test_vr_body_run.py', '--exe', '{exe}', '--save',
+                            '{out}/save_claymore', '--out', '{out}']),
+    ('no-mouth-disc', True, 'the body slots\' guide put a light-blue disc in front of the face whenever the hands came '
+     'near the mouth: "saques el círculo celeste que aparece al poner las manos cerca de la boca" (2026-11-29); the '
+     'whistle kept', [PY, 'tools/vr/test_vr_slot_guide.py', '--exe', '{exe}', '--save', '{save}', '--out', '{out}']),
+    ('vr-loading-tips', True, 'the game\'s loading tips told a VR player about buttons and the gyro, not the headset\'s '
+     'controls: "podríamos cambiar los mensajes ingame de carga por instrucciones específicas del juego en VR" '
+     '(2026-11-29); in Spanish, the user\'s language', [PY, 'tools/vr/test_vr_tips.py', '--exe', '{exe}', '--save',
+                                                       '{save}', '--out', '{out}', '--lang', 'USes']),
     ('fire-light-stereo', True, 'the lights worked out for a centred field in the off-centre eyes: a torch lit things on '
      'one side in one eye and on the other in the other (2026-11-27; Lurelin at night 33% of the picture apart)',
      [PY, 'tools/vr/test_vr_eye_match.py', '--exe', '{exe}', '--save', '{save}', '--out', '{out}', '--mode', 'stereo',
@@ -57,6 +69,10 @@ CASES = [
     ('attack-no-anim', True, 'a swing played Link\'s attack animation under the hands that follow the controllers: '
      '"as if Link had four arms" (2026-11-27); sleeves and gloves off the arms', [PY, 'tools/vr/test_vr_attack_arms.py',
                                                                             '--exe', '{exe}', '--save', '{save}', '--out', '{out}']),
+    ('eye-res-live', True, 'Eye resolution changed in play drew nothing new: the window hidden (the default), play\'s '
+     'frames skipped the render scale (2026-11-29); the page\'s ends, 720 and 3600',
+     [PY, 'tools/vr/test_vr_eye_res.py', '--exe', '{exe}', '--save', '{save}', '--out', '{out}', '--heights', '720', '1080',
+      '2160', '3600']),
     ('climb-eye', True, 'climbing, the eye 0.38 m over Link\'s head and 0.32 m back (2026-11-26)',
      [PY, 'tools/vr/test_vr_climb.py', '--exe', '{exe}', '--save', '{save}', '--out', '{out}']),
     ('eyes-stereo', True, 'something drawn in one eye only, a darker eye, the eyes apart after a menu, in third person '
@@ -75,6 +91,11 @@ CASES = [
      [PY, 'tools/vr/test_vr_hands_moving.py', '--exe', '{exe}', '--save', '{save}', '--out', '{out}', '--mode', 'multiview']),
     ('third-person-multiview', False, 'third person, the head\'s turn put on twice (Multiview)',
      [PY, 'tools/vr/test_vr_third_person.py', '--exe', '{exe}', '--save', '{save}', '--out', '{out}', '--mode', 'multiview']),
+    ('stamina-wheel', False, 'the stamina wheel in first person on Mipha\'s Grace and its count, under the hearts (a '
+     'tester\'s screenshot, 2026-11-28)', [PY, 'tools/vr/test_vr_stamina.py', '--exe', '{exe}', '--save', '{save}', '--out', '{out}']),
+    ('depth-multiview', False, 'Multiview "the same as Mono" (2026-11-29: it had run Stereo; eyes-multiview, the eyes '
+     '0 m apart, also passes with no depth): its eyes from two places, as far apart as Stereo\'s on a common field',
+     [PY, 'tools/vr/test_vr_mono.py', '--exe', '{exe}', '--save', '{save}', '--out', '{out}', '--depth', 'multiview']),
     ('mono', False, 'Mono: the same bytes in both eyes, views from the head\'s centre, one update a frame',
      [PY, 'tools/vr/test_vr_mono.py', '--exe', '{exe}', '--save', '{save}', '--out', '{out}']),
 ]
@@ -103,6 +124,8 @@ def main():
     B = os.path.relpath(os.path.dirname(exe), TREE)
     env = dict(os.environ)
     env['LD_LIBRARY_PATH'] = os.path.join(TREE, a.deps, 'lib') + (':' + env['LD_LIBRARY_PATH'] if env.get('LD_LIBRARY_PATH') else '')
+    # (no sound: with a headset connected the default output is WiVRn's, and the game waited on it at boot, 2026-11-28)
+    env.setdefault('SDL_AUDIO_DRIVER', 'dummy')
     os.makedirs(a.out, exist_ok=True)
     # (another game or a headset session on this PC shares the GPU: the fps floors mean nothing then - a run made while
     # the game was being played measured half the speed, 2026-11-26)

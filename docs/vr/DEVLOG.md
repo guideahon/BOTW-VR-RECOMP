@@ -5,6 +5,43 @@
 What was done, how it was tested and what is left, newest first. Settings and tests: [../VR.md](../VR.md); reverse
 engineering: [re-notes.md](re-notes.md); the state of every feature: [FEATURES.md](FEATURES.md).
 
+## 2026-11-29 (gear flickering while running, the mouth's disc, VR loading tips)
+
+- **Running, "the weapons or Link's body appear and disappear":** his body is turned to where the head looks, and each
+  model on him (armor, the weapons on his back) gets the same turn when its root is within 0.25 m of one of his bones
+  (vr_skel.c `body_turn_other`). A weapon's root is 0.1-0.33 m from his nearest bone (the shield 0.26, the bow 0.33 with
+  a claymore on his back), and now and then it is placed from his bones a frame behind (the armor's root 4.6 cm off his
+  at fake_xr's ~200 fps: a frame's run, up to 0.2 m at a headset's rate). Against the one line the shield and the bow
+  went in and out of the turn frame to frame, jumping between his body's way and the game's. Now the distance is to a
+  bone where he is, was a frame ago or will be a frame on; a model is on him within 0.25 m as before, or within 0.4 m
+  after 15 frames in a row that near (his own gear always is; an enemy's weapon swung at him is not, and turned about
+  him it would jump), and once on him it stays while within 0.6 m
+  (`SAVAGEWIND_VR_BODY_OTHER_GATE=0`: the old line; the `vr` command's `body_other_left`). Ruled out on the way: the
+  Stereo pair (the left frame's pose in both eyes held, sprinting too), the game's culling (what it culled was never
+  in the eye's view), the actors' job-push skip. `tools/vr/test_vr_body_run.py` (a diagonal sprint and run, with
+  `Weapon_Lsword_037` and `Weapon_Shield_022` equipped by `save_equip.py`, which now equips any weapon or shield):
+  856-1221 frames sprinting and 1223-1289 running left unturned with the old line (two runs), 0 now; suite case `body-run-gear`. With the 100% save's own sword
+  and shield the old line held at fake_xr's frame rate: what the tester saw needs the headset's.
+- **The light-blue circle at the mouth** (the body slots' guide, shown when a hand comes near a slot) is gone; the
+  whistle (both hands at the mouth and both triggers, or both grips) is not. `tools/vr/test_vr_slot_guide.py`: no guide
+  disc reaches fake_xr at the mouth (before: 535 quads), the whistle's d-pad down still comes, the shoulder's disc
+  still shows (the `vr` command's `slot_guide_mask`); suite case `no-mouth-disc`.
+- **VR loading tips:** in VR the game's loading tips (Tips/*.msbt but the game-over ones, in the text language's
+  Pack/Bootup_<language>.pack) are BOTW VR's: 16 tips of the headset's controls and gestures (the Controls guide's),
+  in turn in place of the game's 165, in the game's text language (13 languages, `runtime/ui/vr_tips.mm`; fs.c
+  `vr_tips_patch` rebuilds the message archive at boot, 70 ms, and grows its ResourceSizeTable entry).
+  `SAVAGEWIND_VR_TIPS=0`: the game's. `tools/vr/test_vr_tips.py` reads the patched pack back and takes the first
+  load's screen (Spanish, Japanese, Thai and German looked at); suite case `vr-loading-tips`.
+
+## 2026-11-28 (the stamina wheel covered by the champions' icons)
+
+- **The stamina wheel in first person** went to BetterVR's place (layout -482, +170), under the hearts; a save past the
+  Divine Beasts has the champions' abilities column there, and the wheel sat on Mipha's Grace and its "x1" (a tester's
+  screenshot, in Mono; every mode has it). It now goes at -400, right of the column. New suite case: `stamina-wheel`
+  (`tools/vr/test_vr_stamina.py`: Link sprints and the wheel must be upper left and right of the icons; at -482 it
+  fails). `regress.py` runs the game without sound (`SDL_AUDIO_DRIVER=dummy`): with the headset connected the default
+  output is WiVRn's and the game waited on it at boot.
+
 ## 2026-11-28 (the AppImage catalog's test)
 
 - **"Could not find a single window on screen":** the AppImage catalog's test machine has no Vulkan driver, so the app

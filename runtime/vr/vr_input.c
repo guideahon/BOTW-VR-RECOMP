@@ -572,6 +572,14 @@ int vr_slot_guide(float (*p)[3], bool *on, float head[3], int max) {
     pthread_mutex_unlock(&guide_lock);
     return n;
 }
+// (the `vr` command's slot_guide_mask) the body slots shown now, a bit each (1 << VR_SLOT_...)
+uint32_t vr_slot_guide_mask(void) {
+    uint32_t m = 0;
+    pthread_mutex_lock(&guide_lock);
+    for (int i = 0; i < guide.n; i++) m |= 1u << guide.slot[i];
+    pthread_mutex_unlock(&guide_lock);
+    return m;
+}
 
 static uint64_t gestures(const vr_pad_in *p, double now) {
     vr_gesture_in g = {0};
@@ -708,6 +716,9 @@ static uint64_t gestures(const vr_pad_in *p, double now) {
         if (mode != 1 && g.head.y != 0) {
             for (int sl = VR_SLOT_RSHOULDER; sl <= VR_SLOT_MOUTH; sl++) {
                 if (sl == VR_SLOT_RWAIST && !g.drop_enabled) continue;
+                // (not the mouth: its light-blue disc came up whenever the hands were near the face - "saques el
+                // círculo celeste que aparece al poner las manos cerca de la boca", 2026-11-29; the whistle stays)
+                if (sl == VR_SLOT_MOUTH) continue;
                 float near = 9;
                 for (int h = 0; h < 2; h++) {
                     vr_g3 d = vr_g3sub(g.hand[h], c[sl]);
