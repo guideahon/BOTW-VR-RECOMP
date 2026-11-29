@@ -115,7 +115,8 @@ def launch(args, run_dir, script_lines, frame_rate=60, extra_env=None):
                SAVAGEWIND_NO_LAUNCHER='1', SAVAGEWIND_HIDDEN='1', SAVAGEWIND_SAVE_DIR=save,
                SAVAGEWIND_SETTINGS=ini, SAVAGEWIND_CONTROL=str(args.port), SAVAGEWIND_SCRIPT_CLOCK='1',
                SAVAGEWIND_INPUT=perf_routes.CONTINUE, SAVAGEWIND_TEST_WARP=args.place,
-               SAVAGEWIND_TEST_WEATHER='0')
+               SAVAGEWIND_TEST_WEATHER='0',
+               SAVAGEWIND_NO_ACH_REWARDS='1')  # (a completed save's reward chests came in front of Link every run)
     env.update(extra_env or {})
     msys = r'C:\msys64\ucrt64\bin'  # (Windows: a source build's DLLs; docs/BUILD-windows.md)
     if os.name == 'nt' and os.path.isdir(msys) and msys.lower() not in env.get('PATH', '').lower():

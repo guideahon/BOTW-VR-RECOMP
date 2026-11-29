@@ -8,7 +8,7 @@ least once a week while the upstreams release often. Update the "Last reviewed" 
 
 | Upstream | What it is to BOTW VR | Last reviewed |
 |---|---|---|
-| [Savage Wind](https://github.com/Revivedx/SavageWindRecomp) | the recomp this fork is built on (git remote `upstream`) | **0.7.0-beta.1** (tag `v0.7.0-beta.1`, 9e6b1d6, 2026-11-28), reviewed 2026-11-29, **not merged yet** |
+| [Savage Wind](https://github.com/Revivedx/SavageWindRecomp) | the recomp this fork is built on (git remote `upstream`) | **0.7.0-beta.1** (tag `v0.7.0-beta.1`, 9e6b1d6, 2026-11-28), reviewed 2026-11-29, **merged** on branch `merge-beta1` (2026-11-29) |
 | [BetterVR](https://github.com/Crementif/BotW-BetterVR) | Cemu's Wii U VR mod; the reference for the VR behaviour ([BETTERVR-GAP.md](BETTERVR-GAP.md)) | **1.0.2** (07abe22, 2026-11-21) |
 | [SWMM+](https://github.com/Revivedx/SWMMPlus) | Savage Wind's mod manager (BNP, Wii U to Switch and 1.6.0 to 1.9.0 ports) | **v1.0.1** (0d55f84, 2026-11-28), not integrated |
 
@@ -125,35 +125,51 @@ fits the VR code). **Here** = already in this fork from the base.
 | Read-only companion socket | **Here** | |
 | Hybrid CPU detection (#883, #891) | **A** | |
 
-## Merge plan for Beta 1 (proposed, waiting for the owner's OK)
+## Beta 1 merged (2026-11-29, branch `merge-beta1`)
 
-A trial merge of `v0.7.0-beta.1` into `main` (488913e) in a throwaway worktree (2026-11-29) gave **34 files with
-conflicts, about 70 blocks**:
+The owner approved the plan on 2026-11-29. Done as planned: a real merge of `v0.7.0-beta.1`, no cherry-picks.
 
-- `runtime/nvn/vulkan/exec.c`: 19 blocks, two big ones where both sides added code at the same place (synchronous
-  stereo vs. the ray tracing spike: ~215 vs ~230 lines; the texture copies: ~257 lines on our side). Mostly "keep both".
-- `runtime/ui/launcher.mm` (10), `menu.mm` (3), `game_options.mm` (3): the start screen, F1 and Options, where BOTW VR
-  has its version line, its VR rows and the AppImage banner.
-- `hle/input.c`, `hle/framepace.c`, `main.c`, `settings.c/.h`, `device.c`, `platform/linux.c`, `control_*.c`,
-  `problem_report.c`, `Makefile`, `README.md`, `docs/third-party.md`, the test of the PC settings.
-- one block in each of the 13 `runtime/ui/i18n/*.inc` (both sides added strings).
+- **Base:** the other sessions' uncommitted work, saved untouched on the branch `wip-sessions-2026-11-29`, then
+  `merge-beta1` from it in its own worktree (`botwvr-linux/merge-beta1`); `main` and the shared checkout were not
+  touched.
+- **36 files with conflicts.** Where both sides added, both were kept. Upstream moved the render pass, draw and
+  barrier state of `exec.c` into structs (`ps`, `drw`, `barr`, `dmemo`; `exec/internal.h`): the VR code now uses them
+  (multiview's `pass_mv` stays its own). The texture copies moved to `exec_copy.c`: multiview's per-eye layers are
+  carried there. Frame generation now makes up to 3 frames (`gens[]`): the VR headless frame checks `ngen`, and the
+  right eye's HUD-less copy is `fg_image(5)`.
+- **The new Configuration and F1 menu** (SWMM+'s look, a sidebar): the VR page is a sidebar page on the start
+  screen (id 16: Achievements took 13); in game it stays the game's Options > VR. The name and version are BOTW VR's
+  (`ui_wordmark` draws `APP_NAME` in text in VR builds), Help opens docs/vr/SETUP.md, "Keep open while playing"
+  works with the new Play button, the no-Vulkan banner is drawn over the new layout. Long option values still shrink
+  and are cut instead of covering the label (ported to the new row drawing).
+- **Turned off in VR** (the classes B above), each with a switch for testing:
+  - the game's Options and Achievements open the game's own screen (its VR page), not the F1 menu
+    (`SAVAGEWIND_GAME_OPTIONS_SCREEN=0`: the F1 menu);
+  - frame generation (`SAVAGEWIND_VR_FG=1`: as Video says);
+  - ray tracing and its presets: not offered (`SAVAGEWIND_RT=1`: on);
+  - F5's 30 fps cap: F5 does nothing in the headset.
+- **Added:** a "Mods in VR" row on the Mods page (in the 13 menu languages), and the README's bug section asks to
+  turn mods off first.
+- `runtime/launch_flags_table.c` regenerated (`tools/gen_launch_flags.py`: it was already stale on `main`).
 
-**Recommendation: a real upstream merge, not cherry-picks.** Beta 1 is two weeks of changes across the renderer, the
-game code build (PGO, `-O2`, the spin loop fix that rebuilds the game code) and the UI; cherry-picking the
-performance alone would still conflict in the same files, and the next upstream release would conflict again. Steps:
+Validation (2026-11-29, this PC: RTX 3090, fake_xr):
+- x86_64 build (runtime and the game code generated again with Beta 1's generator) and the x86_64 AppImage; the
+  runtime's C sources compile for aarch64 (zig); the Windows build is CI's only (windows.yml, vr-release.yml).
+- Unit tests: 40 of 49 groups pass; the other 9 fail the same way on the tree before the merge (libraries, game files
+  or Windows headers this PC lacks). `test_bind_capture` fixed for Beta 1's console key (upstream's test still said F12).
+- Regression suite, every mode: 24 of 25 pass; headset fps Stereo 126 (main 122), Multiview 169 (169), Mono 258 (246).
+  `body-walk-stereo` passes alone (8 runs of 8) but failed 2 times in 3 full suites (13.5 and 15.2 % of the lower
+  picture differing between the eyes, limit 12); its worst capture averages ~9.5 % against main's ~6.5 %. Not the
+  dithered cascades (the same with `SAVAGEWIND_NO_CASCADE_BLEND=1`). To look at in the headset: Link's body walking.
+- Found: a completed save's achievement rewards (~17 chests in front of Link) came every test run, as each copies its
+  save afresh, and took Multiview from 167 to 122 headset fps. The test harnesses now set
+  `SAVAGEWIND_NO_ACH_REWARDS=1` (new, achievements_rewards.c). A player gets them once per save: with the 100% save,
+  ~17 chests in front of Link the first time it loads.
 
-1. Commit (or set aside on a branch) the uncommitted work in the checkout first: it touches the same files
-   (game_options.mm, launcher.mm, the i18n files, device.c). The merge waits for that.
-2. On a branch `merge-beta1` in its own worktree: `git merge v0.7.0-beta.1`, resolve; keep every `SW_VR` block.
-3. VR-specific changes in the same branch: in VR, the game's Options keeps its own screen (the VR page), F5's 30 fps
-   cap and frame generation are off, the ray tracing presets are hidden; the Mods page notes VR risks.
-4. Build (x86_64, Windows, Steam Frame aarch64), run `tools/vr/regress.py`, play a route in the Quest 3, compare
-   frame times with docs/vr/PERFORMANCE.md.
-5. Release as the next alpha, and record here what was merged and what was turned off.
+Left for the owner: a play test in the Quest 3, and the Windows and Steam Frame builds (CI).
 
-If the full merge is turned down, the cherry-pick order would be: the AppImage CPU check (gamelib.c, game_cpu.c/h),
-2a51d02 (performance), the shader precompile on stale caches, the crash fixes, the Windows HDD listing, then the HD
-texture memory.
+Still to look at from the C list: Potato's dynamic resolution per eye, the VRAM estimate for two eyes, dithered
+cascades in stereo, DLAA per eye, the second bindings with the motion controls, SWMM+ finding BOTW VR's folder.
 
 ## BetterVR
 

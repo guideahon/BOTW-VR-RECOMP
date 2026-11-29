@@ -232,5 +232,32 @@ int main(void) {
     assert(NEAR(hud_edge_scissor_dx(640, 1280, 1.25), 0.0));
     assert(NEAR(hud_edge_scissor_dx(1100, 1280, 0.8), 0.0));
 
+    // A window's background capture: the source rectangle (c3[22..26]: offset, scale, rotation) narrowed on a wider
+    // window (#1093) and shortened on a taller one (#947); 16:9 untouched
+    {
+        float g[27] = {0};
+        g[22] = .1f, g[23] = -.2f, g[24] = .5f, g[25] = .25f;
+        assert(!hud_capture_crop(g, 1, 0) && g[24] == .5f && g[25] == .25f);
+        assert(hud_capture_crop(g, 4.0f / 3, 0));
+        assert(NEAR(g[24], .375f) && NEAR(g[25], .25f) && NEAR(g[22], .1f) && NEAR(g[23], -.2f));
+        g[24] = .5f;
+        assert(hud_capture_crop(g, .9f, 0));
+        assert(NEAR(g[24], .5f) && NEAR(g[25], .225f) && NEAR(g[23], -.2f));
+    }
+
+    // Combined matrix layout position recovery for shop text matching (#1126)
+    {
+        float m11_16_9 = 2.7474774f, m00_16_9 = m11_16_9 / (16.0f / 9.0f), lx, ly;
+        float m_tall[16] = {m00_16_9, 0, 0, m00_16_9 * 320.0f, 0, -m11_16_9 * 0.9f, 0, m11_16_9 * 0.9f * 210.0f,
+                            0, 0, 0, 0, 0, 0, -1, 1000};
+        hud_combined_layout_xy(m_tall, 0.9f, &lx, &ly);
+        assert(NEAR(lx, 320.0f) && NEAR(ly, 210.0f));
+
+        float m_wide[16] = {m00_16_9 / 1.3125f, 0, 0, (m00_16_9 / 1.3125f) * -280.0f, 0, -m11_16_9, 0, m11_16_9 * -190.0f,
+                            0, 0, 0, 0, 0, 0, -1, 1000};
+        hud_combined_layout_xy(m_wide, 1.3125f, &lx, &ly);
+        assert(NEAR(lx, -280.0f) && NEAR(ly, -190.0f));
+    }
+
     puts("PASS: hud_scale");
 }

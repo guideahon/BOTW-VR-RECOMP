@@ -8,7 +8,7 @@ menos una vez por semana mientras publiquen seguido. Actualizar la línea "Últi
 
 | Upstream | Qué es para BOTW VR | Última revisión |
 |---|---|---|
-| [Savage Wind](https://github.com/Revivedx/SavageWindRecomp) | el recomp sobre el que está este fork (remoto git `upstream`) | **0.7.0-beta.1** (tag `v0.7.0-beta.1`, 9e6b1d6, 2026-11-28), revisado 2026-11-29, **todavía sin mergear** |
+| [Savage Wind](https://github.com/Revivedx/SavageWindRecomp) | el recomp sobre el que está este fork (remoto git `upstream`) | **0.7.0-beta.1** (tag `v0.7.0-beta.1`, 9e6b1d6, 2026-11-28), revisado 2026-11-29, **mergeado** en la rama `merge-beta1` (2026-11-29) |
 | [BetterVR](https://github.com/Crementif/BotW-BetterVR) | el mod VR de Cemu (Wii U); la referencia del comportamiento VR ([BETTERVR-GAP.es.md](BETTERVR-GAP.es.md)) | **1.0.2** (07abe22, 2026-11-21) |
 | [SWMM+](https://github.com/Revivedx/SWMMPlus) | el gestor de mods de Savage Wind (BNP, ports Wii U a Switch y 1.6.0 a 1.9.0) | **v1.0.1** (0d55f84, 2026-11-28), sin integrar |
 
@@ -80,29 +80,49 @@ para VR de cada uno, está en [UPSTREAMS.md](UPSTREAMS.md); acá el resumen.
   CPUs híbridas. C: F1 > Benchmark y las rutas de cámara libre (podrían manejar las mediciones VR). B: 60 fps en Steam
   Deck (plano; el build VR portátil es el del Steam Frame), macOS (sin OpenXR). Ya está: el socket companion.
 
-## Plan de merge de Beta 1 (propuesto, espera el OK)
+## Beta 1 mergeado (2026-11-29, rama `merge-beta1`)
 
-Un merge de prueba de `v0.7.0-beta.1` sobre `main` (488913e) en un worktree descartable (2026-11-29) dio **34 archivos
-en conflicto, unos 70 bloques**: `exec.c` 19 (dos grandes donde ambos lados agregaron código en el mismo lugar: el
-estéreo sincrónico contra el spike de ray tracing, y las copias de texturas; casi todo "quedarse con ambos"),
-`launcher.mm` 10, `menu.mm` 3, `game_options.mm` 3, más input, framepace, main, settings, device, linux, Makefile,
-README y un bloque en cada uno de los 13 archivos de traducción.
+El dueño aprobó el plan el 2026-11-29. Hecho como se planeó: un merge real de `v0.7.0-beta.1`, sin cherry-picks.
 
-**Recomendación: un merge real del upstream, no cherry-picks.** Beta 1 son dos semanas de cambios en el render, el
-build del código del juego (PGO, `-O2`, el arreglo de los bucles que reconstruye el código del juego) y la UI; elegir
-solo el rendimiento chocaría igual en los mismos archivos, y el próximo release volvería a chocar. Pasos:
+- **Base:** el trabajo sin commitear de las otras sesiones, guardado tal cual en la rama `wip-sessions-2026-11-29`;
+  `merge-beta1` sale de ahí, en su propio worktree (`botwvr-linux/merge-beta1`). Ni `main` ni el checkout compartido
+  se tocaron.
+- **36 archivos en conflicto.** Donde ambos lados agregaron, quedaron los dos. Upstream movió el estado de pasadas,
+  draws y barreras de `exec.c` a structs (`ps`, `drw`, `barr`, `dmemo`): el código VR ahora los usa. Las copias de
+  texturas pasaron a `exec_copy.c`, con las capas por ojo de multiview. La generación de frames ahora hace hasta 3
+  (`gens[]`): el frame VR sin ventana mira `ngen`, y la copia sin HUD del ojo derecho es `fg_image(5)`.
+- **La nueva Configuración y el menú F1** (estilo SWMM+, barra lateral): la página VR es una página de la barra en
+  la pantalla de inicio (id 16: Logros tomó el 13); en juego sigue siendo Opciones > VR del juego. Nombre y versión
+  de BOTW VR (en VR `ui_wordmark` dibuja `APP_NAME` en texto), Ayuda abre docs/vr/SETUP.md, "Mantener abierto al
+  jugar" funciona con el nuevo botón Jugar, el aviso sin Vulkan se dibuja sobre el nuevo diseño. Los valores largos
+  se achican y se cortan en vez de tapar la etiqueta.
+- **Apagado en VR** (las clases B), cada uno con un interruptor para probar: las Opciones y Logros del juego abren su
+  propia pantalla (`SAVAGEWIND_GAME_OPTIONS_SCREEN=0`: el F1); la generación de frames (`SAVAGEWIND_VR_FG=1`); el ray
+  tracing y sus presets, no ofrecidos (`SAVAGEWIND_RT=1`); el tope de 30 fps de F5: F5 no hace nada en el visor.
+- **Agregado:** una fila "Mods en VR" en la página Mods (en los 13 idiomas), y el README pide desactivar los mods antes
+  de reportar.
+- `runtime/launch_flags_table.c` regenerado (ya estaba desactualizado en `main`).
 
-1. Primero commitear (o guardar en una rama) el trabajo sin commitear del checkout: toca los mismos archivos.
-2. En una rama `merge-beta1` en su propio worktree: `git merge v0.7.0-beta.1`, resolver; conservar todo bloque `SW_VR`.
-3. Cambios VR en la misma rama: en VR, las Opciones del juego mantienen su pantalla (la página VR), F5 y la
-   generación de frames apagados, los presets de ray tracing ocultos; la página Mods avisa los riesgos en VR.
-4. Compilar (x86_64, Windows, Steam Frame aarch64), correr `tools/vr/regress.py`, jugar una ruta en el Quest 3,
-   comparar tiempos de frame con docs/vr/PERFORMANCE.es.md.
-5. Publicar como la próxima alpha y anotar acá qué se mergeó y qué se apagó.
+Validación (2026-11-29, esta PC: RTX 3090, fake_xr):
+- Build x86_64 (runtime y código del juego regenerado con el generador de Beta 1) y el AppImage x86_64; las fuentes C
+  del runtime compilan para aarch64 (zig); el build de Windows solo lo hace el CI (windows.yml, vr-release.yml).
+- Tests unitarios: 40 de 49 grupos pasan; los otros 9 fallan igual en el árbol de antes del merge (librerías, archivos
+  del juego o headers de Windows que esta PC no tiene). `test_bind_capture` corregido para la tecla de consola de Beta 1.
+- Suite de regresión, todos los modos: 24 de 25 pasan; fps del visor Estéreo 126 (main 122), Multiview 169 (169),
+  Mono 258 (246). `body-walk-stereo` pasa solo (8 de 8) pero falló 2 veces en 3 suites completas (13,5 y 15,2 % de la
+  parte de abajo distinta entre ojos, límite 12); su peor captura promedia ~9,5 % contra ~6,5 % de main. No son las
+  cascadas con dithering (igual con `SAVAGEWIND_NO_CASCADE_BLEND=1`). Para mirar en el visor: el cuerpo de Link al
+  caminar.
+- Encontrado: las recompensas de logros de una partida completa (~17 cofres delante de Link) salían en cada corrida de
+  test y bajaban Multiview de 167 a 122 fps del visor. Los arneses ahora ponen `SAVAGEWIND_NO_ACH_REWARDS=1` (nuevo,
+  achievements_rewards.c). Un jugador las recibe una vez por partida: con la partida al 100 %, ~17 cofres delante de
+  Link la primera vez que carga.
 
-Si no se aprueba el merge completo, el orden de cherry-picks sería: el chequeo de CPU del AppImage, 2a51d02
-(rendimiento), la precompilación de shaders viejos, los arreglos de crashes, la lista de archivos en disco rígido, y
-la memoria para texturas HD.
+Queda para el dueño: una prueba en el Quest 3, y los builds de Windows y Steam Frame (CI).
+
+Pendiente de la lista C: resolución dinámica de Potato por ojo, la estimación de VRAM para dos ojos, cascadas con
+dithering en estéreo, DLAA por ojo, las segundas asignaciones con los controles de movimiento, que SWMM+ encuentre la
+carpeta de BOTW VR.
 
 ## BetterVR
 

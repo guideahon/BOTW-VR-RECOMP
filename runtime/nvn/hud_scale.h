@@ -78,6 +78,14 @@ static inline bool hud_combined_shape(const float *m, unsigned long long size, f
     return hud_combined_shape_at(m, size, shape, scale, false);
 }
 
+// Recover the 16:9 layout translation (x, y) from a combined projection * view matrix already reshaped for `shape`.
+static inline void hud_combined_layout_xy(const float *m, float shape, float *lx, float *ly) {
+    float m11 = 2.7474774f * fminf(shape, 1.0f);
+    float m00 = 2.7474774f / (16.0f / 9.0f) / fmaxf(shape, 1.0f);
+    *lx = m[3] / m00;
+    *ly = m[7] / m11;
+}
+
 // A matrix with the view already in it (4 x 4 rows, row 3 its w: text, the clock)
 static inline void hud_scale_matrix(float *m, float s, float ax, float ay) {
     for (int k = 0; k < 4; k++) {
@@ -167,7 +175,7 @@ static inline double hud_edge_scissor_dy(double y_center, double gh, double shap
 // icon and each count went to the anchor of the zone it was in, so at another HUD size the column broke apart and
 // icons left their counts (#913). The scope marker carries the part's layout kind (UI_LAYOUT_*, ui_layout.h) in the low
 // bits and its anchor, -1, 0 or 1 on each axis, above them.
-enum { HUD_KIND_MASK = 0xf, HUD_GROUP = 0x10 };
+enum { HUD_KIND_MASK = 0xf, HUD_GROUP = 0x10, HUD_WORLD_3D = 0x200 };
 static inline unsigned hud_group_kind(unsigned kind, int ax, int ay) {
     return HUD_GROUP | (kind & HUD_KIND_MASK) | (unsigned)(ax + 1) << 5 | (unsigned)(ay + 1) << 7;
 }
@@ -216,9 +224,15 @@ static inline void hud_scope_leave(HudScope *s) {
 
 // A window's local background capture samples the final image in console UV coordinates.
 // Reshape that source rectangle and move its center with the window, leaving the local mask alone.
+// A taller window's final image has more rows than the 16:9 band the window sits in (height x shape); a wider one's
+// more columns (width / shape: #1093, a 21:9 screen's conversation box showed the scene beside it).
 static inline bool hud_capture_crop(float *g, float shape, float dy) {
-    if (!(shape > 0 && shape < 1 && isfinite(g[22]) && isfinite(g[23]) &&
+    if (!(shape > 0 && shape != 1 && isfinite(g[22]) && isfinite(g[23]) &&
           isfinite(g[24]) && g[24] > 0 && isfinite(g[25]) && g[25] > 0 && isfinite(g[26]))) return false;
+    if (shape > 1) {
+        g[24] /= shape;
+        return true;
+    }
     g[25] *= shape;
     float shift = -dy / (2 * g[25]);
     g[22] += sinf(g[26]) * shift;

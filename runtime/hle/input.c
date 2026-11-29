@@ -27,7 +27,11 @@
 #include "../prof.h"
 #include "../pc_cursor.h"
 #include "../pc_bow.h"
+#include "../sheikah_cursor.h"
+#include "../game_flags.h"
 #include "../quick_drop_action.h"
+
+extern bool freecam_active(void);
 
 enum {
     BTN_A = 0, BTN_B, BTN_X, BTN_Y, BTN_LSTICK, BTN_RSTICK, BTN_L, BTN_R, BTN_ZL, BTN_ZR, BTN_PLUS, BTN_MINUS,
@@ -86,7 +90,7 @@ static _Atomic int32_t key_lx, key_ly, key_rx, key_ry, pad_lx, pad_ly, pad_rx, p
 static _Atomic int32_t menu_lx, menu_ly;
 static _Atomic bool menu_confirm;
 static uint8_t keys_down[SDL_SCANCODE_COUNT];
-static uint32_t host_buttons;  // main-thread pad state, including trigger pseudo-buttons
+static _Atomic uint32_t host_buttons;  // pad state, including trigger pseudo-buttons
 static uint8_t mouse_down[8];  // SDL_BUTTON_LEFT .. X2 (keyboard bindings BIND_MOUSE + button)
 static SDL_Gamepad *pad;
 static _Atomic int64_t sampling;
@@ -98,7 +102,9 @@ static _Atomic uint32_t test_pad;
 static _Atomic int32_t test_lx, test_ly;  // (a resting stick's drift: "lstick" in SAVAGEWIND_HOST_INPUT)
 static _Atomic bool host_test;  // (then a real controller is left out: the player's own pad must not spoil the test)
 static _Atomic int last_device;  // DEVICE_*: what the player used last
-static bool tilt_held;  // the tilt key or controller button: the mouse tilts the controller instead of turning the camera
+static _Atomic bool user_touched_kbd;
+static _Atomic bool tilt_held;  // the tilt binding: the mouse tilts the controller instead of turning the camera
+bool input_tilt_active(void) { return tilt_held; }
 extern bool menu_input_captured(void);  // runtime/ui/menu.mm: overlay menu or name entry up (it has the keys / pad)
 
 static bool profiler_key_available(void) {
@@ -164,7 +170,10 @@ static void recompute_motion(void) {
                         held_gyro(BIND_GYRO_CENTER));
     else motion_keyboard(0, 0, 0, false);
     bool tilt = (game_key_slot(BIND_TILT) || held_pad(BIND_TILT)) && win_focused && !menu_input_captured();
-    if (tilt != tilt_held) motion_tilt_held(tilt_held = tilt);
+    if (tilt != tilt_held) {
+        motion_tilt_held(tilt);
+        tilt_held = tilt;
+    }
 }
 
 // Through the bindings (runtime/hle/bindings.c: g_bind_key), read on every key event, so a rebind applies at once.
@@ -218,7 +227,6 @@ static void recompute_pad(void) {
     }
     {   // The free camera (hle/freecam.c): both stick clicks together turn it on and off (with the Controls option off they
         // only turn it off); while it is on the controller moves it and the game sees the controller at rest
-        extern bool freecam_active(void);
         extern void freecam_toggle(void), freecam_pad(float lx, float ly, float rx, float ry, float up, float down, bool fast,
                                                       bool slow);
         extern void photo_pad(uint32_t buttons);
@@ -240,6 +248,8 @@ static void recompute_pad(void) {
                             SDL_GetGamepadAxis(pad, SDL_GAMEPAD_AXIS_LEFT_TRIGGER) / 32767.0f,
                             host >> SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER & 1, host >> SDL_GAMEPAD_BUTTON_LEFT_SHOULDER & 1);
                 photo_pad(host);  // (hle/photo.c: the d-pad's filter, hour and picture)
+                extern void freecam_pad_buttons(uint32_t buttons);
+                freecam_pad_buttons(host);
             }
             pad_buttons = 0;
             host_buttons = 0;  // (the bindings see nothing either: the free camera has the controller)
@@ -250,6 +260,7 @@ static void recompute_pad(void) {
         }
         freecam_pad(0, 0, 0, 0, 0, 0, false, false);
         photo_pad(0);
+        { extern void freecam_pad_buttons(uint32_t buttons); freecam_pad_buttons(0); }
     }
     host_buttons = host;
     recompute_motion();
@@ -278,8 +289,13 @@ static void recompute_pad(void) {
     if (held_pad(BIND_WALK)) { pad_lx = pad_lx * 13107 / 32767; pad_ly = pad_ly * 13107 / 32767; }
 }
 
-// Forget held keys (the menu took focus); the gamepad is re-read on its next event.
+// The overlay consumes controller events, so the game may never see the release of the press that opened it.
+// Discard that cached sample. The main thread will read the gamepad again on the next event.
 void input_reset(void) {
+    pad_buttons = 0;
+    host_buttons = 0;
+    pad_lx = pad_ly = pad_rx = pad_ry = 0;
+    act_publish(~0ull, 0);
     consumed_buttons = 0;
     escape_buttons = 0;
     pc_bow_wanted = false;
@@ -400,6 +416,12 @@ static bool horse_riding(void) {
     return t && plat_now_ns() - t < CAM_CALLER_NS;
 }
 
+static void horse_keyboard_stick(int32_t *klx, int32_t *kly) {
+    if (!horse_riding() || !*klx) return;
+    if (*kly > 0) *kly = 0;                     // (#290) W + A/D: pure lateral steering
+    else if (*kly < 0) *klx = *klx * 40 / 100;  // (#1154) S + A/D: keep inside rear braking cone (~22 deg) while steering
+}
+
 // Link is on a horse or the Master Cycle Zero (vulkan/exec.c: frame generation moves his box with him, and what he rides
 // is in it then). The cycle: the game asks its accelerate action every frame while Link rides it (bindings.c).
 bool rt_link_mounted(void) {
@@ -465,8 +487,29 @@ int rt_cam_pitch(float *y) {
 
 // tools/patches.py _cam_pitch_aim: CameraAiming's scale for the vertical part (float bits): its latStickScale, or,
 // from the mouse, its lngStickScale (the horizontal part's)
+static _Atomic uint64_t aim_camera_ns;  // (when an aiming camera last ran: rt_cam_pitch_scale)
 uint32_t rt_cam_pitch_scale(uint32_t lat, uint32_t lng) {
+    aim_camera_ns = plat_now_ns();
     return cam_mouse && cam_native_on() ? lng : lat;
+}
+
+// Link's bow is drawn: in 1.9.0 the bow's state machine is at the player + 0x1f8c (0 idle, 1 nocking, 2 drawing or
+// held drawn, 3 shot, 4 nocking again); guest memory read as it is, checked to lie in the heap
+static bool bow_drawn(void) {
+    if (!g_site.player_info || !g_game_version || strcmp(g_game_version, "1.9.0")) return false;
+    uint64_t pinfo = *(const volatile uint64_t *)(uintptr_t)g_site.player_info;
+    if (pinfo < HEAP_BASE || pinfo + 0x68 > HEAP_BASE + HEAP_MAX) return false;
+    uint64_t player = *(const volatile uint64_t *)(uintptr_t)(pinfo + 0x60);
+    if (player < HEAP_BASE || player + 0x1f90 > HEAP_BASE + HEAP_MAX) return false;
+    uint32_t state = *(const volatile uint32_t *)(uintptr_t)(player + 0x1f8c);
+    return state >= 1 && state <= 4;
+}
+
+// Link aims: the bow drawn, or an aiming camera (the scope, a held item to throw) turned in the last quarter second.
+// Gameplay > Dynamic HUD shows the HUD then, the aiming reticle being HUD (runtime/nvn/vulkan/exec.c hud_scale_now).
+bool input_aiming(void) {
+    uint64_t t = aim_camera_ns;
+    return bow_drawn() || (t && plat_now_ns() - t < 250000000ull);
 }
 
 // A left-button drag in the inventory's Rotate mode, with the PC pointer on (runtime/pc_cursor.c): the drag turns Link
@@ -539,6 +582,7 @@ void input_mouse_update(SDL_Window *w) {
     vibration_update(pad, win_focused && !host_test);
     static bool cur;
     pc_cursor_window(w);
+    if (w) sheikah_cursor_use(w);  // (the pointer the F1 menu and a free mouse show: Savage Wind's, not the system's)
     bool want = w && win_focused && g_settings.mouse_camera && !pc_cursor_active() && !menu_input_captured() && !menu_cursor_free() &&
                 !getenv("SAVAGEWIND_INPUT") && !getenv("SAVAGEWIND_HOST_INPUT");
     // Absolute map input needs its coordinates but already draws the game's own pointer.
@@ -569,13 +613,14 @@ volatile int g_debug_frame_request;  // F9, developer mode only: dump the next f
 volatile int g_record_frames;        // F12: (debugging) save every other game image to build/frames/ until F12 again
 volatile int g_skip_fs_off;          // F8: (debugging) draw the shaders SAVAGEWIND_SKIP_FSHASH names, until F8 again
 
-// Events a test pushes (SAVAGEWIND_HOST_INPUT type: / sdlkey: / sdlpad:) carry this device id: they go the whole way, menu first.
+// Events a test pushes (SAVAGEWIND_HOST_INPUT type: / sdlkey: / sdlpad: / mclick:) carry this device id: they go the whole way, menu first.
 #define TEST_DEVICE 0x7E57u
 static bool test_event(const SDL_Event *e) {
     switch (e->type) {
     case SDL_EVENT_KEY_DOWN: case SDL_EVENT_KEY_UP: return e->key.which == TEST_DEVICE;
     case SDL_EVENT_TEXT_INPUT: return e->text.windowID == TEST_DEVICE;
     case SDL_EVENT_GAMEPAD_BUTTON_DOWN: case SDL_EVENT_GAMEPAD_BUTTON_UP: return e->gbutton.which == TEST_DEVICE;
+    case SDL_EVENT_MOUSE_BUTTON_DOWN: case SDL_EVENT_MOUSE_BUTTON_UP: return e->button.which == TEST_DEVICE;
     default: return false;
     }
 }
@@ -616,7 +661,12 @@ bool input_user_blocked(const SDL_Event *e) {
 // (the VR controllers count as a controller: runtime/vr/vr_input.c input_note_vr, a button pressed on them)
 static _Atomic bool vr_used;
 void input_note_vr(void) { last_device = DEVICE_PAD, vr_used = true; }
-int input_last_device(void) { return pad || vr_used ? last_device : DEVICE_KEYBOARD; }
+int input_last_device(void) {
+    static int test = -1;  // (SAVAGEWIND_TEST_PAD_ICONS=1: as if a controller were in use, for checking its icons in tests)
+    if (test < 0) test = getenv("SAVAGEWIND_TEST_PAD_ICONS") && atoi(getenv("SAVAGEWIND_TEST_PAD_ICONS"));
+    if (test) return DEVICE_PAD;
+    return pad || vr_used ? last_device : DEVICE_KEYBOARD;
+}
 
 // Controller family for the Controls tab labels (runtime/hle/bindings.c): 0 Nintendo / other / none, 1 Xbox, 2 PlayStation,
 // 3 Steam Deck (a Valve pad - the Deck's own controls, or Steam Input's virtual one - in Steam Deck mode).
@@ -651,7 +701,10 @@ static void pad_use(SDL_Gamepad *p) {
     if (p == pad || (p && motion_pad_sensor_only(p))) return;
     if (pad) vibration_update(pad, false);
     pad = p;
-    if (pad) LOG("[input] gamepad in use: %s\n", SDL_GetGamepadName(pad));
+    if (pad) {
+        LOG("[input] gamepad in use: %s\n", SDL_GetGamepadName(pad));
+        if (!user_touched_kbd) last_device = DEVICE_PAD;
+    }
     motion_pads(pad, pads, npads);
     note_family();
     recompute_pad();
@@ -714,7 +767,6 @@ void input_handle_event(const SDL_Event *e) {
     switch (e->type) {
     case SDL_EVENT_KEY_DOWN: case SDL_EVENT_KEY_UP:
         {   // Home: the free camera (hle/freecam.c; F7 is fly mode's default); while it is on, keys move it, not Link
-            extern bool freecam_active(void);
             extern void freecam_toggle(void), freecam_key(int scancode, bool down);
             if (e->type == SDL_EVENT_KEY_DOWN && e->key.scancode == SDL_SCANCODE_HOME && !e->key.repeat) {
                 freecam_toggle();
@@ -724,7 +776,10 @@ void input_handle_event(const SDL_Event *e) {
             }
             if (freecam_active()) {
                 extern bool photo_key(int scancode);  // (hle/photo.c: filter, hour, picture)
-                if (e->type == SDL_EVENT_KEY_DOWN && !e->key.repeat && photo_key(e->key.scancode)) break;
+                extern bool freecam_path_key(int scancode);
+                if (e->type == SDL_EVENT_KEY_DOWN && !e->key.repeat &&
+                    (photo_key(e->key.scancode) || freecam_path_key(e->key.scancode)))
+                    break;
                 freecam_key(e->key.scancode, e->type == SDL_EVENT_KEY_DOWN);
                 break;
             }
@@ -737,7 +792,7 @@ void input_handle_event(const SDL_Event *e) {
             g_debug_frame_request = 1;
         if (e->type == SDL_EVENT_KEY_DOWN && e->key.scancode == SDL_SCANCODE_F6 && !e->key.repeat && profiler_key_available())
             prof_toggle();  // start, stop, or acknowledge a full buffer (runtime/prof.h; report: tools/swprof.py)
-        if (e->type == SDL_EVENT_KEY_DOWN && e->key.scancode == SDL_SCANCODE_F12 && !e->key.repeat)
+        if (e->type == SDL_EVENT_KEY_DOWN && e->key.scancode == SDL_SCANCODE_F12 && !e->key.repeat && control_enabled())
             g_record_frames = !g_record_frames;
         if (e->type == SDL_EVENT_KEY_DOWN && e->key.scancode == SDL_SCANCODE_F8 && !e->key.repeat) {
             g_skip_fs_off = !g_skip_fs_off;
@@ -748,7 +803,14 @@ void input_handle_event(const SDL_Event *e) {
              (g_bind_key2[BIND_FLY] && e->key.scancode == g_bind_key2[BIND_FLY])) &&
             control_enabled() && !menu_input_captured()) control_fly_toggle();  // (fly mode, test builds)
         if (e->key.scancode < SDL_SCANCODE_COUNT) keys_down[e->key.scancode] = e->type == SDL_EVENT_KEY_DOWN;
-        if (e->type == SDL_EVENT_KEY_DOWN) last_device = DEVICE_KEYBOARD;
+        // (not the OS's own shortcuts: Print Screen, or a key with the Windows / Command key held, e.g. Win+Shift+S for a
+        // screenshot, must not turn a controller's button prompts into keycaps)
+        if (e->type == SDL_EVENT_KEY_DOWN && e->key.scancode != SDL_SCANCODE_PRINTSCREEN &&
+            e->key.scancode != SDL_SCANCODE_LGUI && e->key.scancode != SDL_SCANCODE_RGUI &&
+            !(e->key.mod & SDL_KMOD_GUI)) {
+            last_device = DEVICE_KEYBOARD;
+            user_touched_kbd = true;
+        }
         recompute_keyboard();
         break;
     case SDL_EVENT_MOUSE_WHEEL:
@@ -758,11 +820,13 @@ void input_handle_event(const SDL_Event *e) {
         break;
     case SDL_EVENT_MOUSE_MOTION:
         {
-            extern bool freecam_active(void);
             extern void freecam_mouse(float dx, float dy);
             if (freecam_active()) { freecam_mouse(e->motion.xrel, e->motion.yrel); break; }
         }
-        if ((tilt_held || mouse_held) && fabsf(e->motion.xrel) + fabsf(e->motion.yrel) > 4) last_device = DEVICE_KEYBOARD;
+        if ((tilt_held || mouse_held) && fabsf(e->motion.xrel) + fabsf(e->motion.yrel) > 4) {
+            last_device = DEVICE_KEYBOARD;
+            user_touched_kbd = true;
+        }
         if (tilt_held) {
             motion_mouse(e->motion.xrel, e->motion.yrel);
         } else if (mouse_held) {
@@ -776,10 +840,10 @@ void input_handle_event(const SDL_Event *e) {
         // The PC pointer keeps left (click) and right (back) for itself. Middle and the side buttons stay bound, as with
         // the pointer off: middle click is the right stick press, Rotate in the inventory (#346). A held button's release
         // always counts, even after its menu closed, so it never stays pressed in play.
-        if (e->button.button < sizeof mouse_down && (mouse_held ||
+        if (e->button.button < sizeof mouse_down && (mouse_held || (test_mouse && test_event(e)) ||
             (e->type == SDL_EVENT_MOUSE_BUTTON_UP && mouse_down[e->button.button]) ||
             (pc_cursor_active() && e->button.button != SDL_BUTTON_LEFT && e->button.button != SDL_BUTTON_RIGHT))) {
-            if (e->type == SDL_EVENT_MOUSE_BUTTON_DOWN) last_device = DEVICE_KEYBOARD;
+            if (e->type == SDL_EVENT_MOUSE_BUTTON_DOWN) { last_device = DEVICE_KEYBOARD; user_touched_kbd = true; }
             mouse_down[e->button.button] = e->type == SDL_EVENT_MOUSE_BUTTON_DOWN;
             recompute_keyboard();
         }
@@ -853,6 +917,8 @@ static _Atomic int32_t script_lx, script_ly, script_rx, script_ry;
 //   entry first like a player's typing; "{Escape}" (any SDL key name) presses that key. No ',' or ':' in <text>.
 // "frame:sdlpad:<button>:frames" / "frame:sdlkey:<key>:frames" hold a controller button / key as real events (down
 //   at frame, up `frames` later): they reach menus and the on-screen keyboard first, as a player's would.
+//   "frame:mclick:left|middle|right|x1|x2:frames" does the same with a mouse button (with "mouse:" the mouse counts
+//   as held in the window, as the camera's).
 // "frame:shot:<name>" saves the window (game + menus) to build/<name>.png.
 // SAVAGEWIND_BIND_TEST="frame:pad|key:<input>:<host>,..." starts a rebind capture of <input> (bind_* name: a, zl,
 //   ls_up...) at that frame (the Controls tab shows it waiting) and presses <host> 90 frames later ("esc" cancels,
@@ -875,6 +941,16 @@ static void test_push(uint64_t frame, unsigned long start, unsigned long len, co
     }
     if (!strcmp(dev, "sdlkey")) {
         if (frame == start || frame == start + len) push_key(SDL_GetScancodeFromName(arg), SDL_KMOD_NONE, frame == start);
+        return;
+    }
+    if (!strcmp(dev, "mclick")) {  // left / middle / right / x1 / x2
+        static const char *const mb[] = {"left", "middle", "right", "x1", "x2"};
+        int b = 0;
+        for (int i = 0; i < 5 && !b; i++) if (!strcmp(arg, mb[i])) b = i + 1;
+        if (!b || (frame != start && frame != start + len)) return;
+        e.type = frame == start ? SDL_EVENT_MOUSE_BUTTON_DOWN : SDL_EVENT_MOUSE_BUTTON_UP;
+        e.button.which = TEST_DEVICE, e.button.button = (Uint8)b, e.button.down = frame == start, e.button.clicks = 1;
+        SDL_PushEvent(&e);
         return;
     }
     if (!strcmp(dev, "sdlpad")) {
@@ -933,7 +1009,8 @@ static void host_test_frame(uint64_t frame) {
             unsigned long start = 0, len = 10;
             char dev[8] = "", name[400] = "";
             if (sscanf(tok, "%lu:%7[a-z]:%399[^:]:%lu", &start, dev, name, &len) < 3) continue;
-            if (!strcmp(dev, "type") || !strcmp(dev, "sdlpad") || !strcmp(dev, "sdlkey") || !strcmp(dev, "shot")) {
+            if (!strcmp(dev, "type") || !strcmp(dev, "sdlpad") || !strcmp(dev, "sdlkey") || !strcmp(dev, "mclick") ||
+                !strcmp(dev, "shot")) {
                 test_push(frame, start, len, dev, name);
                 continue;
             }
@@ -1137,6 +1214,26 @@ static uint64_t toggle_buttons(uint64_t b, bool in_play) {
     return b;
 }
 
+// Accessibility > Toggle sprint (#1102): a press of the sprint button (B; X when the game's own option swaps jump and
+// cancel) while Link moves keeps it held until he stops (the left stick back at rest), it is pressed again, or a menu,
+// a cutscene or a talk takes over. Not on horseback, where B slows the horse.
+static bool sprint_latched, prev_phys_sprint;
+RT_ON_RESET(toggle_sprint_reset) { sprint_latched = prev_phys_sprint = false; }
+static bool horse_riding(void);
+static uint64_t toggle_sprint(uint64_t b, int32_t lx, int32_t ly, bool in_play) {
+    static uint64_t swap_checked;
+    static int swap;  // (the game's JumpButtonChange: read twice a second, not every poll)
+    uint64_t now = plat_now_ns();
+    if (now - swap_checked > 500000000ull) swap_checked = now, swap = game_opt_get(GOPT_JUMP_SWAP);
+    int btn = swap ? BTN_X : BTN_B;
+    bool phys = (b >> btn) & 1, moving = (int64_t)lx * lx + (int64_t)ly * ly >= 8000ll * 8000;
+    if (!g_settings.toggle_sprint || !in_play || horse_riding() || !moving) sprint_latched = false;
+    else if (phys && !prev_phys_sprint) sprint_latched = !sprint_latched;
+    prev_phys_sprint = phys;
+    if (sprint_latched) b |= 1ull << btn;
+    return b;
+}
+
 static int32_t clamp_axis(int32_t v) { return v > 32767 ? 32767 : v < -32767 ? -32767 : v; }
 
 // NpadFullKeyState / NpadHandheldState / NpadJoy*State share this layout (0x28 bytes):
@@ -1163,7 +1260,6 @@ static void fill_state(Cpu *c) {
     // Customized actions use host bindings during play. Factory-default actions and all queries in menus, with
     // the window unfocused or the overlay up, use the Switch layer, so no binding can lock the player out.
     bool ui_menu = ui_menu_active();
-    act_poll(!menu && !ui_menu);
     uint64_t bow = pc_bow_sample();
     bool in_menu = menu || ui_menu;
     uint64_t raw = menu ? 0 : (in_menu ? (key_buttons | pad_buttons) : act_gameplay_buttons(key_buttons | pad_buttons, game_key, host_buttons));
@@ -1171,7 +1267,10 @@ static void fill_state(Cpu *c) {
     if (!menu) b |= auto_continue_buttons(b);  // (not while the overlay has the controls)
     b=pc_cursor_buttons(b);
     // (Accessibility toggles: a menu, a cutscene or a talk lets go, so the shield or the bow isn't still up after it)
-    b = toggle_buttons(b, !in_menu && !pc_cursor_active() && !framepace_in_event() && !framepace_dialogue_ui());
+    bool in_play = !in_menu && !pc_cursor_active() && !framepace_in_event() && !framepace_dialogue_ui();
+    b = toggle_buttons(b, in_play);
+    extern bool game_options_hold_a(void);  // runtime/ui/game_options.mm: the Achievements page is up
+    if (game_options_hold_a()) b &= ~(1ull << BTN_A);
     {   // injected Plus: held for ~10 presented frames (the game polls several times per frame)
         extern uint64_t renderer_present_count(void);
         static uint64_t until;
@@ -1184,7 +1283,7 @@ static void fill_state(Cpu *c) {
     int32_t plx = sticks ? pad_lx : 0, ply = sticks ? pad_ly : 0, prx = sticks ? pad_rx : 0, pry = sticks ? pad_ry : 0;
     bool map_keys=pc_cursor_map_navigation();
     int32_t klx = menu || map_keys ? 0 : key_lx, kly = menu || map_keys ? 0 : key_ly;
-    if (horse_riding() && klx && kly > 0) kly = 0;
+    horse_keyboard_stick(&klx, &kly);
     int32_t lx = clamp_axis(klx + plx + script_lx);
     int32_t ly = clamp_axis(kly + ply + script_ly);
     // Gate at each poll: an arrow or Enter held when a menu closes must never move the player or press A.
@@ -1210,9 +1309,15 @@ static void fill_state(Cpu *c) {
 #ifdef SW_VR  // (make VR=1: the VR controllers, runtime/vr/vr_input.c)
     { extern void vr_input_apply(uint64_t *, int32_t *, int32_t *, int32_t *, int32_t *); vr_input_apply(&b, &lx, &ly, &rx, &ry); }
 #endif
+    // (after the control endpoint's buttons and sticks: a scripted press latches as a player's does)
+    b = toggle_sprint(b, lx, ly, in_play);
     b = unconsumed_buttons(b);
     { extern uint64_t quick_replace_buttons(uint64_t); b = quick_replace_buttons(b); }
     b = quick_drop_action_filter_buttons(b);
+    bool guard_assist = (g_settings.guard_crouch != GUARD_ACTION_ON || g_settings.guard_scope != GUARD_ACTION_ON) &&
+                        in_play && !dualstick_on() && !pc_gyro_keyboard_active() && !freecam_active();
+    b = act_poll(!in_menu, b, guard_assist ? g_settings.guard_crouch : GUARD_ACTION_ON,
+                 guard_assist ? g_settings.guard_scope : GUARD_ACTION_ON);
     // stick directions also appear as buttons (bits 16-23)
     if (lx < -16000) b |= 1ull << 16;
     if (ly > 16000) b |= 1ull << 17;

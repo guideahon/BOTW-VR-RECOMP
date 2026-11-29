@@ -7,6 +7,25 @@ en [../VR.md](../VR.md) (variables, tests) y la ingeniería inversa en [re-notes
 probar con el visor puesto, en [CHECKLIST.es.md](CHECKLIST.es.md); el estado de cada feature, en
 [FEATURES.es.md](FEATURES.es.md).
 
+## 2026-11-29 (Savage Wind 0.7.0-beta.1 mergeado)
+
+- **Savage Wind Beta 1 mergeado** (rama `merge-beta1`, sobre el trabajo sin commitear del día guardado como
+  `wip-sessions-2026-11-29`): el trabajo de rendimiento (PGO reentrenado, código del juego en `-O2`, copias de constant
+  buffers más rápidas), mods y SWMM+, logros, la nueva Configuración y menú F1, generación de frames DLSS, ray tracing
+  y los arreglos. 36 archivos tuvieron conflictos; cómo se resolvió cada cosa y qué queda prendido o apagado en VR está
+  en [UPSTREAMS.es.md](UPSTREAMS.es.md).
+- **Apagado en el visor:** generación de frames, ray tracing y sus presets, el tope de 30 fps de F5; las Opciones del
+  juego mantienen su propia pantalla (la página VR). Un aviso "Mods en VR" en la página de Mods.
+- **Pruebas:** build x86_64 y código del juego regenerado (con el generador de Beta 1); 40 de los 49 grupos de tests
+  unitarios pasan, y los 9 restantes fallan igual antes del merge (acá les faltan otras librerías o archivos);
+  `test_bind_capture` corregido para la tecla de consola de Beta 1 (debajo de Esc; el test de upstream seguía diciendo
+  F12). Tabla de opciones de lanzamiento regenerada. El runtime compila para aarch64 (fuentes C, compilador cruzado
+  zig; la UI en C++ necesita un sysroot). Suite de regresión: ver abajo. Encontrado en el camino: las recompensas de
+  logros de una partida completa (unos 17 cofres delante de Link) salían en cada corrida de test, porque cada una copia
+  la partida de nuevo, y bajaban multiview de 167 a 122 fps del visor (`SAVAGEWIND_NO_ACH_REWARDS=1` ahora en los
+  arneses de test: 166 fps con los logros activos). Un jugador las recibe una sola vez por partida.
+- **Falta:** una prueba de juego en el Quest 3; los builds de Windows y Steam Frame (solo en CI).
+
 ## 2026-11-29 (equipo que parpadea al correr, el disco de la boca, consejos de carga de RV)
 
 - **Al correr, "aparecen y desaparecen las armas o el cuerpo de Link":** su cuerpo se gira hacia donde mira la cabeza, y

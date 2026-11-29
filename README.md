@@ -113,7 +113,9 @@ If it also happens flat (`SAVAGEWIND_VR=0`), it is most likely in the base game:
 [Savage Wind's issues](https://github.com/Revivedx/SavageWindRecomp/issues), and report it there only if it happens
 in an official Savage Wind build too. VR bugs go to
 [this project's issues](https://github.com/guideahon/BOTW-VR-RECOMP/issues): say which headset and runtime, the
-feature's ID from the [table](docs/vr/FEATURES.md) if it has one, and attach your `savagewind.log`.
+feature's ID from the [table](docs/vr/FEATURES.md) if it has one, and attach your `savagewind.log`. Turn every mod off
+first and check that the bug still happens: a bug that goes away without mods belongs to the mod (camera, HUD and
+player model mods are the likeliest to break VR).
 
 ## Contributing
 

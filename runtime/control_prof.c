@@ -307,6 +307,16 @@ static void cmd_fnprof(int argc, char **argv, ControlReply *r) {
         control_field_int(r, "functions", n);
     } else control_fail(r, "Usage: fnprof start | stop <file>");
 }
+// skipfs <hash>[,<hash>...] | off: the fragment shaders the renderer skips (as SAVAGEWIND_SKIP_FSHASH), from the next
+// command list on; for telling which draws make an effect without a restart
+char g_skip_fs_live[256];
+volatile int g_skip_fs_gen;
+static void cmd_skipfs(int argc, char **argv, ControlReply *r) {
+    if (argc != 2 || strlen(argv[1]) >= sizeof g_skip_fs_live) { control_fail(r, "Usage: skipfs <hash>[,<hash>...] | off"); return; }
+    snprintf(g_skip_fs_live, sizeof g_skip_fs_live, "%s", strcmp(argv[1], "off") ? argv[1] : "");
+    g_skip_fs_gen++;
+    control_field_str(r, "skipping", g_skip_fs_live);
+}
 // prof [start | stop | toggle | status | report]: the on-demand profiler (runtime/prof.h; report with tools/swprof.py)
 static void cmd_prof(int argc, char **argv, ControlReply *r) {
     char out[512];
@@ -536,6 +546,7 @@ void control_prof_init(void) {
         {"vkprof", "[0|1|2]", "Vulkan timers (startup setting)", cmd_vkprof},
         {"gpuprof", "", "GPU time per pass of the next frame, to the log", cmd_gpuprof},
         {"dframe", "", "the next frame's passes and draw log (F9's debug frame)", cmd_dframe},
+        {"skipfs", "<hash>[,<hash>...] | off", "Skip draws of these fragment shaders (finding an effect's draws)", cmd_skipfs},
         {"threads", "", "CPU time so far of each game thread and the render threads (ms)", cmd_threads},
         {"prof", "[start | stop | toggle | status | report]", "Profiler capture (swprof.py reads the file)", cmd_prof},
         {"fnprof", "start [<x> <y> <z> <r>] | stop <file>", "(reverse engineering) Count guest function entries between start and stop", cmd_fnprof},

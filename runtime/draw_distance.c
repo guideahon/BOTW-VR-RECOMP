@@ -111,7 +111,9 @@ float draw_distance_factor(void) {
     }
     if (env > 0) return env;
     int d = level();
-    return d > DRAWDIST_ORIGINAL && d < DRAWDIST_COUNT ? k_factor[d] : 1.0f;
+    float f = d > DRAWDIST_ORIGINAL && d < DRAWDIST_COUNT ? k_factor[d] : 1.0f;
+    if (g_settings.fixed_lod && f < k_factor[DRAWDIST_HIGH]) f = k_factor[DRAWDIST_HIGH];
+    return f;
 }
 
 // the far models' and the distant trees' factor: the actors' one, at most FAR_MAX
@@ -123,6 +125,7 @@ static float far_factor(void) {
         env = f >= 0.25f && f <= 8.0f ? f : 0;
     }
     if (env > 0) return env;
+    if (g_settings.fixed_lod) return FAR_MAX;
     if (level() == DRAWDIST_POTATO && !getenv("SAVAGEWIND_TRAVERSE_SCALE")) return POTATO_FAR;
     float f = draw_distance_factor();
     return f > FAR_MAX ? FAR_MAX : f;
@@ -150,11 +153,21 @@ static float env_factor(const char *name, float *cache) {
     }
     return *cache;
 }
+static int grass_level(void) {
+    switch (g_settings.grass_distance) {
+    case GRASS_DIST_POTATO: return DRAWDIST_POTATO;
+    case GRASS_DIST_ORIGINAL: return DRAWDIST_ORIGINAL;
+    case GRASS_DIST_MEDIUM: return DRAWDIST_MEDIUM;
+    case GRASS_DIST_HIGH: return DRAWDIST_HIGH;
+    default: return level();
+    }
+}
+
 static float grass_target(int quads) {
     static float env[2] = {-1, -1};
     float e = env_factor(quads ? "SAVAGEWIND_GRASS_QUADS" : "SAVAGEWIND_GRASS_BLADES", &env[quads]);
     if (e > 0) return e;
-    int d = level();
+    int d = grass_level();
     return d > DRAWDIST_ORIGINAL && d < DRAWDIST_COUNT ? (quads ? k_quads : k_blades)[d] : 1.0f;
 }
 
@@ -223,7 +236,7 @@ int rt_grass_range(uint64_t cam, uint32_t cell_bits, uint32_t *s0, uint32_t *a, 
                 t, 1 / (tt * p.f) - 1 / (tt * q.f), 1 / (x.f * p.f));
         }
     }
-    if (!g_settings.grass) {
+    if (!g_settings.grass || (quads && !g_settings.grass_quads)) {
         if (!quads) g_cone = 0;
         *a = *b = 0x49742400;  // 1e6f: shrink grass region to 0 m
         return 1;
@@ -233,7 +246,7 @@ int rt_grass_range(uint64_t cam, uint32_t cell_bits, uint32_t *s0, uint32_t *a, 
         union { uint32_t u; float f; } x = {.u = *s0}, p = {.u = *a}, q = {.u = *b};
         float tn = *(float *)(uintptr_t)(cam + 0x134), asp = *(float *)(uintptr_t)(cam + 0x12c);
         float tt = tn > x.f ? tn : x.f;
-        g_cone = f > 1.0f && level() == DRAWDIST_HIGH && !getenv("SAVAGEWIND_GRASS_NOCONE");
+        g_cone = f > 1.0f && grass_level() == DRAWDIST_HIGH && !getenv("SAVAGEWIND_GRASS_NOCONE");
         g_cone_from = 1 / (tt * p.f) - 1 / (tt * q.f);  // (the game's near distance this frame)
         g_cone_k = tn * (asp > 0 ? asp : 1.0f) * CONE_WIDEN;
     }
@@ -282,7 +295,7 @@ static uint32_t grass_fade(uint64_t mgr, uint32_t k, int quads) {
             }
         }
     }
-    if (!g_settings.grass) return 0x49742400;  // 1e6f: fade out immediately
+    if (!g_settings.grass || (quads && !g_settings.grass_quads)) return 0x49742400;  // 1e6f: fade out immediately
     if (f == 1.0f) return k;  // (Original: the game's own, bit for bit)
     union { uint32_t u; float f; } x = {.u = k};
     if (x.f > 0 && x.f < 3.0e38f) x.f /= f;

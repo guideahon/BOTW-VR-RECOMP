@@ -15,6 +15,7 @@
 #include <malloc.h>
 #endif
 
+#include "../../collectibles.h"
 #include "../../framepace.h"
 #include "../../hash.h"
 #include "../../imageload.h"
@@ -27,6 +28,7 @@
 #include "../../ui/menu.h"
 #include "../../window_size.h"
 #include "mvec.h"
+#include "raytrace.h"
 #include "vk.h"
 #include "shaders.h"
 #include "vram.h"
@@ -780,6 +782,8 @@ static void create_device(void) {
         if (has_ext(ep, ne, ngx_ext[i])) ext[n_ext++] = ngx_ext[i];
         else LOG("[dlss] required device extension unavailable: %s\n", ngx_ext[i]);
     }
+    bool ngx_bda = false;  // (DLSS Frame Generation: VK_KHR_buffer_device_address and its feature, bufferDeviceAddress)
+    for (uint32_t i = 0; i < n_ext; i++) ngx_bda |= !strcmp(ext[i], VK_KHR_BUFFER_DEVICE_ADDRESS_EXTENSION_NAME);
     bool addr_report = g_addr_report_hi && has_ext(ep, ne, VK_EXT_DEVICE_ADDRESS_BINDING_REPORT_EXTENSION_NAME);
     if (addr_report) ext[n_ext++] = VK_EXT_DEVICE_ADDRESS_BINDING_REPORT_EXTENSION_NAME;
     if (g_addr_report_hi) LOG("[vk] address binding report %s\n", addr_report ? "on" : "not supported");
@@ -1063,8 +1067,10 @@ static void create_device(void) {
                                             .uniformAndStorageBuffer8BitAccess = WANT(f12_have, uniformAndStorageBuffer8BitAccess),
                                             .storageBuffer8BitAccess = WANT(f12_have, storageBuffer8BitAccess),
                                             .scalarBlockLayout = WANT(f12_have, scalarBlockLayout),
-                                            // (exec.c vk_translator_setup: shader global memory through addresses)
-                                            .bufferDeviceAddress = maxwell_gmem_bda ? VK_TRUE : VK_FALSE, .pNext = &f13};
+                                            // (exec.c vk_translator_setup: shader global memory through addresses;
+                                            // DLSS Frame Generation's NGX wants it too)
+                                            .bufferDeviceAddress = maxwell_gmem_bda || (ngx_bda && WANT(f12_have, bufferDeviceAddress)),
+                                            .pNext = &f13};
     VkPhysicalDeviceVulkan11Features f11 = {.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_1_FEATURES,
                                             .storageBuffer16BitAccess = WANT(f11_have, storageBuffer16BitAccess),
                                             // (VR multiview: both eyes in one pass, docs/vr/PERFORMANCE.md)
@@ -1128,6 +1134,39 @@ static void create_device(void) {
         next_feature = xess_features;
     }
     VkPhysicalDeviceFeatures2 f = {.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2, .pNext = next_feature};
+    // Ray tracing (raytrace.c, SAVAGEWIND_RT=1): acceleration structures and ray queries, where the device has them
+    VkPhysicalDeviceAccelerationStructureFeaturesKHR as_on = {
+        .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_ACCELERATION_STRUCTURE_FEATURES_KHR, .accelerationStructure = VK_TRUE};
+    VkPhysicalDeviceRayQueryFeaturesKHR rq_on = {.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_RAY_QUERY_FEATURES_KHR,
+                                                 .rayQuery = VK_TRUE, .pNext = &as_on};
+    bool rtr = false;
+    {   // (looked at whether asked for or not: the options' rows are greyed where it can't run)
+        VkPhysicalDeviceAccelerationStructureFeaturesKHR as_have = {
+            .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_ACCELERATION_STRUCTURE_FEATURES_KHR};
+        VkPhysicalDeviceRayQueryFeaturesKHR rq_have = {.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_RAY_QUERY_FEATURES_KHR,
+                                                       .pNext = &as_have};
+        VkPhysicalDeviceFeatures2 q = {.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2, .pNext = &rq_have};
+        bool names = has_ext(ep, ne, VK_KHR_ACCELERATION_STRUCTURE_EXTENSION_NAME) && has_ext(ep, ne, VK_KHR_RAY_QUERY_EXTENSION_NAME) &&
+                     has_ext(ep, ne, VK_KHR_DEFERRED_HOST_OPERATIONS_EXTENSION_NAME);
+        if (names) vkGetPhysicalDeviceFeatures2(g_vk.phys, &q);
+        rtr = names && as_have.accelerationStructure && rq_have.rayQuery && f12_have.bufferDeviceAddress &&
+              have.features.vertexPipelineStoresAndAtomics && g_vk.props.limits.maxPushConstantsSize >= RTR_PUSH_OFF + RTR_PUSH;
+        rtr_set_supported(rtr);
+        if (!rtr_wanted()) rtr = false;
+        else if (rtr) {
+            ext[n_ext++] = VK_KHR_ACCELERATION_STRUCTURE_EXTENSION_NAME;
+            ext[n_ext++] = VK_KHR_RAY_QUERY_EXTENSION_NAME;
+            ext[n_ext++] = VK_KHR_DEFERRED_HOST_OPERATIONS_EXTENSION_NAME;
+            f12.bufferDeviceAddress = VK_TRUE;
+            as_on.pNext = f.pNext;
+            f.pNext = &rq_on;
+        } else {
+            LOG("[rt] ray tracing asked for but not possible here: extensions %d, acceleration structure %d, "
+                "ray query %d, buffer addresses %d, vertex stores %d, push constants %u\n", names, as_have.accelerationStructure,
+                rq_have.rayQuery, f12_have.bufferDeviceAddress, have.features.vertexPipelineStoresAndAtomics,
+                g_vk.props.limits.maxPushConstantsSize);
+        }
+    }
     VkPhysicalDeviceFeatures *b = &f.features, *h = &have.features;
     b->independentBlend = h->independentBlend;
     b->dualSrcBlend = h->dualSrcBlend;
@@ -1304,6 +1343,7 @@ static void create_device(void) {
     VK_CHECK(vr_vk_create_device(g_vk.phys, &di, &g_vk.dev));
     free(ep);  // (read up to here: extended dynamic state and the FSR 4 checks above, #488)
     vk13_load();
+    rtr_device_ready(rtr);
     fsr_api_probe(g_vk.dev, g_vk.phys);  // (logs what AMD's FSR DLLs offer this device; a no-op without them)
     xess_probe(g_vk.inst, g_vk.dev, g_vk.phys);  // (makes the XeSS context where libxess.dll is next to the game)
     if (g_settings.upscaler == UPSCALE_FSR4 && !fsr4_available()) {  // (a settings file from a PC with an AMD Radeon)
@@ -1355,9 +1395,10 @@ static void create_device(void) {
     VK_CHECK(vkCreateCommandPool(g_vk.dev, &pi, NULL, &g_vk.pool));
 
     pipeline_cache_load();
-    // NGX on the device just made. Optional: without the SDK's DLL or an RTX driver the renderer runs as before, and
-    // a settings file asking for DLSS gets FSR 1
-    if (!vk_dlss_init() && g_settings.upscaler == UPSCALE_DLSS) {
+    // NGX on the device just made. Optional: without NVIDIA's DLLs or an RTX driver the renderer runs as before; a
+    // settings file asking for DLSS gets FSR 1, and one asking for DLSS Frame Generation AMD FSR 3 (fg_wanted)
+    vk_dlss_init();
+    if (g_settings.upscaler == UPSCALE_DLSS && !vk_dlss_available()) {
         g_settings.upscaler = UPSCALE_FSR1;
         LOG("[dlss] unavailable: FSR 1 instead\n");
     }
@@ -1858,7 +1899,11 @@ static bool hdr_wanted(float *white) {
     return on && g_cs_ext;
 }
 
-bool vk_hdr_game_enabled(void) { return g_hdr; }
+static int fg_mode(void);
+// The game's HDR picture: an HDR10 swapchain and frame generation off (its frames are 8-bit, so with it the game's
+// tonemap stays SDR's and the 8-bit image is presented in HDR10, its frames and the generated ones alike)
+bool vk_hdr_game_enabled(void) { return g_hdr && !fg_mode(); }
+bool vk_hdr_output(void) { return g_hdr; }  // (the swapchain is HDR10, frame generation or not)
 bool vk_hdr_targets_wanted(void) {  // (hdr.c: the final linear 10-bit image as RGBA16F)
     static int off = -1;
     if (off < 0) off = getenv("SAVAGEWIND_HDR_RT8") ? atoi(getenv("SAVAGEWIND_HDR_RT8")) != 0 : 0;  // (testing: the old 10-bit targets)
@@ -2033,7 +2078,8 @@ static void create_swapchain(void) {
     hdr_failed = hdr && !hdr_found;
     if (hdr && !hdr_found) LOG("[vk] HDR wanted, but this display offers no HDR10 swapchain format: SDR\n");
     if (hdr_found) draw.format = VK_FORMAT_B8G8R8A8_UNORM;
-    uint32_t count = caps.minImageCount + 2;  // (+1, and one for frame generation's queued pair: present_wait_room)
+    // (+1, and one for each of frame generation's queued frames: present_wait_room; DLSS makes up to 3)
+    uint32_t count = caps.minImageCount + 1 + (uint32_t)(vk_dlssg_max_mult() - 1);
     if (caps.maxImageCount && count > caps.maxImageCount) count = caps.maxImageCount;
     if (count > 8) count = 8;
     VkSwapchainKHR old = g_vk.swapchain;
@@ -2274,8 +2320,8 @@ pthread_mutex_t g_vk_queue_lock = PTHREAD_MUTEX_INITIALIZER;  // (vk.h)
 static pthread_mutex_t pres_m = PTHREAD_MUTEX_INITIALIZER;
 static pthread_cond_t pres_cv = PTHREAD_COND_INITIALIZER;
 static pthread_mutex_t sc_lock = PTHREAD_MUTEX_INITIALIZER;
-enum { PRES_Q = 4 };
-static struct { VkSwapchainKHR sc; VkSemaphore sem; uint32_t img; int kind; uint64_t seq; } presq[PRES_Q];
+enum { PRES_Q = 8 };
+static struct { VkSwapchainKHR sc; VkSemaphore sem; uint32_t img; int kind, pos, n; uint64_t seq; } presq[PRES_Q];
 static int presq_head, presq_n;  // (pres_m) queued or being presented
 static _Atomic int pres_stale;   // that present said the swapchain is out of date or suboptimal
 // Frame generation (exec.c vk_fg_generate) presents two frames for each the game draws, the generated one, then the
@@ -2284,10 +2330,11 @@ static _Atomic int pres_stale;   // that present said the swapchain is out of da
 // within a millisecond of each other. Spacing the presents by the CPU's clock left them on screen together and then a
 // long gap (with VSync's FIFO and with G-SYNC: ghosting while the camera moved). So each is presented once the GPU has
 // drawn it, the generated one at once, the game's half the time between generated frames after it, as AMD's frame
-// interpolation swapchain does.
+// interpolation swapchain does. DLSS's multi frame generation makes n frames between each two (n = 2, 3): the first
+// at once, the others and the game's evenly after it, pos / (n + 1) of the game's frame time (PRES_AFTER_GEN, pos 1..n).
 enum { PRES_PLAIN, PRES_GEN, PRES_AFTER_GEN };
 
-static void present_wait_turn(int kind, uint64_t seq) {
+static void present_wait_turn(int kind, uint64_t seq, int pos, int n) {
     static uint64_t last_gen;
     static double gen_iv;  // (between generated frames, averaged: the game's frame time)
     if (kind == PRES_PLAIN) return;
@@ -2301,7 +2348,7 @@ static void present_wait_turn(int kind, uint64_t seq) {
         last_gen = now;
         return;
     }
-    uint64_t at = last_gen + (uint64_t)(gen_iv / 2);
+    uint64_t at = last_gen + (uint64_t)(gen_iv * pos / (n + 1));
     if (gen_iv > 0 && now < at) SDL_DelayPrecise(at - now);
 }
 
@@ -2314,7 +2361,7 @@ static void *present_thread(void *arg) {
         __typeof__(presq[0]) q = presq[presq_head];
         pthread_mutex_unlock(&pres_m);
         rec_wait_submitted(q.seq);  // (its semaphore's signal must be submitted first: record.c may not have yet)
-        present_wait_turn(q.kind, q.seq);
+        present_wait_turn(q.kind, q.seq, q.pos, q.n);
         // Handed over once drawn: capture and overlay layers copy the image inside their vkQueuePresentKHR, on this
         // second queue, without waiting for the first one (#293: OBS's Game Capture showed black or broken frames).
         // NVIDIA's windowed present waited for the GPU anyway. SAVAGEWIND_VK_PRESENT_DRAWN=0: not waited for here.
@@ -2396,14 +2443,18 @@ void vk_present_idle(void) {
     pthread_mutex_unlock(&pres_m);
 }
 
-// Before the next window image is drawn: no plain present waiting (one frame at a time, as before), at most two of
-// frame generation's (the previous pair's game frame, this pair's generated one)
+// Before the next window image is drawn: no plain present waiting (one frame at a time, as before), at most n + 1 of
+// frame generation's (the previous group's frames still waiting their turn, this group's first generated one)
 static void present_wait_room(void) {
     pthread_mutex_lock(&pres_m);
     for (;;) {
         bool plain = false;
-        for (int i = 0; i < presq_n; i++) plain |= presq[(presq_head + i) % PRES_Q].kind == PRES_PLAIN;
-        if (!plain && presq_n <= 2) break;
+        int n = 1;
+        for (int i = 0; i < presq_n; i++) {
+            plain |= presq[(presq_head + i) % PRES_Q].kind == PRES_PLAIN;
+            if (presq[(presq_head + i) % PRES_Q].n > n) n = presq[(presq_head + i) % PRES_Q].n;
+        }
+        if (!plain && presq_n <= n + 1) break;
         pthread_cond_wait(&pres_cv, &pres_m);
     }
     pthread_mutex_unlock(&pres_m);
@@ -2490,9 +2541,9 @@ static bool present_on_recorder(void) {
     return on;
 }
 
-// Present window image img once sem is signalled (kind, seq: frame generation's pair and the frame's submission, see
-// present_wait_turn). Returns false when the swapchain must be made again.
-static bool present_image(uint32_t img, VkSemaphore sem, int kind, uint64_t seq) {
+// Present window image img once sem is signalled (kind, seq, pos, n: frame generation's group and the frame's
+// submission, see present_wait_turn). Returns false when the swapchain must be made again.
+static bool present_image(uint32_t img, VkSemaphore sem, int kind, uint64_t seq, int pos, int n) {
     bool threaded = present_threaded();
     if (!threaded) {
         pthread_mutex_lock(&pres_m);
@@ -2510,7 +2561,7 @@ static bool present_image(uint32_t img, VkSemaphore sem, int kind, uint64_t seq)
         VkPresentInfoKHR pi = {.sType = VK_STRUCTURE_TYPE_PRESENT_INFO_KHR, .waitSemaphoreCount = 1, .pWaitSemaphores = &sem,
                                .swapchainCount = 1, .pSwapchains = &g_vk.swapchain, .pImageIndices = &img};
         rec_wait_submitted(seq);  // (as present_thread)
-        present_wait_turn(kind, seq);
+        present_wait_turn(kind, seq, pos, n);
         pthread_mutex_lock(&g_vk_queue_lock);
         VkResult r = queue_present(g_vk.queue, &pi);
         pthread_mutex_unlock(&g_vk_queue_lock);
@@ -2518,7 +2569,7 @@ static bool present_image(uint32_t img, VkSemaphore sem, int kind, uint64_t seq)
     }
     pthread_mutex_lock(&pres_m);
     while (presq_n == PRES_Q) pthread_cond_wait(&pres_cv, &pres_m);
-    presq[(presq_head + presq_n) % PRES_Q] = (__typeof__(presq[0])){g_vk.swapchain, sem, img, kind, seq};
+    presq[(presq_head + presq_n) % PRES_Q] = (__typeof__(presq[0])){g_vk.swapchain, sem, img, kind, pos, n, seq};
     presq_n++;
     pthread_cond_broadcast(&pres_cv);
     pthread_mutex_unlock(&pres_m);
@@ -2963,7 +3014,8 @@ static void save_hdr_game_image(VkCommandBuffer cb, VkSpan *out) {
 }
 
 // End rendering into the window image and present it. shot_path: also save the window image as PNG.
-static int frame_kind;  // (frame generation: PRES_GEN / PRES_AFTER_GEN for the next vk_frame_end's present)
+static int frame_kind;  // (frame generation: PRES_GEN / PRES_AFTER_GEN for the next vk_frame_end's present,
+static int frame_pos = 1, frame_n = 1;  // its place in the group: present_wait_turn)
 void vk_frame_end(const char *shot_path) {
     if (!cur_frame.ok) return;
     VkCommandBuffer cb = vk_cmd();
@@ -2987,9 +3039,9 @@ void vk_frame_end(const char *shot_path) {
     g_present_split[3] += SDL_GetTicksNS() - ts;
     ts = SDL_GetTicksNS();
     bool presented_ok;
-    { SW_ZONE("present/queue_present"); presented_ok = present_image(img, done_sem[img], frame_kind, seq); }
+    { SW_ZONE("present/queue_present"); presented_ok = present_image(img, done_sem[img], frame_kind, seq, frame_pos, frame_n); }
     if (!presented_ok) recreate_swapchain();
-    frame_kind = PRES_PLAIN;
+    frame_kind = PRES_PLAIN, frame_pos = frame_n = 1;
     g_present_split[4] += SDL_GetTicksNS() - ts;
     cur_frame.ok = false;
     cur_frame.menu = false;
@@ -3101,16 +3153,29 @@ static uint64_t pso_wait(void) {  // ns waited
 
 // Frame generation (Video > Frame generation; exec.c vk_fg_generate): wanted in play, not over the menus (the pause
 // menu's pages, the map, the title screen, the F1 menu), where the picture mostly stands and the game's own frames
-// keep its cursor crisp. SAVAGEWIND_FG=0/1 overrides the setting (tests).
+// keep its cursor crisp. SAVAGEWIND_FG=0/1/2 (or off/fsr3/dlss) overrides the setting (tests). g_fg_want: FG_FSR3 or
+// FG_DLSS, 0 for none; DLSS where NGX can't run it is FSR 3.
 extern volatile int g_fg_want;
 extern volatile int g_fg_active;  // (framepace.c: the game draws every other presented frame)
-TexBackend *vk_fg_generate(NvnTexture *t, TexBackend *b);
+int vk_fg_generate(NvnTexture *t, TexBackend *b, TexBackend **gens);
 static uint64_t gen_frames;
 #ifdef SW_PGO_GENERATE
 static void write_runtime_profile(void) {
     extern int __llvm_profile_write_file(void);
+    extern void __llvm_profile_reset_counters(void);
+    // Snapshots are appended to the file: each holds the counts since the one before (reset after the write), so the
+    // merge adds up to exactly the run, not the early frames once for every later snapshot.
     if (__llvm_profile_write_file()) LOG("[pgo] could not write the runtime profile\n");
+    else __llvm_profile_reset_counters();
 }
+// A training run played by hand ends however the window is closed: keep the profile on disk as it goes.
+static void pgo_frame(void) {
+    static unsigned pgo_frames;
+    if (++pgo_frames % 3000 == 0) write_runtime_profile();
+}
+#else
+static void write_runtime_profile(void) {}  // (empty in the normal build: the callers keep the same statements in both builds,
+static void pgo_frame(void) {}              // so the profile trained on the instrumented one still fits them)
 #endif
 
 static char fg_real_shot[256];  // (SAVAGEWIND_FG_SHOT_AT: the game's frame after a generated one saved)
@@ -3138,22 +3203,45 @@ void vk_wait_idle_for_contexts(void) {
     vkDeviceWaitIdle(g_vk.dev);
 }
 
-static bool fg_wanted(void) {
+// The frame generation the player chose (Video > Frame generation, or SAVAGEWIND_FG), whatever the menus: 0 when off
+static int fg_mode(void) {
     static int forced = -2;
-    if (forced == -2) forced = getenv("SAVAGEWIND_FG") ? atoi(getenv("SAVAGEWIND_FG")) : -1;
-    if (g_hdr) return false;  // (frame generation's copies are 8-bit and would clip the HDR picture)
-    if (!(forced >= 0 ? forced : g_settings.frame_gen)) return false;
+    if (forced == -2) {
+        const char *e = getenv("SAVAGEWIND_FG");
+        forced = !e ? -1 : !strcmp(e, "dlss") ? FG_DLSS : !strcmp(e, "fsr3") ? FG_FSR3 : !strcmp(e, "off") ? FG_OFF : atoi(e);
+    }
+    int mode = forced >= 0 ? forced : g_settings.frame_gen;
+    if (mode <= FG_OFF || mode >= FG_COUNT) return 0;
     // (Video > Advanced > Dynamic resolution measured no net gain from frame generation on this machine: leave it off
     // for the rest of the run. The setting is untouched - a reboot gives it a fresh measurement.)
-    extern bool dynamic_fg_disabled(void);
-    if (dynamic_fg_disabled()) return false;
+    if (dynamic_fg_disabled()) return FG_OFF;
+    if (mode == FG_DLSS && !frame_gen_available(FG_DLSS)) {
+        static int warned;
+        if (!warned++) LOG("[fg] NVIDIA DLSS Frame Generation can't run here: AMD FSR 3 instead\n");
+        mode = FG_FSR3;
+    }
+    return mode;
+}
+
+static int fg_wanted(void) {
+    int mode = fg_mode();
+    if (!mode) return 0;
+#ifdef SW_VR
+    {   // (not in the headset: its runtime reprojects frames itself, and a generated frame between two of a stereo pair
+        // is neither eye's; SAVAGEWIND_VR_FG=1: as Video says, for testing)
+        extern bool vr_enabled(void);
+        static int keep = -1;
+        if (keep < 0) keep = getenv("SAVAGEWIND_VR_FG") && *getenv("SAVAGEWIND_VR_FG") == '1';
+        if (!keep && vr_enabled()) return 0;
+    }
+#endif
     static int log = -1;
     static uint64_t n;
     if (log < 0) log = getenv("SAVAGEWIND_FG_LOG") != NULL;
     if (log && n++ % 300 == 0)
         LOG("[fg] wanted? title %d menu %d paused %d F1 menu %d\n", framepace_title_ui(), framepace_menu_ui(),
             framepace_paused(), menu_is_open());
-    return !framepace_title_ui() && !framepace_menu_ui() && !framepace_paused() && !menu_is_open();
+    return !framepace_title_ui() && !framepace_menu_ui() && !framepace_paused() && !menu_is_open() ? mode : 0;
 }
 
 // The image being presented, for the control endpoint's `shot` (runtime/control_game.c; commands run in this frame).
@@ -3220,7 +3308,7 @@ static int boot_splash_thread(void *arg) {
 }
 
 static bool window_hidden;  // (made hidden: ui_window_init_hidden) until ui_window_show
-static void ui_window_show(void) {
+void ui_window_show(void) {
     if (window && window_hidden && !getenv("SAVAGEWIND_HIDDEN")) SDL_ShowWindow(window);
     window_hidden = false;
 }
@@ -3303,6 +3391,89 @@ static void vr_game_size(double dw, double dh, int *w, int *h, bool *reshape) {
 #endif
 
 
+// Collectible hints on the map (runtime/collectibles.h collectibles_ground): when they ask, the game image shrunk to
+// an eighth (a blit, linear filter) into a small image, copied to a buffer the CPU reads and handed over once its
+// submission has completed, a frame or two later: never waited for. Upright, as the screen shows it.
+static void collect_ground_failed(VkFormat f) {  // (once per format, and only when the hints ask)
+    static VkFormat told;
+    if (told != f) told = f, LOG("[vk] collectible hints: the game image (format %d) can't be copied, so the circles keep their usual look on light ground\n", (int)f);
+}
+
+static void collect_ground_copy(TexBackend *b) {
+    static VkImage img;
+    static VkBuffer buf;
+    static VmaAllocation img_mem, buf_mem;
+    static void *mapped;
+    static uint32_t w, h;
+    static VkFormat fmt, checked;
+    static bool blit_ok, pending;
+    static uint64_t seq;
+    if (pending) {
+        if (vk_completed_seq() < seq) return;
+        pending = false;
+        vmaInvalidateAllocation(g_vk.vma, buf_mem, 0, VK_WHOLE_SIZE);
+        collectibles_ground_put(mapped, (int)w, (int)h);
+    }
+    if (!b || !b->image || (b->aspect & ~VK_IMAGE_ASPECT_COLOR_BIT) || b->samples != 1 || b->width < 64 || b->height < 64)
+        return;
+    if (checked != b->format) {
+        VkFormatProperties fp;
+        vkGetPhysicalDeviceFormatProperties(g_vk.phys, b->format, &fp);
+        VkFormatFeatureFlags need = VK_FORMAT_FEATURE_BLIT_SRC_BIT | VK_FORMAT_FEATURE_SAMPLED_IMAGE_FILTER_LINEAR_BIT;
+        blit_ok = (fp.optimalTilingFeatures & need) == need;
+        checked = b->format;
+    }
+    if (!collectibles_ground_wanted()) return;
+    if (!blit_ok) { collect_ground_failed(b->format); return; }
+    // (an sRGB image into an sRGB one: the bytes stay as stored, as in the screenshots)
+    VkFormat want = b->format == VK_FORMAT_R8G8B8A8_SRGB || b->format == VK_FORMAT_B8G8R8A8_SRGB ? VK_FORMAT_R8G8B8A8_SRGB
+                                                                                                 : VK_FORMAT_R8G8B8A8_UNORM;
+    uint32_t nw = b->width / 8, nh = b->height / 8;
+    if (img && (nw != w || nh != h || want != fmt)) {
+        vmaDestroyImage(g_vk.vma, img, img_mem), vmaDestroyBuffer(g_vk.vma, buf, buf_mem);
+        img = VK_NULL_HANDLE, buf = VK_NULL_HANDLE;
+    }
+    VkCommandBuffer cb = vk_cmd();
+    if (!img) {
+        VkImageCreateInfo ci = {.sType = VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO, .imageType = VK_IMAGE_TYPE_2D, .format = want,
+                                .extent = {nw, nh, 1}, .mipLevels = 1, .arrayLayers = 1, .samples = VK_SAMPLE_COUNT_1_BIT,
+                                .tiling = VK_IMAGE_TILING_OPTIMAL,
+                                .usage = VK_IMAGE_USAGE_TRANSFER_DST_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT};
+        VmaAllocationCreateInfo ai = {.usage = VMA_MEMORY_USAGE_AUTO_PREFER_DEVICE};
+        if (vmaCreateImage(g_vk.vma, &ci, &ai, &img, &img_mem, NULL) != VK_SUCCESS) {
+            img = VK_NULL_HANDLE;
+            collect_ground_failed(b->format);
+            return;
+        }
+        VkBufferCreateInfo bi = {.sType = VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO, .size = (VkDeviceSize)nw * nh * 4,
+                                 .usage = VK_BUFFER_USAGE_TRANSFER_DST_BIT};
+        VmaAllocationCreateInfo bai = {.usage = VMA_MEMORY_USAGE_AUTO,
+                                       .flags = VMA_ALLOCATION_CREATE_HOST_ACCESS_RANDOM_BIT | VMA_ALLOCATION_CREATE_MAPPED_BIT};
+        VmaAllocationInfo info;
+        if (vmaCreateBuffer(g_vk.vma, &bi, &bai, &buf, &buf_mem, &info) != VK_SUCCESS) {
+            vmaDestroyImage(g_vk.vma, img, img_mem);
+            img = VK_NULL_HANDLE;
+            collect_ground_failed(b->format);
+            return;
+        }
+        mapped = info.pMappedData, w = nw, h = nh, fmt = want;
+        vk_full_barrier(cb);
+        vk_image_init_layout(cb, img, VK_IMAGE_ASPECT_COLOR_BIT);
+    }
+    bool flip = renderer_origin_lower_left();  // (the game image stored bottom row first: turned upright)
+    VkImageBlit r = {.srcSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1},
+                     .srcOffsets = {{0, 0, 0}, {(int32_t)b->width, (int32_t)b->height, 1}},
+                     .dstSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1},
+                     .dstOffsets = {{0, flip ? (int32_t)h : 0, 0}, {(int32_t)w, flip ? 0 : (int32_t)h, 1}}};
+    vk_full_barrier(cb);
+    rec_CmdBlitImage(cb, b->image, VK_IMAGE_LAYOUT_GENERAL, img, VK_IMAGE_LAYOUT_GENERAL, 1, &r, VK_FILTER_LINEAR);
+    vk_full_barrier(cb);
+    VkBufferImageCopy c = {.imageSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1}, .imageExtent = {w, h, 1}};
+    rec_CmdCopyImageToBuffer(cb, img, VK_IMAGE_LAYOUT_GENERAL, buf, 1, &c);
+    vk_full_barrier(cb);
+    seq = vk_pending_seq(), pending = true;
+}
+
 static void present_locked(NvnTexture *t) {
     g_last_presented = t;
     TexBackend *b = vk_tex(t, true);
@@ -3311,17 +3482,25 @@ static void present_locked(NvnTexture *t) {
     uint64_t t0 = SDL_GetTicksNS();
     { SW_ZONE("present/end_pass"); vk_end_pass(); }
     g_present_split[1] += SDL_GetTicksNS() - t0;
+    { SW_ZONE("present/collect_ground"); collect_ground_copy(b); }
     t0 += pso_wait();  // (not the acquire's time)
     bool held = boot_held();
     if (!held && boot_splash_active()) boot_splash_close();  // (the game's own frames from here on)
     // HDR: the game copied its float 10-bit image (linear, HUD included) into the 8-bit image it presents (hdr.c). Use
     // the float source instead, so the picture keeps the tonemap's highlights. The boot picture is SDR and has its own
-    // 8-bit pipeline, so HDR waits until it is gone.
+    // 8-bit pipeline, so HDR waits until it is gone. With frame generation on, the 8-bit image is presented in HDR10
+    // instead, in play and in the menus alike: the generated frames are 8-bit copies, and the game's frames between
+    // them must look the same (the float picture needs frame generation off).
     VkImage hsrc = VK_NULL_HANDLE;
     VkFormat hfmt = VK_FORMAT_UNDEFINED;
     uint32_t hw = 0, hh = 0;
-    bool hdr_src = g_hdr && !held && vk_hdr_source(b->image, &hsrc, &hfmt, &hw, &hh);
-    if (!hdr_src && g_hdr && !held && b->hdr_upgraded) {  // (a game that presents its float image directly)
+    bool fg_chosen = fg_mode() != 0;
+    if (g_hdr && fg_chosen) {
+        static int told;
+        if (!told++) LOG("[fg] HDR10 output with frame generation: the 8-bit picture is presented (as SDR's)\n");
+    }
+    bool hdr_src = g_hdr && !held && !fg_chosen && vk_hdr_source(b->image, &hsrc, &hfmt, &hw, &hh);
+    if (!hdr_src && g_hdr && !held && !fg_chosen && b->hdr_upgraded) {  // (a game that presents its float image directly)
         hdr_src = true;
         hsrc = b->image, hfmt = b->format, hw = b->width, hh = b->height;
     }
@@ -3343,22 +3522,23 @@ static void present_locked(NvnTexture *t) {
     if (hdr_src) {
         hdr_missing = 0;
         if (!hdr_found_told++) LOG("[hdr] presenting the game's float picture (HDR)\n");
-    } else if (g_hdr && !held && ++hdr_missing == 10) {
+    } else if (g_hdr && !held && !fg_chosen && ++hdr_missing == 10) {
         LOG("[hdr] HDR10 output, but the game's float picture was not found (the 8-bit copy is shown)\n");
     }
-    // Frame generation: the frame between the last one and this (exec.c vk_fg_generate), presented first. Its copies
-    // are 8-bit and would clip the HDR picture, so it stays off while the game's float picture is presented.
-    TexBackend *gen;
-    { SW_ZONE("present/frame_gen"); gen = (held || hdr_src) ? NULL : vk_fg_generate(t, b); }
+    // Frame generation: the frames between the last one and this (exec.c vk_fg_generate), presented first. Their
+    // copies are 8-bit and would clip the HDR picture, so none while the game's float picture is presented (above).
+    TexBackend *gens[3];
+    int ngen;
+    { SW_ZONE("present/frame_gen"); ngen = (held || hdr_src) ? 0 : vk_fg_generate(t, b, gens); }
 #ifdef SW_VR
     { extern void vk_vr_hud_skip_end(void); vk_vr_hud_skip_end(); }  // (the left frame's HUD left out ends with it)
 #endif
-    {   // (measuring) SAVAGEWIND_FG_TEST=1: the frame made, not presented
+    {   // (measuring) SAVAGEWIND_FG_TEST=1: the frames made, not presented
         static int test = -1;
         if (test < 0) test = getenv("SAVAGEWIND_FG_TEST") ? atoi(getenv("SAVAGEWIND_FG_TEST")) : 0;
-        if (test == 1) gen = NULL;
+        if (test == 1) ngen = 0;
     }
-    g_fg_active = gen != NULL;
+    g_fg_active = ngen;
     static const float black[4] = {0, 0, 0, 1};
     bool have;
 #ifdef SW_VR
@@ -3368,7 +3548,7 @@ static void present_locked(NvnTexture *t) {
         SDL_GetWindowSizeInPixels(window, &ww, &wh);
         bool unusable = !ww || !wh || atomic_load(&window_occluded) || vk_window_present_busy() ||
                         (SDL_GetWindowFlags(window) & (SDL_WINDOW_MINIMIZED | SDL_WINDOW_HIDDEN | SDL_WINDOW_OCCLUDED));
-        if (!held && !gen && !g_hdr && !menu_render_needed() && vr_headless_frame(unusable)) {
+        if (!held && !ngen && !g_hdr && !menu_render_needed() && vr_headless_frame(unusable)) {
             // the game's render scale as the window's frames set it (below): these frames skip that code, and with the
             // window hidden (Options > VR, on by default) all of play did - Eye resolution and Render scale changed in
             // play drew nothing new until a menu, and with it shown the eyes of a pair could differ (2026-11-29)
@@ -3395,7 +3575,7 @@ static void present_locked(NvnTexture *t) {
     if (hdr_src && !vk_frame_hdr()) {  // (HDR was turned off while the swapchain was remade)
         hdr_src = false;
         src = b;
-        gen = NULL;  // (the generated frame path was skipped above for HDR)
+        ngen = 0;  // (the generated frames' path was skipped above for HDR)
     }
     uint64_t nd = SDL_GetTicksNS() - t0;
     if (nd > 30000000) {
@@ -3454,8 +3634,9 @@ static void present_locked(NvnTexture *t) {
         float pv[8] = {renderer_origin_lower_left() ? 1.0f : 0.0f, 0, 0, 0, crop[0], crop[1], crop[2], crop[3]};
         memcpy(g_shot_crop, crop, sizeof crop);
         uint64_t td = SDL_GetTicksNS();
-        if (gen) {  // the generated frame, as the game's are (crop, anti-aliasing, menu), then this one half a frame later
-            vk_present_draw(cb, gen, (float)vx, (float)vy, (float)vw, (float)vh, pv);
+        // the generated frames, as the game's are (crop, anti-aliasing, menu), then this one: spaced evenly over a frame
+        for (int k = 0; k < ngen; k++) {
+            vk_present_draw(cb, gens[k], (float)vx, (float)vy, (float)vw, (float)vh, pv);
             if (menu_render_needed()) rec_drain();  // (ImGui records into cb itself, and may upload its fonts on the queue)
             menu_render((void *)cb, g_vk.sc_extent.width, g_vk.sc_extent.height);
             // SAVAGEWIND_FG_SHOT_AT=<frame>,... (counted as SAVAGEWIND_SHOT_AT): the window at two presents in a row
@@ -3465,7 +3646,7 @@ static void present_locked(NvnTexture *t) {
             static int ginit, gleft;
             static long gat;
             if (!ginit) { ginit = 1; gnext = getenv("SAVAGEWIND_FG_SHOT_AT"); if (gnext) mkdir("build/frames", 0755); }
-            if (!gleft && gnext && *gnext) {
+            if (!k && !gleft && gnext && *gnext) {  // (a group from its first generated frame)
                 extern uint64_t framepace_script_frame(uint64_t presented);
                 long at = strtol(gnext, NULL, 10);
                 if ((long)framepace_script_frame(total_frames + 1) >= at) {
@@ -3475,14 +3656,16 @@ static void present_locked(NvnTexture *t) {
                 }
             }
             char gpath[256] = "";
-            if (gleft) {
-                snprintf(gpath, sizeof gpath, "build/frames/window_%05ld_%d_gen.png", gat, 2 - gleft);
+            if (gleft) {  // (more than one generated frame: _gen, _gen2, _gen3)
+                char kk[4] = "";
+                if (k) snprintf(kk, sizeof kk, "%d", k + 1);
+                snprintf(gpath, sizeof gpath, "build/frames/window_%05ld_%d_gen%s.png", gat, 2 - gleft, kk);
                 snprintf(fg_real_shot, sizeof fg_real_shot, "build/frames/window_%05ld_%d_real.png", gat, 2 - gleft);
-                gleft--;
+                if (k == ngen - 1) gleft--;
             }
-            frame_kind = PRES_GEN;
+            frame_kind = k ? PRES_AFTER_GEN : PRES_GEN, frame_pos = k, frame_n = ngen;
             vk_frame_end(gpath[0] ? gpath : NULL);
-            frame_kind = PRES_AFTER_GEN;  // (the game's frame, below)
+            frame_kind = PRES_AFTER_GEN, frame_pos = ngen, frame_n = ngen;  // (the next generated frame, or the game's)
             gen_frames++;
             perfmon_generated_frame();
             if (!vk_frame_begin(black)) { renderer_submit(); goto presented; }
@@ -3494,6 +3677,9 @@ static void present_locked(NvnTexture *t) {
         static long menu_at = -1;
         if (menu_at < 0) menu_at = getenv("SAVAGEWIND_MENU_AT") ? atol(getenv("SAVAGEWIND_MENU_AT")) : 0;
         if (menu_at && (long)total_frames + 1 == menu_at) { extern void menu_test_open(void); menu_test_open(); }
+        static long menu_close_at = -1;  // (test: SAVAGEWIND_MENU_CLOSE_AT=<frame> closes it again, as B / Esc)
+        if (menu_close_at < 0) menu_close_at = getenv("SAVAGEWIND_MENU_CLOSE_AT") ? atol(getenv("SAVAGEWIND_MENU_CLOSE_AT")) : 0;
+        if (menu_close_at && (long)total_frames + 1 == menu_close_at) { extern void menu_test_close(void); menu_test_close(); }
         bool menu = menu_render_needed();
         if (menu) {
             rec_drain();  // (ImGui records into cb itself, and may upload its fonts on the queue)
@@ -3544,20 +3730,12 @@ presented:
     extern uint64_t framepace_script_frame(uint64_t presented);
     uint64_t script_frame = framepace_script_frame(total_frames);  // (SAVAGEWIND_SCRIPT_CLOCK: 30ths of a second)
     input_frame(script_frame);
-#ifdef SW_PGO_GENERATE
-    {   // a training run played by hand ends however the window is closed: keep the profile on disk as it goes
-        static unsigned pgo_frames;
-        if (++pgo_frames % 3000 == 0) write_runtime_profile();
-    }
-#endif
+    pgo_frame();
     {   // SAVAGEWIND_EXIT_AT=<frame> (counted as SAVAGEWIND_INPUT): end the run there
         static long exit_at = -1;
         if (exit_at < 0) exit_at = getenv("SAVAGEWIND_EXIT_AT") ? atol(getenv("SAVAGEWIND_EXIT_AT")) : 0;
         if (exit_at && (long)script_frame >= exit_at) {
-#ifdef SW_PGO_GENERATE
-            // The scripted exit skips atexit, so finish the runtime training profile explicitly.
-            write_runtime_profile();
-#endif
+            write_runtime_profile();  // (a training run: the scripted exit skips atexit, so the profile is finished here)
             fflush(stderr);
             _exit(0);
         }
@@ -3809,6 +3987,8 @@ void ui_window_init(void) {
     const SDL_DisplayMode *dm = SDL_GetDesktopDisplayMode(disp ? disp : SDL_GetPrimaryDisplay());
     float density = dm && dm->pixel_density > 0 ? dm->pixel_density : 1;
     int win_w = (int)lroundf(ws.w / density), win_h = (int)lroundf(ws.h / density);
+    if (winsize_config_active())  // (Savage Wind Configuration: made at its own window size, not the game's)
+        winsize_config_size(disp ? disp : SDL_GetPrimaryDisplay(), &win_w, &win_h, NULL, NULL);
     if (getenv("SAVAGEWIND_WINDOW")) sscanf(getenv("SAVAGEWIND_WINDOW"), "%dx%d", &win_w, &win_h);
     SDL_WindowFlags wflags = SDL_WINDOW_VULKAN | SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY;
     if (getenv("SAVAGEWIND_HIDDEN") || window_hidden) wflags |= SDL_WINDOW_HIDDEN;

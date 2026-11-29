@@ -5,17 +5,24 @@
 #include "../runtime/nvn/output_scale.c"
 Settings g_settings = {.wide_view = true, .fov = 100, .render_scale = RSCALE_100};
 volatile int g_movie_playing;
-static bool title, loading, map, pause;
+static bool title, loading, map, pause, in_event, in_dialogue;
 bool framepace_menu_ui(void) { return pause; }
 bool framepace_map_ui(void) { return map; }
 bool framepace_title_ui(void) { return title; }
 bool framepace_loading_ui(void) { return loading; }
-bool framepace_in_event(void) { return false; }
+bool framepace_in_event(void) { return in_event; }
+bool framepace_dialogue_ui(void) { return in_dialogue; }
+static bool scope_up;
+bool ui_scope_frame_up(void) { return scope_up; }
 bool fsr3_available(void) { return false; }
 bool fsr4_available(void) { return false; }
-bool vk_dlss_available(void) { return false; }
+static bool dlss_on;  // (the Render scale cases below)
+bool vk_dlss_available(void) { return dlss_on; }
 bool xess_available(void) { return false; }
 bool xess_usable(void) { return false; }
+bool vk_dlssg_available(void) { return false; }
+bool vk_hdr_output(void) { return false; }  // (SDR swapchain: frame_gen_hdr_sdr is false)
+int vk_dlssg_max_mult(void) { return 2; }
 uint64_t plat_now_ns(void) { return 1000000000; }
 uint64_t renderer_present_count(void) { return 0; }
 uint64_t framepace_shown_frame(void) { return 0; }
@@ -138,5 +145,64 @@ int main(void) {
     g_settings.render_scale = RSCALE_50;
     near(k_dyn_res_factors[dyn_res_max_step()], 1.5);
     g_settings.render_scale = RSCALE_100;
-    puts("PASS: taller map viewport, 16:9 fallback, disabled fill, title, loading, movies, ultrawide and dynamic floor");
+
+#ifndef SW_METAL
+    // Render scale with a temporal upscaler (DLSS here): up to 100%, in Native (DLAA) 100%. A stored value it doesn't
+    // offer runs as 100%; render_scale_fit, from the menus, sets it to 100% and back when it is offered again.
+    dlss_on = true;
+    g_settings.upscaler = UPSCALE_DLSS, g_settings.upscale_quality = UPQ_QUALITY;
+    g_settings.render_scale = RSCALE_75;
+    assert(render_scale_offered(RSCALE_75) && render_scale_now() == RSCALE_75);
+    g_settings.render_scale = RSCALE_150;
+    assert(!render_scale_offered(RSCALE_150) && render_scale_now() == RSCALE_100);
+    assert(g_settings.render_scale == RSCALE_150);  // (stored as it was until a menu fits it)
+    render_scale_fit();
+    assert(g_settings.render_scale == RSCALE_100);
+    g_settings.upscaler = UPSCALE_OFF;  // (stepping on to no upscaler: the 150% comes back)
+    render_scale_fit();
+    assert(g_settings.render_scale == RSCALE_150);
+    g_settings.upscaler = UPSCALE_DLSS, g_settings.upscale_quality = UPQ_NATIVE;
+    g_settings.render_scale = RSCALE_75;
+    assert(!render_scale_offered(RSCALE_75) && render_scale_now() == RSCALE_100);
+    render_scale_fit();
+    assert(g_settings.render_scale == RSCALE_100);
+    g_settings.upscale_quality = UPQ_DYNAMIC;  // (on to Dynamic: 75% is offered again and comes back)
+    render_scale_fit();
+    assert(g_settings.render_scale == RSCALE_75);
+    g_settings.render_scale = RSCALE_50;
+    assert(render_scale_offered(RSCALE_50) && render_scale_now() == RSCALE_50);
+    g_settings.upscale_quality = UPQ_NATIVE;  // (a value the player set: fitted to 100%, kept once set in its row)
+    render_scale_fit();
+    render_scale_chosen();
+    g_settings.upscale_quality = UPQ_DYNAMIC;
+    render_scale_fit();
+    assert(g_settings.render_scale == RSCALE_100);
+    dlss_on = false, g_settings.upscaler = UPSCALE_OFF, g_settings.upscale_quality = UPQ_QUALITY;
+    g_settings.render_scale = RSCALE_100;
+#endif
+    // Cutscenes at 16:9: non-dialogue events keep 16:9 when enabled; play and dialogues still fill.
+    in_event = true; in_dialogue = false; g_settings.cutscenes_16_9 = false;
+    output_scale(2560, 1080, true, &o);
+    assert(o.shape > 1.3);
+    g_settings.cutscenes_16_9 = true;
+    output_scale(2560, 1080, true, &o);
+    near(o.shape, 1); near(o.vw, 1920); near(o.vx, 320);
+    output_scale(1280, 800, true, &o);
+    near(o.shape, 1); near(o.vh, 720); near(o.vy, 40);
+    in_dialogue = true;
+    output_scale(1280, 800, true, &o);
+    near(o.shape, .9);
+    in_event = false; in_dialogue = false; g_settings.cutscenes_16_9 = false;
+    // The scope's frame up (#1189): 16:9 with bars on a taller window; a wider one keeps filling
+    scope_up = true;
+    output_scale(1280, 800, true, &o);
+    near(o.shape, 1); near(o.vh, 720); near(o.vy, 40);
+    output_scale(2560, 1080, true, &o);
+    assert(o.shape > 1.3);
+    scope_up = false;
+    output_scale(1280, 800, true, &o);
+    near(o.shape, .9);
+
+    puts("PASS: taller map viewport, 16:9 fallback, disabled fill, title, loading, movies, cutscenes 16:9, ultrawide, "
+         "dynamic floor and render scale with DLSS, scope at 16:9");
 }

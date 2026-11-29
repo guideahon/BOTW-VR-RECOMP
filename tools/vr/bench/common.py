@@ -69,7 +69,8 @@ def launch(a, run_dir, place='plateau', script_lines=None, live=None, hz='500', 
                SAVAGEWIND_NO_LAUNCHER='1', SAVAGEWIND_HIDDEN='1', SAVAGEWIND_SAVE_DIR=save,
                SAVAGEWIND_SETTINGS=ini, SAVAGEWIND_CONTROL=str(a.port), SAVAGEWIND_SCRIPT_CLOCK='1',
                SAVAGEWIND_INPUT=perf_routes.CONTINUE, SAVAGEWIND_TEST_WARP=place,
-               SAVAGEWIND_TEST_WEATHER='0')
+               SAVAGEWIND_TEST_WEATHER='0',
+               SAVAGEWIND_NO_ACH_REWARDS='1')  # (a completed save's reward chests came in front of Link every run)
     if live:
         env['FAKE_XR_LIVE'] = live
     if a.visible:

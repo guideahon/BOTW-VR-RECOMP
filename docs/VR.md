@@ -24,11 +24,14 @@ headset have checked: [vr/FEATURES.md](vr/FEATURES.md). The log: [vr/DEVLOG.md](
 | 9 | Performance | per-eye frustum and TAA; the sun's shadow maps once a pair is there but off by default (it flickered) |
 | 10 | Release | the installer, the Windows zip and the Linux AppImage (`make appimage VR=1`, `.github/workflows/vr-release.yml`), the Options > VR page |
 
-Upstream: Savage Wind's `test` branch up to 17f715d (2026-11-19: Alpha 6, DLSS fetched at run time, FSR 3 / 4, XeSS,
-the light TAA, HDR game mode, lower requirements, macOS on Vulkan) is merged in. With VR on, the window stays SDR
-whatever Video > HDR says (the headset takes the window's SDR image); the light TAA keeps each eye's history in
-stereo, as the full one does. The temporal upscalers (DLSS, FSR 3 / 4, XeSS) and frame generation are not tested in
-the headset yet: leave Video > Upscaler off in VR for now.
+Upstream: Savage Wind 0.7.0-beta.1 (2026-11-27: the Beta 1 performance work, mods and SWMM+, achievements, the new
+Configuration and F1 menu, XeSS, DLSS frame generation, ray tracing) is merged in; what was taken, turned off in VR or
+left out is in [vr/UPSTREAMS.md](vr/UPSTREAMS.md). With VR on, the window stays SDR whatever Video > HDR says (the
+headset takes the window's SDR image); the light TAA keeps each eye's history in stereo, as the full one does. In the
+headset frame generation, ray tracing and F5's 30 fps cap are off whatever the settings say (`SAVAGEWIND_VR_FG=1`,
+`SAVAGEWIND_RT=1`: on, for testing), and the game's Options keep their own screen with the VR page
+(`SAVAGEWIND_GAME_OPTIONS_SCREEN=0`: the F1 menu, as flat). The temporal upscalers (DLSS, FSR 3 / 4, XeSS) are not
+tested in the headset yet: leave Video > Upscaler off in VR for now.
 
 Phase 1: the window image (the game with its HUD) is copied every frame to a quad layer, a screen 3 m wide 2.5 m ahead
 at eye height (`SAVAGEWIND_VR_SCREEN_WIDTH`, `SAVAGEWIND_VR_SCREEN_DISTANCE`, metres). The window keeps showing the

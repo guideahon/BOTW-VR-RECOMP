@@ -5,6 +5,24 @@
 What was done, how it was tested and what is left, newest first. Settings and tests: [../VR.md](../VR.md); reverse
 engineering: [re-notes.md](re-notes.md); the state of every feature: [FEATURES.md](FEATURES.md).
 
+## 2026-11-29 (Savage Wind 0.7.0-beta.1 merged)
+
+- **Savage Wind Beta 1 merged** (branch `merge-beta1`, on top of the day's uncommitted work saved as
+  `wip-sessions-2026-11-29`): the performance work (PGO retrained, `-O2` game code, faster constant buffer copies),
+  mods and SWMM+, achievements, the new Configuration and F1 menu, DLSS frame generation, ray tracing, and the fixes.
+  36 files had conflicts; what was resolved how, and what is on or off in VR, is in [UPSTREAMS.md](UPSTREAMS.md).
+- **Off in the headset:** frame generation, ray tracing and its presets, F5's 30 fps cap; the game's Options keep their
+  own screen (the VR page). A "Mods in VR" note on the Mods page.
+- **Tests:** x86_64 build and game code generated again (Beta 1's generator); 40 of the 49 unit test groups pass, and
+  the 9 that don't fail the same way before the merge (they need other libraries or files here); `test_bind_capture`
+  was fixed for Beta 1's console key (below Esc; upstream's own test still said F12). Launch flags table regenerated.
+  The runtime compiles for aarch64 (C sources, zig cross compiler; the C++ UI needs a sysroot). Regression suite:
+  see below. Found on the way: a completed save's achievement rewards (about 17 chests in front of Link) came every
+  test run, because each copies its save afresh, and took multiview from 167 to 122 headset fps
+  (`SAVAGEWIND_NO_ACH_REWARDS=1` now in the test harnesses: 166 fps with achievements on). A player gets them once per
+  save.
+- **Left:** a play test in the Quest 3; the Windows and Steam Frame builds (CI only).
+
 ## 2026-11-29 (gear flickering while running, the mouth's disc, VR loading tips)
 
 - **Running, "the weapons or Link's body appear and disappear":** his body is turned to where the head looks, and each
