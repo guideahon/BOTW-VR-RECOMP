@@ -1885,3 +1885,4 @@ T("The light lamps, torches and fires cast around them. Off: the flames still gl
 T("HUD", "")
 T("Mods in VR", "VR의 모드")
 T("Mods made for the flat game may not work in VR. Mods that change the camera, the HUD or Link's model are the most likely to break it. If something looks wrong in the headset, turn mods off and try again before reporting a VR bug.", "일반 화면용으로 만든 모드는 VR에서 작동하지 않을 수 있습니다. 카메라, HUD 또는 링크의 모델을 바꾸는 모드가 VR을 망가뜨릴 가능성이 가장 큽니다. 헤드셋에서 이상하게 보이면 VR 버그를 신고하기 전에 모드를 끄고 다시 시도하세요.")
+T("Ray tracing is off in VR: it is too heavy to draw for both eyes.", "VR에서는 레이 트레이싱이 꺼집니다. 양쪽 눈을 모두 그리기에는 너무 무겁습니다.")

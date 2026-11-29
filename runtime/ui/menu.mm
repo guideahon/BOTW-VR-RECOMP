@@ -274,6 +274,8 @@ static void console_paste(void) {
 
 #ifdef SW_VR
 extern "C" bool vr_enabled(void);  // (runtime/vr/vr.c)
+extern "C" int vr_opt(int id);        // (runtime/vr/vr_options.c)
+extern "C" bool vr_performance(void); // (runtime/vr/vr_options.c: VR > Performance mode, draw distance Potato and SMAA)
 #endif
 // A short notice at the top of the screen for two seconds (F5's frame rate cap)
 static char g_notice[160];
@@ -841,6 +843,19 @@ static int vram_estimate_mb(void) {
     }
     float px = (rs / 100.0f) * up_scale;
     int rt_mb = (int)lroundf(260.0f * px * px);
+    int eyes_mb = 0;
+#ifdef SW_VR
+    // VR: the scene is drawn at the eye pictures' size (vr.c window_for_headset: Eye resolution's height, the headset's
+    // eye shape, about 0.92 wide per line on a Quest 3) for two eyes (Multiview's layers, Stereo's per-eye history and
+    // copies), and the runtime's swapchains hold three images per eye. The 260 MB above is a 1080p window's.
+    if (vr_enabled()) {
+        int h = vr_opt(VR_OPT_EYE_RES);
+        if (h < 360 || h > 4096) h = 1440;
+        float eye = 0.92f * (float)h * (float)h / (1920.0f * 1080.0f);
+        rt_mb = (int)lroundf(2.0f * eye * 260.0f * px * px);
+        eyes_mb = (int)lroundf(3.0f * 2.0f * 0.92f * (float)h * (float)h * 4.0f / (1024.0f * 1024.0f));
+    }
+#endif
     static const int shadow_mb[SHADOW_COUNT] = {24, 45, 100, 400, 6};  // Console, High, Ultra, Extreme(Savage), Potato
     int sm = g_settings.shadow_res >= 0 && g_settings.shadow_res < SHADOW_COUNT ? shadow_mb[g_settings.shadow_res] : 24;
     int aa_mb = g_settings.antialias == AA_TAA ? 80 : g_settings.antialias == AA_SMAA ? 30 : 0;
@@ -851,6 +866,15 @@ static int vram_estimate_mb(void) {
     int dd = g_settings.draw_distance >= 0 && g_settings.draw_distance < DRAWDIST_COUNT ? dd_mb[g_settings.draw_distance] : 0;
     int grass_mb = !g_settings.grass ? -30 : (g_settings.grass_distance == GRASS_DIST_HIGH ? 30 : 0);
     int hdr_mb = g_settings.hdr == HDR_ON ? 60 : 0;
+#ifdef SW_VR
+    if (vr_enabled()) {
+        fg_mb = 0;   // (no frame generation in VR: vulkan/device.c fg_wanted)
+        if (vr_performance()) {   // (Potato, and SMAA in TAA's place)
+            dd = dd_mb[DRAWDIST_POTATO];
+            if (g_settings.antialias == AA_TAA) aa_mb = 30;
+        }
+    }
+#endif
     // Ray tracing (vulkan/raytrace.c): its buffers (the meshes' vertices and indices, their structures, the build
     // scratch: about 820 MB), the colour cache, and the reflection images at the scene's size
     int ray_mb = 0;
@@ -858,7 +882,7 @@ static int vram_estimate_mb(void) {
     if (g_settings.rt && rtr_supported())
         ray_mb = 820 + (g_settings.rt_offscreen ? 170 : 0) + (int)lroundf((g_settings.rt_resolution == 1 ? 90.0f : 45.0f) * px * px);
 #endif
-    int total = 1350 + rt_mb + sm + aa_mb + fg_mb + text_mb + menu_mb + dd + grass_mb + hdr_mb + ray_mb;
+    int total = 1350 + rt_mb + eyes_mb + sm + aa_mb + fg_mb + text_mb + menu_mb + dd + grass_mb + hdr_mb + ray_mb;
     return total < 512 ? 512 : total;
 }
 
@@ -1236,6 +1260,9 @@ static void tab_display(void) {
     {   // Ray tracing (vulkan/raytrace.c), as the game's Options screen's rows
         bool can = rtr_supported();
         const char *no = "Your graphics card doesn't support ray tracing.";
+#ifdef SW_VR
+        if (vr_enabled()) no = "Ray tracing is off in VR: it is too heavy to draw for both eyes.";
+#endif
         opt_section("Ray tracing");
         if (!can) opt_disable_next();
         opt_toggle("Ray tracing", &g_settings.rt, false,

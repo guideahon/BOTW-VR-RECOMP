@@ -1885,3 +1885,4 @@ T("The light lamps, torches and fires cast around them. Off: the flames still gl
 T("HUD", "ATH")
 T("Mods in VR", "Mods en VR")
 T("Mods made for the flat game may not work in VR. Mods that change the camera, the HUD or Link's model are the most likely to break it. If something looks wrong in the headset, turn mods off and try again before reporting a VR bug.", "Les mods faits pour le jeu à plat peuvent ne pas fonctionner en VR. Ceux qui changent la caméra, le HUD ou le modèle de Link sont les plus susceptibles de la casser. Si quelque chose semble incorrect dans le casque, désactivez les mods et réessayez avant de signaler un bug VR.")
+T("Ray tracing is off in VR: it is too heavy to draw for both eyes.", "Le ray tracing est désactivé en VR : il est trop lourd à rendre pour les deux yeux.")

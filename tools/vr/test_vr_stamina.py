@@ -62,7 +62,9 @@ def main():
     T.check(bool(found), 'the stamina wheel shows while sprinting ({} of 4 pictures)'.format(len(found)))
     if not found:
         return 1
-    x0, y0, x1, y1 = found[-1]
+    # (the median box of the pictures that found it: a sprint that ends on a sunlit slope adds its brightest grass to
+    #  the green, 2026-11-29: the last picture's box 0.10-0.16 x 0.25-0.65 failed a suite, the other three 0.25-0.28)
+    x0, y0, x1, y1 = (float(np.median([b[i] for b in found])) for i in range(4))
     T.check(x1 < 0.35 and y1 < 0.6, 'the wheel is in the upper left, by the hearts (box {:.2f}-{:.2f} x {:.2f}-{:.2f})'
             .format(x0, x1, y0, y1))
     T.check(x0 > 0.11, 'the wheel is right of the icon column (its left edge at {:.3f} of the width, over 0.11: the icons end at about 0.09, and at -482 it was 0.07)'

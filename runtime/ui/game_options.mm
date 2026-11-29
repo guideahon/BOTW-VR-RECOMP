@@ -49,6 +49,9 @@ extern "C" {
 #include "../motion.h"
 #include "../settings.h"
 bool rtr_supported(void);  // (nvn/vulkan/raytrace.h)
+#ifdef SW_VR
+bool vr_enabled(void);  // (runtime/vr/vr.c)
+#endif
 #include "../gamelib.h"
 #include "../color_grade.h"
 #include "../dlss_fetch.h"
@@ -65,6 +68,14 @@ bool menu_size_list_up(void);
 bool renderer_gpu_rtx(void);                // vulkan/device.c, metal.m
 const char *vk_hdr_icc_description(void);   // runtime/nvn/vulkan/device.c
 bool vk_feedback_once(void);                // runtime/nvn/vulkan/exec.c (Scene copies; Vulkan only)
+}
+
+// Why the ray tracing rows are greyed: in VR it is off whatever the card (vulkan/raytrace.c vr_no_rt: two eyes a frame)
+static const char *rt_off_reason(void) {
+#ifdef SW_VR
+    if (vr_enabled()) return "Ray tracing is off in VR: it is too heavy to draw for both eyes.";
+#endif
+    return "Your graphics card doesn't support ray tracing.";
 }
 
 namespace {
@@ -1449,7 +1460,7 @@ void build_items(void) {
             static const char *descs[8];
             descs[i - first] = v[i].desc;
             v[i].arg = (int)(i - first);
-            v[i].desc_fn = [](const Item &it) { return tr(rtr_supported() ? descs[it.arg] : "Your graphics card doesn't support ray tracing."); };
+            v[i].desc_fn = [](const Item &it) { return tr(rtr_supported() ? descs[it.arg] : rt_off_reason()); };
         }
     }
     // Anisotropic filtering and sharpening (Vulkan: vulkan/textures.c sampler_aniso, vulkan/exec.c scene_post)

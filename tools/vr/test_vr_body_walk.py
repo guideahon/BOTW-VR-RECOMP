@@ -10,10 +10,16 @@ are drawn from the left frame's place (vr_camera.c, the pair's anchor): Link, wh
 
   python tools/vr/test_vr_body_walk.py --save <scratch save> [--exe build/savagewind] [--mode stereo|multiview]
         [--out build/vr/body_walk] [--pitch -55] [--stick 1] [--shots 6] [--limit 12] [--env K=V ...]
-Passes when every walking capture's differing part is under --limit percent and its shift is at most 1 step.
+Passes when Link walked (the first and the last walking capture --moved percent apart), the walking captures' median
+differing part is under --limit percent, none is over --peak percent, and
+every shift is at most 1 step.
 Measured 2026-11-27 (Great Plateau grass): each eye animating Link (SAVAGEWIND_VR_PAIR_POSE=0) 19-34% walking; the
 left frame's pose in both eyes 2-9% (the grass in the wind and the light, which differ between the frames too; 1.6%
-standing).
+standing). 2026-11-29, 6 runs each of main and the Beta 1 merge: single captures up to 12.7% on both (the tall grass in
+front of Link bends around him a half step apart, his body matches), medians 4-9%: one capture over 12% failed 1 run
+in 3, so the median is held to --limit and a single capture only to --peak. With the hour held at noon: 8 runs of 8
+passed, medians 4.0-8.8%, single captures up to 11.9%, Link 41-54% moved; Link posed in each eye 15-24% (median
+20.8%); standing, 9% moved.
 """
 import argparse
 import os
@@ -61,6 +67,8 @@ def main():
     ap.add_argument('--shots', type=int, default=6)
     ap.add_argument('--level', type=int, default=24)
     ap.add_argument('--limit', type=float, default=12.0)
+    ap.add_argument('--peak', type=float, default=18.0)
+    ap.add_argument('--moved', type=float, default=25.0)
     ap.add_argument('--env', nargs='*', default=[])
     a = ap.parse_args()
     T.EXE = a.exe
@@ -72,7 +80,10 @@ def main():
             os.unlink(p)
     env = {'SAVAGEWIND_VR_STEREO': '1', 'SAVAGEWIND_VR_RENDER': a.mode,
            'SAVAGEWIND_VR_EXPERIMENTAL': '1' if a.mode == 'multiview' else '0', 'FAKE_XR_IPD': '0',
-           'FAKE_XR_LIVE': live, 'FAKE_XR_CAPTURE_EVERY': '0', 'SAVAGEWIND_VR_ROOMSCALE': '0'}
+           'FAKE_XR_LIVE': live, 'FAKE_XR_CAPTURE_EVERY': '0', 'SAVAGEWIND_VR_ROOMSCALE': '0',
+           # (the hour held at noon: 2 runs in 14 walked into the evening's shade, the grass's differences under --level,
+           #  0.6% on every capture, a pass that measured nothing)
+           'SAVAGEWIND_TEST_TIME': '12'}
     for kv in a.env:
         k, v = kv.split('=', 1)
         env[k] = v
@@ -114,6 +125,8 @@ def main():
     fov = dict((t, [float(x) for x in f])
                for t, *f in re.findall(r'capture (\S+) fov (\S+) (\S+) (\S+) (\S+)', T.fake_log(out)))
     ok = True
+    parts = []
+    walked = []   # (the left eye's lower picture of the first and the last walking capture)
     for s in shots:
         lt = next((t for t in sorted(fov) if re.fullmatch(re.escape(s) + r'_layer\d+_view0', t)), None)
         if not lt:
@@ -125,10 +138,24 @@ def main():
         pb = lower(os.path.join(out, 'cap', rt + '.ppm'), fov[rt])
         part = 100.0 * (np.abs(pa - pb) > a.level).mean()
         sad, dx, dy = shift(pa, pb)
-        bad = s != 'still' and (part > a.limit or abs(dx) > 1 or abs(dy) > 1)
+        if s != 'still':
+            parts.append(part)
+            walked.append(pa)
+        bad = s != 'still' and (part > a.peak or abs(dx) > 1 or abs(dy) > 1)
         ok &= not bad
         print('{:6}: lower picture differing {:5.2f}%  best shift dx {:+d} dy {:+d} (steps of 0.005)  {}'.format(
             s, part, dx, dy, 'BAD' if bad else 'ok'))
+    if len(walked) >= 2:
+        # Link walked: the ground under him moved on between the first and the last capture (a pass must have
+        # measured a walk: --stick 0 moves 9%, a walk 41-54%)
+        moved = 100.0 * (np.abs(walked[0] - walked[-1]) > a.level).mean()
+        print('moved   {:5.2f}% between the first and the last walking capture (at least {}%)  {}'.format(
+            moved, a.moved, 'ok' if moved >= a.moved else 'BAD: Link did not walk'))
+        ok &= moved >= a.moved
+    if parts:
+        med = float(np.median(parts))
+        print('walking median {:5.2f}% (limit {}%)  {}'.format(med, a.limit, 'BAD' if med > a.limit else 'ok'))
+        ok &= med <= a.limit
     for f in os.listdir(os.path.join(out, 'cap')) if os.path.isdir(os.path.join(out, 'cap')) else []:
         if f.endswith(('.ppm', '.pgm')) and not os.environ.get('KEEP_CAPTURES'):
             os.unlink(os.path.join(out, 'cap', f))

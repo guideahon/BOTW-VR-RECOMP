@@ -1885,3 +1885,4 @@ T("The light lamps, torches and fires cast around them. Off: the flames still gl
 T("HUD", "")
 T("Mods in VR", "VRでのMod")
 T("Mods made for the flat game may not work in VR. Mods that change the camera, the HUD or Link's model are the most likely to break it. If something looks wrong in the headset, turn mods off and try again before reporting a VR bug.", "通常画面向けに作られたModはVRでは動かないことがあります。カメラ、HUD、リンクのモデルを変えるModは特にVRを壊しやすいです。ヘッドセットで表示がおかしいときは、VRの不具合を報告する前にModをオフにして試してください。")
+T("Ray tracing is off in VR: it is too heavy to draw for both eyes.", "VRではレイトレーシングはオフです。両目分を描画するには重すぎます。")

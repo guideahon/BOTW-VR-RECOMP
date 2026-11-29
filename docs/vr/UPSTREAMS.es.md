@@ -98,9 +98,12 @@ El dueño aprobó el plan el 2026-11-29. Hecho como se planeó: un merge real de
   se achican y se cortan en vez de tapar la etiqueta.
 - **Apagado en VR** (las clases B), cada uno con un interruptor para probar: las Opciones y Logros del juego abren su
   propia pantalla (`SAVAGEWIND_GAME_OPTIONS_SCREEN=0`: el F1); la generación de frames (`SAVAGEWIND_VR_FG=1`); el ray
-  tracing y sus presets, no ofrecidos (`SAVAGEWIND_RT=1`); el tope de 30 fps de F5: F5 no hace nada en el visor.
+  tracing y sus presets, no ofrecidos (`SAVAGEWIND_RT=1`; sus filas dicen "apagado en VR", en los 13 idiomas, en vez
+  de "tu gráfica no soporta trazado de rayos"); el tope de 30 fps de F5: F5 no hace nada en el visor.
 - **Agregado:** una fila "Mods en VR" en la página Mods (en los 13 idiomas), y el README pide desactivar los mods antes
   de reportar.
+- **La estimación de VRAM del menú F1 cuenta el visor:** la escena al tamaño de las imágenes de ojo para dos ojos,
+  las imágenes de los swapchains, sin generación de frames, y la distancia de dibujo y el SMAA del modo Rendimiento VR.
 - `runtime/launch_flags_table.c` regenerado (ya estaba desactualizado en `main`).
 
 Validación (2026-11-29, esta PC: RTX 3090, fake_xr):
@@ -108,11 +111,17 @@ Validación (2026-11-29, esta PC: RTX 3090, fake_xr):
   del runtime compilan para aarch64 (zig); el build de Windows solo lo hace el CI (windows.yml, vr-release.yml).
 - Tests unitarios: 40 de 49 grupos pasan; los otros 9 fallan igual en el árbol de antes del merge (librerías, archivos
   del juego o headers de Windows que esta PC no tiene). `test_bind_capture` corregido para la tecla de consola de Beta 1.
-- Suite de regresión, todos los modos: 24 de 25 pasan; fps del visor Estéreo 126 (main 122), Multiview 169 (169),
-  Mono 258 (246). `body-walk-stereo` pasa solo (8 de 8) pero falló 2 veces en 3 suites completas (13,5 y 15,2 % de la
-  parte de abajo distinta entre ojos, límite 12); su peor captura promedia ~9,5 % contra ~6,5 % de main. No son las
-  cascadas con dithering (igual con `SAVAGEWIND_NO_CASCADE_BLEND=1`). Para mirar en el visor: el cuerpo de Link al
-  caminar.
+- Suite de regresión, todos los modos: primero 24 de 25, **25 de 25** después de los dos arreglos de tests de abajo
+  (fps del visor entonces Estéreo 132, Multiview 170, Mono 255); fps del visor Estéreo 126 (main 122), Multiview 169 (169),
+  Mono 258 (246). `body-walk-stereo` falló 2 veces en 3 suites
+  completas (una captura en 13,5 y 15,2 %, límite 12). No es una regresión: en 6 corridas alternadas de cada lado,
+  main también falló (12,7 %); las peores capturas promedian ~9,6 % en main y ~10,2 % en el merge. Lo que difiere
+  entre ojos es el pasto alto delante de Link, que se dobla a su alrededor medio paso aparte; su cuerpo coincide. El
+  test ahora pide la mediana de las capturas caminando bajo 12 % y cada captura bajo 18 % (el bug que vigila, Link
+  posado en cada ojo, da 19-34 % en todas: mediana 22 %, se sigue detectando), verifica que Link haya caminado y
+  fija la hora al mediodía (dos corridas de 14 caminaron hacia la sombra de la tarde, 0,6 % en todo, y pasaron).
+  Después pasaron 8 de 8, medianas 4-8,8 %; con Link posado en cada ojo falla, mediana 20,8 %.
+  `stamina-wheel` falló una vez por pasto al sol contado como el verde de la rueda: ahora usa la caja mediana.
 - Encontrado: las recompensas de logros de una partida completa (~17 cofres delante de Link) salían en cada corrida de
   test y bajaban Multiview de 167 a 122 fps del visor. Los arneses ahora ponen `SAVAGEWIND_NO_ACH_REWARDS=1` (nuevo,
   achievements_rewards.c). Un jugador las recibe una vez por partida: con la partida al 100 %, ~17 cofres delante de
@@ -120,7 +129,7 @@ Validación (2026-11-29, esta PC: RTX 3090, fake_xr):
 
 Queda para el dueño: una prueba en el Quest 3, y los builds de Windows y Steam Frame (CI).
 
-Pendiente de la lista C: resolución dinámica de Potato por ojo, la estimación de VRAM para dos ojos, cascadas con
+Pendiente de la lista C: resolución dinámica de Potato por ojo, cascadas con
 dithering en estéreo, DLAA por ojo, las segundas asignaciones con los controles de movimiento, que SWMM+ encuentre la
 carpeta de BOTW VR.
 

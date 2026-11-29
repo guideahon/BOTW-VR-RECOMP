@@ -146,10 +146,13 @@ The owner approved the plan on 2026-11-29. Done as planned: a real merge of `v0.
   - the game's Options and Achievements open the game's own screen (its VR page), not the F1 menu
     (`SAVAGEWIND_GAME_OPTIONS_SCREEN=0`: the F1 menu);
   - frame generation (`SAVAGEWIND_VR_FG=1`: as Video says);
-  - ray tracing and its presets: not offered (`SAVAGEWIND_RT=1`: on);
+  - ray tracing and its presets: not offered (`SAVAGEWIND_RT=1`: on); its rows say why ("off in VR", in the 13
+    languages) instead of "your graphics card doesn't support ray tracing";
   - F5's 30 fps cap: F5 does nothing in the headset.
 - **Added:** a "Mods in VR" row on the Mods page (in the 13 menu languages), and the README's bug section asks to
   turn mods off first.
+- **The F1 menu's VRAM estimate counts the headset:** the scene at the eye pictures' size for two eyes, the
+  swapchains' images, no frame generation, and VR Performance mode's draw distance and SMAA.
 - `runtime/launch_flags_table.c` regenerated (`tools/gen_launch_flags.py`: it was already stale on `main`).
 
 Validation (2026-11-29, this PC: RTX 3090, fake_xr):
@@ -157,10 +160,16 @@ Validation (2026-11-29, this PC: RTX 3090, fake_xr):
   runtime's C sources compile for aarch64 (zig); the Windows build is CI's only (windows.yml, vr-release.yml).
 - Unit tests: 40 of 49 groups pass; the other 9 fail the same way on the tree before the merge (libraries, game files
   or Windows headers this PC lacks). `test_bind_capture` fixed for Beta 1's console key (upstream's test still said F12).
-- Regression suite, every mode: 24 of 25 pass; headset fps Stereo 126 (main 122), Multiview 169 (169), Mono 258 (246).
-  `body-walk-stereo` passes alone (8 runs of 8) but failed 2 times in 3 full suites (13.5 and 15.2 % of the lower
-  picture differing between the eyes, limit 12); its worst capture averages ~9.5 % against main's ~6.5 %. Not the
-  dithered cascades (the same with `SAVAGEWIND_NO_CASCADE_BLEND=1`). To look at in the headset: Link's body walking.
+- Regression suite, every mode: 24 of 25 passed at first, **25 of 25** after the two test fixes below (headset fps
+  then Stereo 132, Multiview 170, Mono 255); headset fps Stereo 126 (main 122), Multiview 169 (169), Mono 258 (246).
+  `body-walk-stereo` failed 2 times in 3 full suites (one capture at 13.5 and 15.2 %, limit 12). Not a regression:
+  6 alternating runs each, main failed too (12.7 %), worst captures ~9.6 % on main and ~10.2 % on the merge. What
+  differs between the eyes is the tall grass in front of Link, bending around him half a step apart; his body
+  matches. The test now holds the walking captures' median to 12 % and a single capture to 18 % (the bug it guards,
+  Link posed in each eye, is 19-34 % on every capture: median 22 %, still caught), checks that Link walked, and holds
+  the hour at noon (two runs in 14 walked into the evening's shade, 0.6 % everywhere, and passed). Then 8 runs of 8
+  passed, medians 4-8.8 %; Link posed in each eye failed, median 20.8 %.
+  `stamina-wheel` failed once on sunlit grass counted as the wheel's green: it now takes the pictures' median box.
 - Found: a completed save's achievement rewards (~17 chests in front of Link) came every test run, as each copies its
   save afresh, and took Multiview from 167 to 122 headset fps. The test harnesses now set
   `SAVAGEWIND_NO_ACH_REWARDS=1` (new, achievements_rewards.c). A player gets them once per save: with the 100% save,
@@ -168,7 +177,7 @@ Validation (2026-11-29, this PC: RTX 3090, fake_xr):
 
 Left for the owner: a play test in the Quest 3, and the Windows and Steam Frame builds (CI).
 
-Still to look at from the C list: Potato's dynamic resolution per eye, the VRAM estimate for two eyes, dithered
+Still to look at from the C list: Potato's dynamic resolution per eye, dithered
 cascades in stereo, DLAA per eye, the second bindings with the motion controls, SWMM+ finding BOTW VR's folder.
 
 ## BetterVR

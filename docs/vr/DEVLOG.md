@@ -21,6 +21,14 @@ engineering: [re-notes.md](re-notes.md); the state of every feature: [FEATURES.m
   test run, because each copies its save afresh, and took multiview from 167 to 122 headset fps
   (`SAVAGEWIND_NO_ACH_REWARDS=1` now in the test harnesses: 166 fps with achievements on). A player gets them once per
   save.
+- **`body-walk-stereo` was a flaky test, not a regression:** 6 alternating runs each, main failed it too (one capture
+  at 12.7 %, limit 12). The eyes differ in the tall grass in front of Link, which bends around him half a step apart;
+  his body matches. Now the walking captures' median is held to 12 % and a single capture to 18 % (Link posed in each
+  eye, the bug it guards: every capture 19-34 %, median 22 %, still caught), Link must have walked, and the hour is
+  held at noon (two runs in 14 walked into the evening's shade and passed measuring nothing): 8 runs of 8 pass.
+  `stamina-wheel` took the last picture's box only: a sprint ending on a sunlit slope added its grass to the green
+  (a suite failed); now the median box of the pictures that found the wheel. Full suite after both: 25 of 25. Ray tracing's rows say it is off in VR instead of "your graphics card doesn't
+  support it", and the F1 menu's VRAM estimate counts the two eyes.
 - **Left:** a play test in the Quest 3; the Windows and Steam Frame builds (CI only).
 
 ## 2026-11-29 (gear flickering while running, the mouth's disc, VR loading tips)

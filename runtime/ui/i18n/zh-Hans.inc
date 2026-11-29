@@ -1885,3 +1885,4 @@ T("The light lamps, torches and fires cast around them. Off: the flames still gl
 T("HUD", "")
 T("Mods in VR", "VR 中的模组")
 T("Mods made for the flat game may not work in VR. Mods that change the camera, the HUD or Link's model are the most likely to break it. If something looks wrong in the headset, turn mods off and try again before reporting a VR bug.", "为普通画面制作的模组在 VR 中可能无法正常工作。改变镜头、HUD 或林克模型的模组最容易导致 VR 出问题。如果头显中画面不对，请先关闭模组再试，然后再报告 VR 错误。")
+T("Ray tracing is off in VR: it is too heavy to draw for both eyes.", "VR 中光线追踪已关闭：为双眼绘制负担太重。")

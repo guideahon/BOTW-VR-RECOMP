@@ -1885,3 +1885,4 @@ T("The light lamps, torches and fires cast around them. Off: the flames still gl
 T("HUD", "")
 T("Mods in VR", "Моды в VR")
 T("Mods made for the flat game may not work in VR. Mods that change the camera, the HUD or Link's model are the most likely to break it. If something looks wrong in the headset, turn mods off and try again before reporting a VR bug.", "Моды, сделанные для обычной игры, могут не работать в VR. Чаще всего VR ломают моды, меняющие камеру, HUD или модель Линка. Если в шлеме что-то выглядит неправильно, отключите моды и попробуйте снова, прежде чем сообщать об ошибке VR.")
+T("Ray tracing is off in VR: it is too heavy to draw for both eyes.", "Трассировка лучей в VR отключена: она слишком тяжела для отрисовки на оба глаза.")

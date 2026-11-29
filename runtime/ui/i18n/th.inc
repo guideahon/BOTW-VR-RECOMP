@@ -1885,3 +1885,4 @@ T("The light lamps, torches and fires cast around them. Off: the flames still gl
 T("HUD", "")
 T("Mods in VR", "ม็อดใน VR")
 T("Mods made for the flat game may not work in VR. Mods that change the camera, the HUD or Link's model are the most likely to break it. If something looks wrong in the headset, turn mods off and try again before reporting a VR bug.", "ม็อดที่ทำมาสำหรับเกมแบบจอปกติอาจใช้ไม่ได้ใน VR ม็อดที่เปลี่ยนกล้อง HUD หรือโมเดลของลิงก์มีโอกาสทำให้ VR เสียมากที่สุด หากมีอะไรดูผิดปกติในแว่น ให้ปิดม็อดแล้วลองใหม่ก่อนรายงานบั๊กของ VR")
+T("Ray tracing is off in VR: it is too heavy to draw for both eyes.", "เรย์เทรซิงปิดอยู่ใน VR: หนักเกินไปที่จะวาดให้ทั้งสองตา")

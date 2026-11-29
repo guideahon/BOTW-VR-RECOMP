@@ -24,6 +24,17 @@ probar con el visor puesto, en [CHECKLIST.es.md](CHECKLIST.es.md); el estado de 
   logros de una partida completa (unos 17 cofres delante de Link) salían en cada corrida de test, porque cada una copia
   la partida de nuevo, y bajaban multiview de 167 a 122 fps del visor (`SAVAGEWIND_NO_ACH_REWARDS=1` ahora en los
   arneses de test: 166 fps con los logros activos). Un jugador las recibe una sola vez por partida.
+- **`body-walk-stereo` era un test inestable, no una regresión:** en 6 corridas alternadas de cada lado, main también
+  falló (una captura en 12,7 %, límite 12). Los ojos difieren en el pasto alto delante de Link, que se dobla a su
+  alrededor medio paso aparte; su cuerpo coincide. Ahora la mediana de las capturas caminando tiene que quedar bajo
+  12 % y cada captura bajo 18 % (Link posado en cada ojo, el bug que vigila: todas las capturas 19-34 %, mediana 22 %,
+  se sigue detectando), Link tiene que haber caminado y la hora queda fija al mediodía (dos corridas de 14 caminaron hacia la sombra
+  de la tarde y pasaban sin medir nada): pasan 8 de 8.
+  `stamina-wheel` usaba solo la caja de la última captura: una carrera que terminaba en una ladera al sol sumaba el
+  pasto al verde (falló una suite); ahora, la caja mediana de las capturas que encontraron la rueda. Suite completa
+  después de ambos: 25 de 25. Las filas de ray
+  tracing dicen que está apagado en VR en vez de "tu gráfica no lo soporta", y la estimación de VRAM del menú F1
+  cuenta los dos ojos.
 - **Falta:** una prueba de juego en el Quest 3; los builds de Windows y Steam Frame (solo en CI).
 
 ## 2026-11-29 (equipo que parpadea al correr, el disco de la boca, consejos de carga de RV)
