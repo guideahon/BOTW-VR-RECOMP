@@ -71,6 +71,7 @@ typedef struct {
     uint8_t *rstb_blob;      // the patched ResourceSizeTable served from memory (rstb_patch)
     uint8_t *hud_pack;       // Pack/Bootup.pack with the HUD letters patched (hud_letters_patch)
     size_t hud_pack_size;
+    uint8_t *tips_pack;      // Pack/Bootup_<language>.pack with BOTW VR's loading tips (vr_tips_patch)
     uint8_t *voice_banks;    // the text language's voice banks with the chosen voices' lengths (bars_hybrid)
     uint8_t *font_arcs[8];   // Font/Font_*.sbfarc with the HUD letters' cells as wide as the letters (font_widths_patch)
 } RomImage;
@@ -91,6 +92,7 @@ RT_ON_RESET(fs_reset) {
         for (int i = 0; i < m->npatches; i++) free(m->patches[i].data);  // (ov_meta and the extended table are among these)
         for (int i = 0; i < m->rom_nfiles; i++) free(m->rom_files[i].path);
         free(m->ov), free(m->rom_files), free(m->grown), free(m->rstb_blob), free(m->hud_pack), free(m->voice_banks);
+        free(m->tips_pack);
         for (int f = 0; f < 8; f++) free(m->font_arcs[f]);
         romfs_image_close(m->img);
         *m = (RomImage){0};
@@ -1453,6 +1455,186 @@ static void rstb_patch(const uint8_t *fmeta, uint64_t foff, uint64_t fsz) {
             "grown (%llu KB in all)\n", R->ngrown, changed, (unsigned long long)(added >> 10));
 }
 
+#ifdef SW_VR
+// BOTW VR's loading tips. While it loads, the game shows a tip from Tips/*.msbt (Message/Msg_<language>.product.ssarc,
+// Yaz0 over SARC, in Pack/Bootup_<language>.pack): each tip a title, its end (tag 0e, group 0, type 4, no data) and the
+// text. In VR each of the game's tips becomes one of BOTW VR's (runtime/ui/vr_tips.mm: the headset's controls and
+// gestures, in the game's text language), in turn - the tables' order and labels stay, so whichever tip the game picks
+// shows one of them. Only the text language's pack (the one the game reads), only when VR is on, and not when the
+// overlay folder replaces that pack. 2026-11-29: "podríamos cambiar los mensajes ingame de carga por instrucciones
+// específicas del juego en VR". SAVAGEWIND_VR_TIPS=0: the game's tips; SAVAGEWIND_VR_TIPS_DUMP=<file>: the patched
+// pack written there (tests: tools/vr/test_vr_tips.py reads it)
+bool vr_enabled(void);
+int vr_tips_count(void);
+size_t vr_tip_utf16(int i, uint16_t *out, size_t cap);
+
+typedef struct { uint8_t *d; size_t n, cap; } Buf;
+static void buf_put(Buf *b, const void *p, size_t n) {
+    if (b->n + n > b->cap) {
+        b->cap = (b->n + n) * 2 + 256;
+        b->d = realloc(b->d, b->cap);
+    }
+    memcpy(b->d + b->n, p, n);
+    b->n += n;
+}
+static void buf_pad(Buf *b, size_t align, uint8_t v) {
+    while (b->n % align) buf_put(b, &v, 1);
+}
+
+// An MSBT (little-endian) with each of its tips replaced by the next VR tip (*next, counted on); NULL if it is not one
+// as expected. *tips: how many it replaced
+static uint8_t *tips_msbt(const uint8_t *d, size_t n, int *next, int *tips, size_t *out_n) {
+    if (n < 0x20 || memcmp(d, "MsgStdBn", 8) || d[8] != 0xFF || d[9] != 0xFE) return NULL;
+    uint16_t nsec;
+    memcpy(&nsec, d + 0xE, 2);
+    Buf o = {0};
+    buf_put(&o, d, 0x20);
+    size_t at = 0x20;
+    for (int k = 0; k < nsec; k++) {
+        uint32_t size;
+        if (at + 16 > n) goto bad;
+        memcpy(&size, d + at + 4, 4);
+        if (at + 16 + size > n) goto bad;
+        const uint8_t *sec = d + at + 16;
+        if (memcmp(d + at, "TXT2", 4)) {
+            buf_put(&o, d + at, 16 + size);
+        } else {
+            uint32_t count;
+            memcpy(&count, sec, 4);
+            if (4 + 4ull * count > size) goto bad;
+            Buf t = {0};
+            buf_put(&t, &count, 4);
+            for (uint32_t i = 0; i < count; i++) buf_put(&t, "\0\0\0\0", 4);
+            for (uint32_t i = 0; i < count; i++) {
+                uint32_t s0, s1 = size;
+                memcpy(&s0, sec + 4 + 4 * i, 4);
+                if (i + 1 < count) memcpy(&s1, sec + 8 + 4 * i, 4);
+                if (s0 > s1 || s1 > size) { free(t.d); goto bad; }
+                uint32_t off = (uint32_t)t.n;
+                memcpy(t.d + 4 + 4 * i, &off, 4);
+                bool tip = false;   // (a title's end: 0e 00 04 00 as code units)
+                for (uint32_t c = s0; c + 8 <= s1 && !tip; c += 2) tip = !memcmp(sec + c, "\x0e\0\0\0\x04\0\0\0", 8);
+                uint16_t u[1024];
+                size_t un = tip && vr_tips_count() > 0 ? vr_tip_utf16((*next)++ % vr_tips_count(), u, 1024) : 0;
+                if (un && un <= 1024) buf_put(&t, u, un * 2), (*tips)++;
+                else buf_put(&t, sec + s0, s1 - s0);
+            }
+            uint32_t tn = (uint32_t)t.n;
+            buf_put(&o, "TXT2", 4);
+            buf_put(&o, &tn, 4);
+            buf_put(&o, "\0\0\0\0\0\0\0\0", 8);
+            buf_put(&o, t.d, t.n);
+            free(t.d);
+        }
+        buf_pad(&o, 16, 0xAB);
+        at = (at + 16 + size + 15) & ~(size_t)15;
+    }
+    uint32_t total = (uint32_t)o.n;
+    memcpy(o.d + 0x12, &total, 4);
+    *out_n = o.n;
+    return o.d;
+bad:
+    free(o.d);
+    return NULL;
+}
+
+static void vr_tips_patch(const uint8_t *fmeta, uint64_t foff, uint64_t fsz) {
+    const char *e = getenv("SAVAGEWIND_VR_TIPS");
+    if (R != &images[0] || !vr_enabled() || (e && *e == '0')) return;
+    const char *lang = language_text_folder();
+    if (!lang || !*lang) return;
+    char pack_path[64], msg_name[96], host[1200];
+    static char rstb_msg[96];   // (R->grown keeps the pointer)
+    snprintf(pack_path, sizeof pack_path, "Pack/Bootup_%s.pack", lang);
+    snprintf(msg_name, sizeof msg_name, "Message/Msg_%s.product.ssarc", lang);
+    snprintf(rstb_msg, sizeof rstb_msg, "Message/Msg_%s.product.sarc", lang);
+    int k = 0;
+    while (k < R->rom_nfiles && strcmp(R->rom_files[k].path, pack_path)) k++;
+    if (k == R->rom_nfiles) return;
+    if (mods_find_file(R->ov_sub, pack_path, host, sizeof host, NULL, 0)) {
+        LOG("[fs] VR tips: %s comes from the overlay folder, the game's tips stay\n", pack_path);
+        return;
+    }
+    uint64_t t0 = plat_now_ns();
+    size_t pn = R->rom_files[k].size, an = 0, zn = 0;
+    uint8_t *pack = malloc(pn), *arc = NULL, *z2 = NULL;
+    uint32_t pdoff = 0, ps = 0, pe = 0;
+    int node = -1;
+    if (pack && romfs_image_pread(R->img, pack, pn, R->rom_files[k].off) == (ssize_t)pn)
+        node = sarc_find(pack, pn, msg_name, &pdoff, &ps, &pe);
+    if (node >= 0) arc = yaz0_unpack(pack + pdoff + ps, pe - ps, &an);
+    int count = arc ? sarc_count(arc, an) : -1, next = 0, tips = 0, files = 0;
+    Buf a2 = {0};
+    if (arc) buf_put(&a2, arc, an);
+    for (int i = 0; i < count; i++) {
+        const char *name;
+        const uint8_t *data;
+        size_t size, mn = 0;
+        if (!sarc_node(arc, an, i, &name, &data, &size) || !name || strncmp(name, "Tips/Tips", 9)) continue;
+        // (not the game-over screen's, which say what just happened. The notices' are loading tips too: the first
+        // load shows "Motion controls", aiming with the controller's gyro)
+        if (strstr(name, "GameOver")) continue;
+        uint8_t *m = tips_msbt(data, size, &next, &tips, &mn);
+        if (!m) { LOG("[fs] VR tips: %s not as expected, left as it is\n", name); continue; }
+        uint32_t adoff;
+        memcpy(&adoff, arc + 0x0C, 4);   // (the SARC's data offset)
+        buf_pad(&a2, 0x80, 0);
+        uint32_t s = (uint32_t)(a2.n - adoff), en = (uint32_t)(a2.n - adoff + mn);
+        buf_put(&a2, m, mn);
+        memcpy(a2.d + 0x20 + i * 16 + 8, &s, 4);
+        memcpy(a2.d + 0x20 + i * 16 + 12, &en, 4);
+        free(m);
+        files++;
+    }
+    if (!tips) {
+        LOG("[fs] VR tips: %s\n", node < 0 ? "no message archive in the language's pack" : !arc ? "archive not readable"
+                                                                                                 : "no tips found");
+        free(pack), free(arc), free(a2.d);
+        return;
+    }
+    uint32_t total = (uint32_t)a2.n;
+    memcpy(a2.d + 8, &total, 4);
+    z2 = yaz0_pack(a2.d, a2.n, pack + pdoff + ps, &zn);
+    // the pack: the new archive where the old one was, what follows moved by delta (a multiple of 0x2000)
+    uint64_t old = pe - ps, delta = zn > old ? (zn - old + 0x1FFF) & ~0x1FFFull : 0;
+    size_t qn = pn + delta;
+    free(R->tips_pack);
+    R->tips_pack = calloc(1, qn);
+    memcpy(R->tips_pack, pack, pdoff + ps);
+    memcpy(R->tips_pack + pdoff + ps, z2, zn);
+    memcpy(R->tips_pack + pdoff + pe + delta, pack + pdoff + pe, pn - pdoff - pe);
+    uint32_t cnt = pack[0x1A] | pack[0x1B] << 8, ne = (uint32_t)(ps + zn), q32 = (uint32_t)qn;
+    for (uint32_t i = 0; i < cnt; i++) {
+        uint32_t s, en;
+        memcpy(&s, R->tips_pack + 0x20 + i * 16 + 8, 4);
+        memcpy(&en, R->tips_pack + 0x20 + i * 16 + 12, 4);
+        if (i == (uint32_t)node) { memcpy(R->tips_pack + 0x20 + i * 16 + 12, &ne, 4); continue; }
+        if (s >= pe) s += (uint32_t)delta, en += (uint32_t)delta;
+        memcpy(R->tips_pack + 0x20 + i * 16 + 8, &s, 4);
+        memcpy(R->tips_pack + 0x20 + i * 16 + 12, &en, 4);
+    }
+    memcpy(R->tips_pack + 8, &q32, 4);
+    const char *dump = getenv("SAVAGEWIND_VR_TIPS_DUMP");
+    if (dump && *dump) {
+        FILE *f = fopen(dump, "wb");
+        if (f) fwrite(R->tips_pack, 1, qn, f), fclose(f);
+    }
+    free(pack), free(arc), free(z2);
+    meta_copy(fmeta, foff, fsz);
+    uint64_t rel = R->ov_end - R->rom_data_off, size = qn;
+    memcpy(R->ov_meta + R->rom_files[k].meta + 8, &rel, 8);
+    memcpy(R->ov_meta + R->rom_files[k].meta + 0x10, &size, 8);
+    if (R->ov_n == R->ov_cap) { R->ov_cap = R->ov_cap ? R->ov_cap * 2 : 256; R->ov = realloc(R->ov, sizeof *R->ov * R->ov_cap); }
+    R->ov[R->ov_n++] = (Overlay){R->ov_end, size, NULL, -1, R->tips_pack};
+    R->ov_end = (R->ov_end + size + 0xF) & ~0xFull;
+    R->grown = realloc(R->grown, sizeof *R->grown * (R->ngrown + 1));   // (its message archive loads bigger)
+    R->grown[R->ngrown++] = (GrownFile){rstb_msg, a2.n - an};
+    free(a2.d);
+    LOG("[fs] VR tips: %d of the game's tips in %d tables of %s are BOTW VR's (%d tips; archive %zu -> %zu bytes, %.0f "
+        "ms)\n", tips, files, pack_path, vr_tips_count(), (size_t)old, zn, (plat_now_ns() - t0) / 1e6);
+}
+#endif
+
 static void rom_index(void) {
     uint64_t h[10];
     if (romfs_image_pread(R->img, h, sizeof h, 0) != (ssize_t)sizeof h) return;
@@ -1537,6 +1719,9 @@ static void rom_index(void) {
     }
     hud_letters_patch(fmeta, foff, fsz);
     font_widths_patch(fmeta, foff, fsz);
+#ifdef SW_VR
+    vr_tips_patch(fmeta, foff, fsz);
+#endif
     text_sheets_scan();
     menu_tex_scan();
     if (R == &images[0] && !atomic_load_explicit(&inventory_clip_layout_valid, memory_order_acquire))

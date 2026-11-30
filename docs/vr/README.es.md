@@ -55,6 +55,7 @@ BetterVR hace y este mod todavía no: [BETTERVR-GAP.es.md](BETTERVR-GAP.es.md). 
 con el [plan de acción de rendimiento](PERFORMANCE-PLAN.es.md).
 La bitácora: [DEVLOG.es.md](DEVLOG.es.md). Lo hecho y lo que falta, en corto: [STATUS.es.md](STATUS.es.md).
 Rendimiento (cómo medir, dónde se va el tiempo, la comparación con BetterVR): [PERFORMANCE.es.md](PERFORMANCE.es.md).
+Los upstreams a revisar (Savage Wind, BetterVR, SWMM+), qué se trajo de cada uno y qué no: [UPSTREAMS.es.md](UPSTREAMS.es.md).
 Para convertir un reporte en un caso de regresión repetible: [TESTING.es.md](TESTING.es.md).
 
 La referencia técnica (todas las variables, cómo se engancha al juego, las pruebas) está en inglés:

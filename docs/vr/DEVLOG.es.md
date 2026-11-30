@@ -7,6 +7,47 @@ en [../VR.md](../VR.md) (variables, tests) y la ingeniería inversa en [re-notes
 probar con el visor puesto, en [CHECKLIST.es.md](CHECKLIST.es.md); el estado de cada feature, en
 [FEATURES.es.md](FEATURES.es.md).
 
+## 2026-11-29 (equipo que parpadea al correr, el disco de la boca, consejos de carga de RV)
+
+- **Al correr, "aparecen y desaparecen las armas o el cuerpo de Link":** su cuerpo se gira hacia donde mira la cabeza, y
+  cada modelo que lleva encima (armadura, las armas en la espalda) recibe el mismo giro si su raíz está a menos de
+  0,25 m de uno de sus huesos (vr_skel.c `body_turn_other`). La raíz de un arma está a 0,1-0,33 m de su hueso más
+  cercano (el escudo a 0,26, el arco a 0,33 con un mandoble en la espalda), y de vez en cuando se coloca desde sus
+  huesos de un cuadro antes (la raíz de la armadura a 4,6 cm de la suya con los ~200 fps de fake_xr: lo que corre en un
+  cuadro, hasta 0,2 m al ritmo de un visor). Contra esa única línea el escudo y el arco entraban y salían del giro cuadro
+  a cuadro, saltando entre la dirección de su cuerpo y la del juego. Ahora la distancia es a un hueso donde está, donde
+  estaba un cuadro antes o donde estará uno después; un modelo está sobre él a menos de 0,25 m como antes, o a menos de
+  0,4 m tras 15 cuadros seguidos así de cerca (su propio equipo siempre lo está; el arma de un enemigo que lo ataca no, y
+  girada alrededor de él saltaría), y una vez sobre él sigue mientras esté a menos de 0,6 m
+  (`SAVAGEWIND_VR_BODY_OTHER_GATE=0`: la línea vieja; el campo `body_other_left` del comando `vr`). Descartado en el
+  camino: el par de Stereo (la pose del cuadro izquierdo en los dos ojos se mantiene, también al esprintar), el culling
+  del juego (lo que descartaba nunca estaba a la vista del ojo), el salto de job pushes de los actores.
+  `tools/vr/test_vr_body_run.py` (esprint y carrera en diagonal, con `Weapon_Lsword_037` y `Weapon_Shield_022`
+  equipados por `save_equip.py`, que ahora equipa cualquier arma o escudo): 856-1221 cuadros esprintando y 1223-1289 corriendo
+  sin girar con la línea vieja (dos corridas), 0 ahora; caso de la suite `body-run-gear`. Con la espada y el escudo propios de la partida al 100% la línea
+  vieja aguantaba al ritmo de fake_xr: lo que vio el tester necesita el del visor.
+- **El círculo celeste en la boca** (la guía de los lugares del cuerpo, que aparece cuando una mano se acerca a uno) ya
+  no está; el silbido (las dos manos en la boca y los dos gatillos, o los dos grips) sigue. `tools/vr/test_vr_slot_guide.py`:
+  ningún disco de la guía llega a fake_xr en la boca (antes: 535 quads), el silbido (cruceta abajo) sigue llegando y el
+  disco del hombro sigue apareciendo (el campo `slot_guide_mask` del comando `vr`); caso de la suite `no-mouth-disc`.
+- **Consejos de carga de RV:** en RV los consejos de carga del juego (Tips/*.msbt salvo los de game over, en el
+  Pack/Bootup_<idioma>.pack del idioma de texto) son los de BOTW VR: 16 consejos sobre los controles y gestos del visor
+  (los de la Guía de controles), por turnos en lugar de los 165 del juego, en el idioma de texto del juego (13 idiomas,
+  `runtime/ui/vr_tips.mm`; `vr_tips_patch` de fs.c rehace el archivo de mensajes al arrancar, 70 ms, y agranda su
+  entrada en la ResourceSizeTable). `SAVAGEWIND_VR_TIPS=0`: los del juego. `tools/vr/test_vr_tips.py` relee el pack
+  parcheado y toma la pantalla de la primera carga (miradas en español, japonés, tailandés y alemán); caso de la suite
+  `vr-loading-tips`.
+
+## 2026-11-28 (la rueda de stamina tapada por los íconos de los Elegidos)
+
+- **La rueda de stamina en primera persona** iba al lugar de BetterVR (layout -482, +170), bajo los corazones; con una
+  partida que ya liberó las Bestias Divinas ahí está la columna de habilidades de los Elegidos, y la rueda tapaba la
+  Gracia de Mipha y su "×1" (captura de un tester, en Mono; pasa en todos los modos). Ahora va en -400, a la derecha de
+  la columna. Caso nuevo de la suite: `stamina-wheel` (`tools/vr/test_vr_stamina.py`: Link corre y la rueda debe quedar
+  arriba a la izquierda y a la derecha de los íconos; en -482 falla). `regress.py` corre el juego sin sonido
+  (`SDL_AUDIO_DRIVER=dummy`): con el visor conectado la salida por defecto es la de WiVRn y el juego se quedaba esperando
+  al arrancar.
+
 ## 2026-11-28 (el test del catálogo de AppImage)
 
 - **"Could not find a single window on screen":** la máquina del test del catálogo de AppImage no tiene driver Vulkan,

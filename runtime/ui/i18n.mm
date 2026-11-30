@@ -241,6 +241,27 @@ const char *tr(const char *en) {
     return r;
 }
 
+const char *game_text_lang(void) { return menu_lang_for(language_text_code()); }
+
+const char *tr_game(const char *en) {
+    if (!en || !*en) return en;
+    std::lock_guard<std::mutex> g(lock);
+    const char *ui = menu_lang_for(language_text_code()), *r = en;
+    for (const Table &t : tables) {
+        if (strcmp(t.lang, ui)) continue;
+        for (const Entry *e = t.entries; e->en; e++)
+            if (!strcmp(e->en, en)) {
+                if (e->tr && *e->tr) r = e->tr;
+                break;
+            }
+        break;
+    }
+#ifdef SW_VR
+    r = vr_named(r);
+#endif
+    return r;
+}
+
 const char *ui_lang(void) {
     std::lock_guard<std::mutex> g(lock);
     refresh();

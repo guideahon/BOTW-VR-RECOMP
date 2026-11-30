@@ -2780,8 +2780,8 @@ extern "C" void launcher_run(const char *root, int mode) {
             ImGui::PushFont(g_font_small);
             static const bool software_vk = getenv("SAVAGEWIND_SOFTWARE_VULKAN") != NULL;  // (device.c software_vulkan_retry)
             if (software_vk) {  // on every page, across the top: drawn by the bundled software Vulkan, no driver here
-                const char *l1 = tr("No Vulkan graphics driver was found: this screen is drawn in software, and the game "
-                                    "cannot run.");
+                const char *l1 = tr("No Vulkan graphics driver was found: this screen is drawn in software. The game "
+                                    "needs a Vulkan driver to run.");
                 const char *l2 = tr("Install your distribution's Mesa Vulkan drivers or your graphics card's own driver.");
                 ImDrawList *fg = ImGui::GetForegroundDrawList();
                 float lh = ImGui::GetTextLineHeightWithSpacing(), pad = 10 * s;

@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Options > VR > Eye resolution applied live (V08, docs/vr/FEATURES.md), against fake_xr: in play the setting goes
-1440 (the default) -> 1080 -> 2160 -> back to 1440 through the `set` command (as the Options page stores it); each
+1440 (the default) -> 1080 -> 2160 -> back to 1440 (--heights: others; the page's ends, 720 and 3600, since the list
+grew past 1080-2160 on 2026-11-29) through the `set` command (as the Options page stores it); each
 time the game draws at the new eye size ([vr] game image / eye resolution lines in the log), fake_xr gets eye
 swapchains of that size, and the eyes keep getting pictures (world frames go on).
 
@@ -23,13 +24,14 @@ def main():
     ap.add_argument('--save', required=True)
     ap.add_argument('--out', default='build/vr/eye_res')
     ap.add_argument('--exe', default=T.EXE)
+    ap.add_argument('--heights', type=int, nargs='+', default=[1080, 2160], help='eye heights to set, then back to 1440')
     a = ap.parse_args()
     T.EXE = os.path.abspath(a.exe)
     out = os.path.abspath(a.out)
     game, proc, log = re_run.boot(a.save, out, {'FAKE_XR_CAPTURE_EVERY': '0'})
     frames = []
     try:
-        for h in ('1080', '2160', '0'):
+        for h in [str(x) for x in a.heights] + ['0']:
             print('set', h, game.cmd('set', 'vr_eye_resolution', h, ok=False))
             time.sleep(3)
             v1 = T.vr_state(game).get('world_frames', 0)
@@ -49,7 +51,7 @@ def main():
 
     m = re.search(r'\[vr\] headset eye images (\d+)x(\d+): window (\d+)x(\d+)', glog)
     aspect = int(m.group(1)) / int(m.group(2)) if m else 1
-    for h in (1080, 2160, 1440):
+    for h in a.heights + [1440]:
         w = int(h * aspect + 0.5) & ~1
         size = '%dx%d' % (w, h)
         check('[vr] eye resolution: %s' % size in glog or (h == 1440 and m and m.group(4) == '1440'),

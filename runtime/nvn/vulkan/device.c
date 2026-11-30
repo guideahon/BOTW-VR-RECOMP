@@ -3284,6 +3284,24 @@ static bool boot_held(void) {  // (GPU lock held: present_locked)
     }
     return boot_hold;
 }
+#ifdef SW_VR
+// VR: the size the game draws at, from Options > VR > Eye resolution (runtime/vr/vr.c window_for_headset:
+// g_settings.window_w / _h) against the window's dw x dh. *w 0: the window's own size. In play the world fills the eyes'
+// shape (*reshape); outside play (the boot, the start screen, loading, menus) a 16:9 box of the same width.
+static void vr_game_size(double dw, double dh, int *w, int *h, bool *reshape) {
+    extern bool vr_world_view(void);
+    int hw = g_settings.window_w > 0 ? g_settings.window_w : (int)dw;
+    int hh = g_settings.window_h > 0 ? g_settings.window_h : (int)dh;
+    *w = *h = 0, *reshape = false;
+    if (!vr_world_view() && hh > hw * 9 / 16 + 1) *w = hw, *h = (hw * 9 / 16) & ~1;
+    else if (hw != (int)dw || hh != (int)dh) *w = hw, *h = hh, *reshape = true;
+    static int said_w = -1, said_h = -1;
+    if (*w != said_w || *h != said_h)
+        LOG("[vr] game image %dx%d in a %.0fx%.0f window (eyes %dx%d)\n", *w ? *w : (int)dw, *h ? *h : (int)dh, dw, dh,
+            hw, hh), said_w = *w, said_h = *h;
+}
+#endif
+
 
 static void present_locked(NvnTexture *t) {
     g_last_presented = t;
@@ -3351,6 +3369,20 @@ static void present_locked(NvnTexture *t) {
         bool unusable = !ww || !wh || atomic_load(&window_occluded) || vk_window_present_busy() ||
                         (SDL_GetWindowFlags(window) & (SDL_WINDOW_MINIMIZED | SDL_WINDOW_HIDDEN | SDL_WINDOW_OCCLUDED));
         if (!held && !gen && !g_hdr && !menu_render_needed() && vr_headless_frame(unusable)) {
+            // the game's render scale as the window's frames set it (below): these frames skip that code, and with the
+            // window hidden (Options > VR, on by default) all of play did - Eye resolution and Render scale changed in
+            // play drew nothing new until a menu, and with it shown the eyes of a pair could differ (2026-11-29)
+            {
+                double dw = g_vk.sc_extent.width, dh = g_vk.sc_extent.height;
+                int vw = 0, vh = 0;
+                bool rs = false;
+                vr_game_size(dw, dh, &vw, &vh, &rs);
+                OutScale os;
+                if (vw) output_scale(vw, vh, rs, &os);
+                else output_scale(dw, dh, true, &os);
+                renderer_set_scale((float)os.sx, (float)os.sy);
+                renderer_set_scene_scale((float)os.scene_sx, (float)os.scene_sy);
+            }
             VkCommandBuffer hcb = vk_cmd();
             vr_frame_record(hcb, VK_NULL_HANDLE, (VkExtent2D){0, 0}, VK_FORMAT_UNDEFINED);
             { SW_ZONE("present/submit"); renderer_submit(); }
@@ -3391,18 +3423,8 @@ static void present_locked(NvnTexture *t) {
         int vr_w = 0, vr_h = 0;
         bool vr_reshape = false;  // (play: the world fills the eyes' shape; menus: the 16:9 box)
         {
-            extern bool vr_enabled(void), vr_world_view(void);
-            if (vr_enabled()) {
-                wide = true;
-                int hw = g_settings.window_w > 0 ? g_settings.window_w : (int)dw;
-                int hh = g_settings.window_h > 0 ? g_settings.window_h : (int)dh;
-                if (!vr_world_view() && hh > hw * 9 / 16 + 1) vr_w = hw, vr_h = (hw * 9 / 16) & ~1;
-                else if (hw != (int)dw || hh != (int)dh) vr_w = hw, vr_h = hh, vr_reshape = true;
-                static int said_w = -1, said_h = -1;
-                if (vr_w != said_w || vr_h != said_h)
-                    LOG("[vr] game image %dx%d in a %.0fx%.0f window (eyes %dx%d)\n", vr_w ? vr_w : (int)dw,
-                        vr_h ? vr_h : (int)dh, dw, dh, hw, hh), said_w = vr_w, said_h = vr_h;
-            }
+            extern bool vr_enabled(void);
+            if (vr_enabled()) wide = true, vr_game_size(dw, dh, &vr_w, &vr_h, &vr_reshape);
         }
         if (vr_w) {
             output_scale(vr_w, vr_h, vr_reshape, &os);

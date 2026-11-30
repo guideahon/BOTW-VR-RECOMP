@@ -29,9 +29,10 @@ import test_vr_game as T  # noqa: E402
 EVERY = 300
 
 
-def run(save, out, stereo):
+def run(save, out, stereo, mode=None):
+    mode = mode or ('stereo' if stereo else 'mono')
     env = {'SAVAGEWIND_VR_STEREO': '1' if stereo else '0', 'FAKE_XR_CAPTURE_EVERY': str(EVERY),
-           'SAVAGEWIND_VR_RENDER': 'stereo' if stereo else 'mono',
+           'SAVAGEWIND_VR_RENDER': mode, 'SAVAGEWIND_VR_EXPERIMENTAL': '1',
            'FAKE_XR_LOG_VIEWS': str(EVERY), 'SAVAGEWIND_VR_ROOMSCALE': '0'}
     game, proc, log = re_run.boot(save, out, env, ['0 head 0 1.7 0 37 0 0'])
     try:
@@ -43,16 +44,67 @@ def run(save, out, stereo):
     fl = T.fake_log(out)
     gl = open(os.path.join(out, 'game.log'), encoding='utf-8', errors='replace').read()
     caps = sorted(set(re.findall(r'capture (\S+)_view0 ', fl)))
-    same = []
+    fov = dict((t, [float(x) for x in f]) for t, *f in re.findall(r'capture (\S+) fov (\S+) (\S+) (\S+) (\S+)', fl))
+    same, apart = [], []
     for c in caps:
         a, b = os.path.join(out, 'cap', c + '_view0.ppm'), os.path.join(out, 'cap', c + '_view1.ppm')
         if os.path.exists(a) and os.path.exists(b):
             same.append(open(a, 'rb').read() == open(b, 'rb').read())
+            apart.append(eyes_apart(a, b, fov.get(c + '_view0'), fov.get(c + '_view1')))
+    run.apart = apart
     views = [(int(v), [float(x) for x in (p + ' ' + f).split()])
              for v, p, f in re.findall(r'^view (\d) frame \d+ from head (\S+ \S+ \S+) fov (.+)$', fl, re.M)]
     frames = v1.get('frames', 0) - v0.get('frames', 0)
     upd = (v1.get('camera_updates', 0) - v0.get('camera_updates', 0)) / max(frames, 1)
     return gl, same, views, upd
+
+
+def eyes_apart(a, b, fa, fb):
+    """the part of the common field (%) differing by more than 24 grey levels between the eyes, each eye's picture laid
+    on the same directions first (bench/quick.py grid: Stereo's eyes have their own off-centre fields, Multiview's one
+    wider centred field - raw pixels compared the fields, not the depth): the parallax of a scene seen from two places,
+    0 for one picture shown twice"""
+    import numpy as np
+    sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'bench'))
+    import quick
+    if not fa or not fb:
+        return 100.0
+    A, B = quick.grid(a, fa), quick.grid(b, fb)
+    return float((np.abs(A - B).max(axis=2) > 24).mean() * 100)
+
+
+def depth(a):
+    """--depth <mode>: that mode against Stereo, the eyes 63 mm apart (fake_xr's IPD) - both must give the eyes two
+    pictures from two places: views half the IPD off the head's centre each way, and the pictures apart about as much as
+    Stereo's. (Multiview's own check, bench/validate.py eyes-multiview, puts the eyes 0 m apart and wants one picture: it
+    passed with no depth at all. A tester found Multiview "the same as Mono", 2026-11-29 - it had run Stereo.)"""
+    ok = True
+
+    def check(c, what):
+        nonlocal ok
+        print(('  ok   ' if c else '  FAIL ') + what)
+        ok &= bool(c)
+
+    res = {}
+    for mode in (a.depth, 'stereo'):
+        print('== ' + mode)
+        gl, same, views, _ = run(a.save, os.path.abspath(a.out) + '_' + mode, True, mode)
+        m = re.search(r'^\[vr\] rendering: (.*)$', gl, re.M)
+        xs = sorted(round(v[0], 4) for _, v in views)
+        ap = sorted(run.apart)
+        res[mode] = ap
+        print('    rendering: {}; views x {} .. {}; eyes apart {} % (median {})'.format(
+            m.group(1) if m else '?', xs[0] if xs else '?', xs[-1] if xs else '?',
+            ' '.join('%.1f' % x for x in ap), '%.1f' % ap[len(ap) // 2] if ap else '?'))
+        check(m and m.group(1).startswith(mode), 'the log says ' + mode)
+        check(len(same) >= 2 and not any(same), 'the eyes two pictures: {} of {} captures the same bytes'.format(
+            sum(same), len(same)))
+        check(xs and xs[0] < -0.02 and xs[-1] > 0.02, 'views half the IPD off the head\'s centre')
+    med = lambda v: v[len(v) // 2] if v else 0.0
+    check(med(res[a.depth]) >= 0.5 * med(res['stereo']) and med(res[a.depth]) > 0.5,
+          '{} as far apart as Stereo (median {:.1f}% against {:.1f}%)'.format(a.depth, med(res[a.depth]), med(res['stereo'])))
+    print('PASS' if ok else 'FAIL')
+    sys.exit(0 if ok else 1)
 
 
 def main():
@@ -61,8 +113,11 @@ def main():
     ap.add_argument('--exe', default=T.EXE)
     ap.add_argument('--out', default='build/vr/mono')
     ap.add_argument('--control', action='store_true', help='also run normal stereo, which must fail the mono checks')
+    ap.add_argument('--depth', metavar='MODE', help='check MODE (multiview) has stereoscopic depth, against stereo')
     a = ap.parse_args()
     T.EXE = os.path.abspath(a.exe)
+    if a.depth:
+        depth(a)
     ok = True
 
     def check(c, what):

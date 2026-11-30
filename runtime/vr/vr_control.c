@@ -102,6 +102,7 @@ static void cmd_vr(int argc, char **argv, ControlReply *r) {
     { extern uint64_t vr_pair_hands_kept(void); control_field_int(r, "pair_hands_kept", (int64_t)vr_pair_hands_kept()); }
     { extern uint64_t vk_vr_rays_fixed(void); control_field_int(r, "rays_fixed", (int64_t)vk_vr_rays_fixed()); }
     { extern uint64_t vr_pair_poses_kept(void); control_field_int(r, "pair_poses_kept", (int64_t)vr_pair_poses_kept()); }
+    { extern uint64_t vr_body_other_left(void); control_field_int(r, "body_other_left", (int64_t)vr_body_other_left()); }
     control_field_int(r, "pair_anchors", (int64_t)vr_pair_anchors());
     {
         extern void vr_anchor_checks(uint64_t *frames, uint64_t *mismatch);
@@ -160,6 +161,7 @@ static void cmd_vr(int argc, char **argv, ControlReply *r) {
     { extern uint32_t vr_swing_attacks(void); control_field_int(r, "swing_attacks", (int64_t)vr_swing_attacks()); }
     { extern uint32_t vr_no_shake(void); control_field_int(r, "no_shake", (int64_t)vr_no_shake()); }
     { extern uint64_t vr_guide_frames(void); control_field_int(r, "slot_guide_frames", (int64_t)vr_guide_frames()); }
+    { extern uint32_t vr_slot_guide_mask(void); control_field_int(r, "slot_guide_mask", (int64_t)vr_slot_guide_mask()); }
     { extern uint32_t vr_hand_throws(void); control_field_int(r, "hand_throws", (int64_t)vr_hand_throws()); }
     { extern uint64_t vr_bow_string_frames(void); control_field_int(r, "bow_string_frames", (int64_t)vr_bow_string_frames()); }
     { extern uint64_t vr_carried_frames(void); control_field_int(r, "carried_frames", (int64_t)vr_carried_frames()); }
