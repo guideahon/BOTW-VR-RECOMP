@@ -317,6 +317,30 @@ extern "C" bool launcher_game_ready(const char *root) {
     return check_game_files(root).empty();
 }
 
+// RecompLauncher's prepare.done (recomplauncher.json): game-files.txt in the data root, which is RecompLauncher's data
+// folder for the game then ({data}, runtime/paths.h), beside extracted/. It says the game files are set up: removed
+// before a setup starts and written once it worked, so a setup cut short never looks finished, and Delete game files
+// removes it too. Only when RecompLauncher started this (RECOMPLAUNCHER_DATA set).
+static void mark_prepared(const std::string &root, bool ready) {
+    if (!plat_launcher_data()) return;
+    std::string f = std::string(rt_data_root()) + "/game-files.txt";
+    remove(f.c_str());
+    if (!ready) return;
+    bool abs = !root.empty() && (root[0] == '/' || (root.size() > 1 && root[1] == ':'));
+    if (FILE *o = fopen(f.c_str(), "w")) {  // (what set up, and where: for a person reading it)
+        fprintf(o, "%s\n%s\n", APP_VERSION, (abs ? root : std::string(rt_data_root()) + "/" + root).c_str());
+        fclose(o);
+    }
+}
+
+// What Delete game files does, wherever it's pressed (runtime/paths.c: only what the setup made). RecompLauncher's file
+// goes with them, so RecompLauncher sets the game up again rather than the game opening on its own setup page.
+static bool remove_game_files(const std::string &root) {
+    bool ok = rt_remove_game_files(root.c_str());
+    if (!check_game_files(root).empty()) mark_prepared(root, false);
+    return ok;
+}
+
 #ifdef __APPLE__
 // (runtime/main.c) macOS: Option held while the app opens asks for the configuration screen - what "Savage Wind
 // Configuration.exe" is on Windows and the desktop entry's action on Linux. The Mac way (as Photos or Steam ask for
@@ -1255,11 +1279,12 @@ extern "C" int launcher_status_cli(const char *root, bool json) {
 extern "C" int launcher_delete_cli(const char *root) {
     struct stat st;
     if (stat(root, &st) != 0) {
+        mark_prepared(root, false);
         fprintf(cli_out, "No game files to delete.\n");
         return 0;
     }
     double gb = rt_game_files_size(root) / 1e9;
-    bool ok = rt_remove_game_files(root);
+    bool ok = remove_game_files(root);
     fprintf(cli_out, ok ? "Deleted the game files (%.1f GB).\n" : "The game files couldn't be deleted (%.1f GB).\n", gb);
     return ok ? 0 : 1;
 }
@@ -1670,7 +1695,7 @@ static void prelaunch_tab(float sc) {
         ImGui::Spacing();
         if (ImGui::Button(tr("Delete"), ImVec2(220 * sc, 0))) {
             g_file_size.invalidate();
-            bool ok = rt_remove_game_files(g_root.c_str());  // (runtime/paths.c: only what the extraction made)
+            bool ok = remove_game_files(g_root);  // (runtime/paths.c: only what the extraction made)
             set_job(ok ? "Game files deleted." : "Could not delete the game files (not in Savage Wind's data folder?).", !ok);
             g_files_deleted = true;
             ImGui::CloseCurrentPopup();
@@ -1873,12 +1898,37 @@ extern "C" void boot_splash_close(void) {
 }
 #endif
 
-// (runtime/main.c) --prepare --game <folder>: what Set up game files does on the start screen, without a window, for a
-// launcher that brings the player's copy. One "progress <0-1> <step>" line each time the step or the bar moves (the
+// (runtime/main.c) --prepare [--game <folder>]: what Set up game files does on the start screen, without a window, for
+// a launcher that brings the player's copy. One "progress <0-1> <step>" line each time the step or the bar moves (the
 // shader pipelines need a window and are left out: they compile when first drawn). 0: the game files are ready.
+// Without a folder it sets up from the game files copied before, as the start screen does for a new version, and when
+// they're ready for this version already it only says so. With a folder, when the game files copied before are complete
+// it does the same: a launcher runs this again for every new release, and romfs is too big to copy each time (a fresh
+// copy: Set up game files on the start screen).
 extern "C" int launcher_prepare(const char *root, const char *src) {
     g_root = root;
+    if (*src && check_copied_files(g_root).empty()) {
+        fprintf(stderr, "[prepare] the game files are copied already: not copying %s again\n", src);
+        src = "";
+    }
     g_src = src;
+    if (!*src) {
+        std::string why = check_copied_files(g_root);
+        if (!why.empty()) {
+            mark_prepared(g_root, false);
+            fprintf(stderr, "[prepare] %s: --prepare needs --game <folder with exefs and romfs>\n", why.c_str());
+            printf("Your game files aren't set up yet (%s). Choose the folder with exefs and romfs.\n", why.c_str());
+            fflush(stdout);
+            return 1;
+        }
+        if (check_game_files(g_root).empty() && !post_update_pending(APP_VERSION)) {
+            mark_prepared(g_root, true);
+            printf("progress 1 %s\n", trv("Game files ready.").c_str());
+            fflush(stdout);
+            return 0;
+        }
+    }
+    mark_prepared(g_root, false);
     g_busy = true;
     if (post_update_pending(APP_VERSION)) post_update_reset_shaders(APP_VERSION);  // (as a plain start does)
     pthread_t t;
@@ -1905,7 +1955,9 @@ extern "C" int launcher_prepare(const char *root, const char *src) {
     pthread_mutex_lock(&g_lock);
     bool failed = g_job_failed;
     pthread_mutex_unlock(&g_lock);
-    return failed || !check_game_files(g_root).empty() ? 1 : 0;
+    bool ready = !failed && check_game_files(g_root).empty();
+    mark_prepared(g_root, ready);
+    return ready ? 0 : 1;
 }
 
 // mode (runtime/main.c): 0 setup - the game files page alone, the game starts once they're ready; 1 configuration.
@@ -2029,7 +2081,7 @@ extern "C" void launcher_run(const char *root, int mode) {
     }
     if (getenv("SAVAGEWIND_LAUNCHER_DELETE")) {  // (test) what DELETE GAME FILES does, logged; then the start screen
         double gb = rt_game_files_size(g_root.c_str()) / 1e9;
-        bool ok = rt_remove_game_files(g_root.c_str());
+        bool ok = remove_game_files(g_root);
         status = check_game_files(g_root);
         refresh_dlc();
         fprintf(stderr, "[launcher] delete %.1f GB: %s -> %s\n", gb, ok ? "ok" : "refused", status.c_str());
@@ -2412,7 +2464,7 @@ extern "C" void launcher_run(const char *root, int mode) {
                     } else {
                         if (opt_action("Yes, delete them", gb, "Deletes the extracted game files now.", true)) {
                             g_file_size.invalidate();
-                            bool ok = rt_remove_game_files(g_root.c_str());
+                            bool ok = remove_game_files(g_root);
                             status = check_game_files(g_root);
                             refresh_dlc();
                             dlc_st = g_dlc;

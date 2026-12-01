@@ -353,7 +353,7 @@ static int dump_romfs(const char *root, const char *out_path) {
 enum { LAUNCHER_SETUP, LAUNCHER_CONFIG, LAUNCHER_NONE };
 void launcher_run(const char *root, int mode);
 bool launcher_game_ready(const char *root);
-int launcher_prepare(const char *root, const char *src);  // --prepare --game <folder>: the setup, without a window
+int launcher_prepare(const char *root, const char *src);  // --prepare [--game <folder>]: the setup, without a window
 bool launcher_config_key_held(void);  // (macOS: Option held while the app opens)
 int main(int argc, char **argv) {
     // SW Update asks this of a version it has just installed: getting here means every DLL loaded
@@ -424,6 +424,7 @@ int main(int argc, char **argv) {
             game_first = true;  // (the Steam entry: into the game when it's ready)
             if (prepare && i + 1 < argc && argv[i + 1][0] != '-') game_src = argv[++i];
         }
+        else if (prepare && !strncmp(argv[i], "--game=", 7)) game_src = argv[i] + 7;  // (RecompLauncher's one argument)
         else if (!strcmp(argv[i], "--dump-romfs") && i + 1 < argc) dump = argv[++i];
         else if (!strcmp(argv[i], "--scan-shaders")) scan = true;
         else if (!strcmp(argv[i], "--add-to-steam")) add_steam = true;
@@ -483,13 +484,9 @@ int main(int argc, char **argv) {
         printf("%s\n", msg);
         return ok ? 0 : 1;
     }
-    if (prepare) {  // a launcher brings the player's own copy: the setup of the start screen, with no window
-        if (!game_src) {
-            fprintf(stderr, "[prepare] --prepare needs --game <folder with exefs and romfs>\n");
-            return 1;
-        }
-        return launcher_prepare(root, game_src);
-    }
+    // a launcher brings the player's own copy: the setup of the start screen, with no window. Without one, from the game
+    // files copied before (a new version's game code), as the start screen sets up a new version by itself.
+    if (prepare) return launcher_prepare(root, game_src && *game_src ? game_src : "");
 #ifndef SW_METAL
     if (precompile) return precompile_shaders(root);
     if (seed_out) return export_pipeline_seed(root, seed_out);

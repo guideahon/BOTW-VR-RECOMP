@@ -374,17 +374,24 @@ void plat_thread_elevate(void) {
 
 // ---- process
 // Release builds are GUI-subsystem executables (no console window): stdout / stderr go to savagewind.log next to the
-// exe, and a fatal error shows a message box (plat_fatal_notice) instead of vanishing. Processes started by this one
-// (the start screen re-executing itself for the game) append to the same log.
+// exe (in RecompLauncher's {data} when it is set), and a fatal error shows a message box (plat_fatal_notice) instead of
+// vanishing. Processes started by this one (the start screen re-executing itself for the game) append to the same log.
 static char g_log_path[MAX_PATH];
 
 static void log_to_file_without_console(void) {
     if (GetStdHandle(STD_ERROR_HANDLE) && GetStdHandle(STD_ERROR_HANDLE) != INVALID_HANDLE_VALUE) return;  // console / pipe
-    char exe[MAX_PATH];
-    DWORD n = GetModuleFileNameA(NULL, exe, sizeof exe);
-    if (!n || n >= sizeof exe) return;
-    char *slash = strrchr(exe, '\\');
-    if (slash) slash[1] = 0;
+    char exe[MAX_PATH];  // (the folder: the exe's, or RecompLauncher's {data}, the data root then: runtime/paths.h)
+    const char *own = getenv("SAVAGEWIND_DATA_ROOT");  // (it comes first: runtime/paths.h)
+    const char *data = own && *own ? NULL : plat_launcher_data();
+    if (data) {
+        if ((size_t)snprintf(exe, sizeof exe, "%s\\", data) >= sizeof exe) return;
+        CreateDirectoryA(data, NULL);
+    } else {
+        DWORD n = GetModuleFileNameA(NULL, exe, sizeof exe);
+        if (!n || n >= sizeof exe) return;
+        char *slash = strrchr(exe, '\\');
+        if (slash) slash[1] = 0;
+    }
     snprintf(g_log_path, sizeof g_log_path, "%ssavagewind.log", exe);
     bool append = getenv("SAVAGEWIND_LOG_APPEND") != NULL;
     if (!append) {  // the last run's log stays as savagewind.prev.log: opening again after a failed setup kept nothing of it
@@ -544,6 +551,14 @@ int plat_cpu_count(void) {
 }
 
 const char *plat_log_path(void) { return g_log_path; }
+// (through the wide API: the narrow environment is in the code page, where a folder name outside it gets '?')
+const char *plat_launcher_data(void) {
+    static char s[1024];
+    wchar_t w[1024];
+    DWORD n = GetEnvironmentVariableW(L"RECOMPLAUNCHER_DATA", w, sizeof w / sizeof *w);
+    if (!n || n >= sizeof w / sizeof *w) return NULL;
+    return WideCharToMultiByte(CP_UTF8, 0, w, -1, s, sizeof s, NULL, NULL) > 1 ? s : NULL;
+}
 
 bool plat_exe_path(char *buf, size_t size) {
     DWORD n = GetModuleFileNameA(NULL, buf, (DWORD)size);
