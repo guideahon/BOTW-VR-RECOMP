@@ -1,50 +1,40 @@
 {
   "$schema": "https://recomplauncher.com/schema/recomplauncher.json",
   "format": 1,
-  "name": "Savage Wind",
-  "repo": "Revivedx/SavageWindRecomp",
-  "game": {
-    "kind": "folder",
-    "label": "Your own extracted copy of The Legend of Zelda: Breath of the Wild, version 1.9.0: the folder with exefs and romfs (and the DLC folders aoc1 and aoc2, if you have them).",
-    "check": { "file": "exefs/main" }
-  },
+  "name": "BOTW VR Recomp",
+  "repo": "guideahon/BOTW-VR-RECOMP",
+  "inputs": [
+    {
+      "id": "game",
+      "label": "Your own extracted copy of The Legend of Zelda: Breath of the Wild, version 1.9.0: the folder with exefs and romfs (and the DLC folders aoc1 and aoc2, if you have them).",
+      "formats": [{ "type": "folder" }],
+      "check": { "file": "exefs/main" }
+    }
+  ],
   "start": {
-    "program": ["savagewind.exe", "Savage_Wind-x86_64.AppImage"],
+    "program": ["savagewind.exe", "BOTW-VR.AppImage"],
     "args": ["--game"]
   },
   "prepare": {
-    "program": ["savagewind.exe", "Savage_Wind-x86_64.AppImage"],
-    "args": ["--prepare", "--game", "{game}"],
-    "label": "Copying your game files and building the game code",
-    "timeout": 7200
+    "program": ["savagewind.exe", "BOTW-VR.AppImage"],
+    "args": ["--prepare", "--game", "{input:game}"],
+    "label": "Copying your game files and building the game code"
   },
   "config": [
     {
       "id": "main",
       "format": "ini",
-      "file": [
-        { "path": "{install}/savagewind.ini", "if": "{install}/savagewind.exe" },
-        { "path": "{local}/savagewind/savagewind.ini" }
-      ]
+      "file": [{ "path": "{data}/savagewind.ini" }]
     }
   ],
   "saves": [
-    "{install}/save",
-    "{install}/save-profiles",
-    "{install}/save_profile.txt",
-    "{local}/savagewind/save",
-    "{local}/savagewind/save-profiles",
-    "{local}/savagewind/save_profile.txt"
+    "{data}/save",
+    "{data}/save-profiles",
+    "{data}/save_profile.txt"
   ],
   "folders": {
-    "saves": [
-      { "path": "{install}/save", "if": "{install}/savagewind.exe" },
-      { "path": "{local}/savagewind/save" }
-    ],
-    "logs": [
-      { "path": "{install}", "if": "{install}/savagewind.exe" },
-      { "path": "{local}/savagewind" }
-    ]
+    "saves": [{ "path": "{data}/save" }],
+    "logs": [{ "path": "{data}" }]
   },
   "settings": [
     {

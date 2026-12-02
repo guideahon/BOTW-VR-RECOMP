@@ -4,9 +4,11 @@
 // cache/ (shaders / pipelines), fonts/ (imported), savagewind.ini. rt_paths_init() picks it and makes it the
 // working directory, so the rest of the runtime opens those by their relative names. In order:
 //   1. SAVAGEWIND_DATA_ROOT (tests, scratch installs)
-//   2. dev / portable mode: the starting directory already has extracted/ (a source checkout: `./build/savagewind
+//   2. RECOMPLAUNCHER_DATA: RecompLauncher's data folder for the game ({data}), on every system (it wins over
+//      portable mode, as RecompLauncher asks); the log goes there too
+//   3. dev / portable mode: the starting directory already has extracted/ (a source checkout: `./build/savagewind
 //      extracted`, the test scripts) - used as is
-//   3. macOS: ~/Library/Application Support/local.savagewind (the .app bundle itself is never written to)
+//   4. macOS: ~/Library/Application Support/local.savagewind (the .app bundle itself is never written to)
 //      Windows: the folder of the .exe (portable, no installer); refuses to start, with a message, if not writable
 //      Linux: $XDG_DATA_HOME/savagewind (~/.local/share/savagewind)
 //

@@ -268,6 +268,7 @@ static void log_to_file(void) {
     const char *env = getenv("SAVAGEWIND_DATA_ROOT"), *xdg = getenv("XDG_DATA_HOME"), *home = getenv("HOME");
     struct stat st;
     if (env && *env) snprintf(dir, sizeof dir, "%s", env);
+    else if (plat_launcher_data()) snprintf(dir, sizeof dir, "%s", plat_launcher_data());
     else if (stat("extracted", &st) == 0 && S_ISDIR(st.st_mode)) return;  // dev mode: wherever stderr goes already
     else if (xdg && *xdg == '/') snprintf(dir, sizeof dir, "%s/savagewind", xdg);
     else snprintf(dir, sizeof dir, "%s/.local/share/savagewind", home && *home ? home : "/tmp");
@@ -312,6 +313,11 @@ static void require_cpu(void) {
 void plat_init(void) {
     log_to_file();
     require_cpu();
+}
+
+const char *plat_launcher_data(void) {
+    const char *d = getenv("RECOMPLAUNCHER_DATA");
+    return d && *d ? d : NULL;
 }
 
 // (inside an AppImage: the binary in its mount, which stays mounted while this process lives - re-exec included)

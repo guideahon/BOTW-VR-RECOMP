@@ -86,6 +86,10 @@ void plat_thread_realtime(uint64_t period_ns) {
 void plat_thread_elevate(void) {}
 
 const char *plat_log_path(void) { return ""; }  // (the log goes to stderr)
+const char *plat_launcher_data(void) {
+    const char *d = getenv("RECOMPLAUNCHER_DATA");
+    return d && *d ? d : NULL;
+}
 
 bool plat_exe_path(char *buf, size_t size) {
     uint32_t len = (uint32_t)size;

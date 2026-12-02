@@ -94,11 +94,12 @@ static void fail(const char *msg) {
 static bool g_dev;  // the data root is the starting folder because it has extracted/ (a source checkout)
 bool rt_dev_mode(void) { return g_dev; }
 
-// The data root as rules 1-3 of paths.h choose it, from the starting folder and the executable's folder.
+// The data root as rules 1-4 of paths.h choose it, from the starting folder and the executable's folder.
 static void choose_root(char *root, size_t n, bool *dev, const char *start, const char *exe_dir) {
     const char *env = getenv("SAVAGEWIND_DATA_ROOT");
     if (dev) *dev = false;
     if (env && *env) snprintf(root, n, "%s", env);
+    else if (plat_launcher_data()) snprintf(root, n, "%s", plat_launcher_data());  // RecompLauncher's {data}
     else if (is_dir("extracted")) {  // dev / portable: as before
         snprintf(root, n, "%s", start);
         if (dev) *dev = true;

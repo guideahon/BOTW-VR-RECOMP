@@ -4,13 +4,18 @@ Set `SAVAGEWIND_DATA_ROOT` to choose where Savage Wind keeps its game files, sav
 already works on Windows and Linux; it is an environment variable, not an option in the configuration screen.
 Use an absolute path to a writable folder. The destination drive must be available whenever you start the app.
 
+Started by RecompLauncher, Savage Wind keeps all of it, and its log, in RecompLauncher's own data folder for the game
+(`recompdata` in the game's folder), which RecompLauncher passes as `RECOMPLAUNCHER_DATA`, on Windows and Linux alike.
+RecompLauncher moves, backs up and uninstalls that folder with the game. `SAVAGEWIND_DATA_ROOT` still comes first.
+
 ## Copy your existing data
 
 1. Close the game and Savage Wind Configuration.
 2. Find the current data folder. The startup log prints it as `[paths] data: ...`. By default it is the folder of
    `savagewind.exe` on Windows, or `~/.local/share/savagewind` on Linux (`$XDG_DATA_HOME/savagewind` if
    `XDG_DATA_HOME` is set to an absolute path). Source builds started in a folder containing `extracted/` use that
-   starting folder instead. An existing `SAVAGEWIND_DATA_ROOT` takes precedence over these defaults.
+   starting folder instead. Started by RecompLauncher, it is RecompLauncher's `recompdata` folder in the game's folder.
+   An existing `SAVAGEWIND_DATA_ROOT` takes precedence over these defaults.
 3. Copy your data into an empty destination folder, keeping the same structure: `extracted/`, `save/`, `save-profiles/`, `save_profile.txt`, `cache/`,
    `fonts/`, `savagewind.ini` and `launch-flags.txt` (the start screen's launch options), where present, along with any custom files such as `splash.png`.
    The destination should contain `extracted/` and `save/` directly, not another enclosing copy of the old folder.

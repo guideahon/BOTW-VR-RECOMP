@@ -75,6 +75,9 @@ static inline bool plat_one_per_core_default(int cores, int logical) {
 void plat_init(void);                                // first thing in main()
 bool plat_exe_path(char *buf, size_t size);
 const char *plat_log_path(void);  // the log file this run writes ("": stderr goes to a console, pipe or file)
+// RECOMPLAUNCHER_DATA in UTF-8 (RecompLauncher's data folder for the game, `{data}`), NULL when not set or empty.
+// When set it is the data root on every system (runtime/paths.h), and the log goes there too.
+const char *plat_launcher_data(void);
 void plat_exec(char *const argv[]);  // replace the process (NULL = same command line); returns only on failure
 // The same, keeping the exit status on Windows too (the new process's becomes this one's): only for restarts at
 // start-up, before a window or a lock is open, as the parent stays until the child ends there.
