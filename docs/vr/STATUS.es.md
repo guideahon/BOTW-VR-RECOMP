@@ -98,9 +98,8 @@ también en [BETTERVR-GAP.es.md](BETTERVR-GAP.es.md).
 | ID | Qué | Cómo |
 |---|---|---|
 | - | Actualización instalada en el lugar, como hace Savage Wind (hoy: se abre la página; ver 1.1) | necesita una clave de firma propia de BOTW VR: la mitad pública en el build, la privada como secreto de CI, `vr-release.yml` firmando cada AppImage (`tools/sign_update.py`); después `appimage_install` con esa clave. Windows: incluir SW Update en el zip de VR con lo mismo |
-| - | Formularios de issues propios de BOTW VR (reporte con la versión de BOTW VR, el visor, el runtime y el modo de renderizado; los problemas sólo de mods a SWMM+) | `.github/ISSUE_TEMPLATE`, a partir de los de Savage Wind |
-| O08 | Vista de espectador / grabación en el monitor (más ancha, sin HUD) | una tercera vista (el ojo izquierdo ensanchado) dibujada en la ventana cuando Opciones > VR > Ocultar la ventana está apagado |
-| H10 | Marcadores de enemigos a la profundidad del enemigo, no en el panel del HUD | proyectar cada marcador por ojo desde su posición en el mundo (hoy: donde la línea de los ojos cruza el panel) |
+| O08 | Vista de espectador / grabación en el monitor (más ancha, sin HUD) | una tercera vista (el ojo izquierdo ensanchado) dibujada en la ventana cuando Opciones > VR > Ocultar la ventana está apagado. Nota (2026-12-10): en juego la ventana no se presenta para nada por defecto (`SAVAGEWIND_VR_MIRROR`: un present retenido por el sistema congelaba el visor), así que primero hay que resolver eso: más bien mediano |
+| H10 | Marcadores de enemigos a la profundidad del enemigo, no en el panel del HUD | proyectar cada marcador por ojo desde su posición en el mundo (hoy: donde la línea de los ojos cruza el panel, como BetterVR). Nota (2026-12-10): los marcadores se dibujan en la capa plana del HUD, así que uno a profundidad tiene que salir de ella (una capa o quad propio por marcador): más bien mediano |
 | - | Generación de frames, ray tracing y el tope de F5 en VR (apagados desde Beta 1) | medir cada uno por ojo; encender sólo lo que mantiene los ojos iguales y suma fps |
 | - | SWMM+ para BOTW VR (la Configuración de Beta 1 lo instala) | apuntarlo a la carpeta y el binario de BOTW VR; lista de mods que rompen VR (cámara, HUD, modelo del jugador) |
 

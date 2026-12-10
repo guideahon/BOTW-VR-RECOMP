@@ -97,9 +97,8 @@ What is not built yet, by size. A row with an ID is in [FEATURES.md](FEATURES.md
 | ID | What | How |
 |---|---|---|
 | - | Update installed in place, as Savage Wind does (today: the page opens; see 1.1) | needs a signing key of BOTW VR's own: the public half in the build, the private one as a CI secret, `vr-release.yml` signing each AppImage (`tools/sign_update.py`); then `appimage_install` with that key. Windows: ship SW Update in the VR zip with the same |
-| - | BOTW VR's issue forms (bug report naming the BOTW VR version, the headset, the runtime and the Rendering mode; mod-only problems to SWMM+) | `.github/ISSUE_TEMPLATE`, from Savage Wind's |
-| O08 | Spectator / recording view for the monitor (wider, without the HUD) | a third view (the left eye widened) drawn into the window when Options > VR > Hide the window is off |
-| H10 | Markers over enemies at the enemy's depth, not on the HUD panel | project each marker per eye from its world position (today: placed where the eyes' line crosses the panel) |
+| O08 | Spectator / recording view for the monitor (wider, without the HUD) | a third view (the left eye widened) drawn into the window when Options > VR > Hide the window is off. Note (2026-12-10): in play the window is not presented at all by default (`SAVAGEWIND_VR_MIRROR`, a present held by the system froze the headset), so this needs that solved first: closer to medium |
+| H10 | Markers over enemies at the enemy's depth, not on the HUD panel | project each marker per eye from its world position (today: placed where the eyes' line crosses the panel, as BetterVR). Note (2026-12-10): the markers are drawn into the HUD's flat layer, so a marker at depth has to leave it (a layer or quad of its own per marker): closer to medium |
 | - | Frame generation, ray tracing and F5's cap in VR (off since Beta 1) | measure each per eye; turn on only what keeps both eyes alike and gains frames |
 | - | SWMM+ for BOTW VR (Beta 1's Configuration installs it) | point it at BOTW VR's folder and binary; a list of mods that break VR (camera, HUD, player model) |
 

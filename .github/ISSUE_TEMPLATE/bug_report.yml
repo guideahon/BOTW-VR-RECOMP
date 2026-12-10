@@ -1,60 +1,89 @@
-name: Bug report
-description: Something in the game looks, sounds or behaves wrong, stutters, or crashes.
+name: VR bug report
+description: Something in VR looks, feels or behaves wrong (the eyes, the hands, the HUD, the controls), stutters or crashes.
 labels: ["bug"]
 body:
   - type: markdown
     attributes:
       value: |
-        Thanks for testing Savage Wind! Every report shows how far the game really works.
+        Thanks for testing BOTW VR! It is an alpha: every report with a log shows what works in a real headset.
         **Never attach or link game files, keys, firmware or generated game code**, and no links to copies of the
-        game: issues with any of them are removed. Your own save files are welcome: they show us whether a problem
-        comes from the game's mechanics.
+        game: issues with any of them are removed. Your own save files are welcome.
 
-        Reports without a runtime or startup log, from an older release or from game version 1.8.2 get a `needs-info`
-        label, and are closed after 24 hours if nothing changes (you can reopen them any time).
-
-        **Read the [FAQ](https://github.com/Revivedx/SavageWindRecomp/blob/main/docs/FAQ.md) first.** Issues about something it already covers, including its known issues, are
-        closed right away with the reason.
+        **Check first that it is a VR bug:** run with `SAVAGEWIND_VR=0`. If it happens flat too, it is most likely
+        Savage Wind's: report it [there](https://github.com/Revivedx/SavageWindRecomp/issues) if an official Savage
+        Wind build has it too.
   - type: checkboxes
     id: checks
     attributes:
       label: Before you start
       options:
-        - label: I read the [FAQ](https://github.com/Revivedx/SavageWindRecomp/blob/main/docs/FAQ.md) and its known issues. This isn't covered there, or I tried what it says and it didn't help.
+        - label: I'm on the [latest BOTW VR release](https://github.com/guideahon/BOTW-VR-RECOMP/releases) (its version is in Savage Wind Configuration and in the file's name), and the bug still happens there.
           required: true
-        - label: I'm on the [latest release](https://github.com/Revivedx/SavageWindRecomp/releases), and the bug still happens there.
+        - label: I searched the [existing issues](https://github.com/guideahon/BOTW-VR-RECOMP/issues?q=is%3Aissue) and the release's "What to ignore" list, and this isn't there yet.
           required: true
-        - label: I searched the [existing issues](https://github.com/Revivedx/SavageWindRecomp/issues?q=is%3Aissue) and this one isn't reported yet.
-          required: true
-  - type: dropdown
+  - type: input
     id: version
     attributes:
-      label: Savage Wind version
-      description: Shown on the game's title screen, in Savage Wind Configuration and on the first line of `savagewind.log`.
-      options:
-        - "0.6.0-alpha.6 (latest)"
-        - "Built from the test branch"
-        - "An older release (please update and try again first)"
+      label: BOTW VR version
+      description: Like alpha-2026.12.10.1. It is shown in Savage Wind Configuration and is part of the downloaded file's name.
+      placeholder: alpha-2026.12.10.1
     validations:
       required: true
   - type: dropdown
-    id: game_version
+    id: build
     attributes:
-      label: Game version
-      description: >-
-        The update your game files have. 1.9.0, the latest, is the only supported version.
+      label: Which build
       options:
-        - "1.9.0"
+        - "Windows (zip)"
+        - "Linux x86_64 AppImage"
+        - "Steam Frame (aarch64 AppImage)"
+        - "Built from source"
     validations:
       required: true
+  - type: input
+    id: headset
+    attributes:
+      label: Headset and OpenXR runtime
+      description: The headset, how it connects, and the OpenXR runtime with its version.
+      placeholder: Quest 3 over Virtual Desktop (VDXR), Index on SteamVR 2.9, Steam Frame, Quest 3 on WiVRn 0.25
+    validations:
+      required: true
+  - type: dropdown
+    id: rendering
+    attributes:
+      label: Rendering (Options > VR > Rendering)
+      description: The log's `[vr] rendering:` line says which one actually ran.
+      options:
+        - "Automatic"
+        - "Stereo"
+        - "Multiview (experimental)"
+        - "Mono"
+        - "I don't know"
+    validations:
+      required: true
+  - type: dropdown
+    id: view
+    attributes:
+      label: First or third person
+      options:
+        - "First person"
+        - "Third person"
+        - "Both"
+        - "In a menu, map or cutscene"
+    validations:
+      required: true
+  - type: input
+    id: feature
+    attributes:
+      label: Feature ID
+      description: The row of the [feature table](https://github.com/guideahon/BOTW-VR-RECOMP/blob/main/docs/vr/FEATURES.md) this is about, if it has one.
+      placeholder: B14, H11, G13
   - type: input
     id: system
     attributes:
       label: Your PC
-      description: Windows version or Linux distribution, GPU and its driver version, CPU.
+      description: Windows version or Linux distribution, GPU and its driver version, CPU. Skip it on the Steam Frame.
       placeholder: Windows 11 24H2, RTX 3060 (driver 581.29), Ryzen 5 5600X
-    validations:
-      required: true
   - type: input
     id: where
     attributes:
@@ -67,36 +96,41 @@ body:
     id: what
     attributes:
       label: What happened, and how to make it happen again
-      description: What you expected, what you saw instead, and the steps that lead to it.
+      description: >-
+        What you expected, what you saw instead, and the steps that lead to it. Say which eye if only one shows it,
+        which hand if it is about the controllers, and whether it happens while standing still, walking or turning.
     validations:
       required: true
   - type: input
     id: settings
     attributes:
       label: Settings
-      description: Frame rate, window size and fullscreen mode, and upscaler (Options > Settings > Video).
-      placeholder: 60 fps, 2560x1440 borderless, upscaler Off
+      description: Render scale, upscaler, the headset's refresh rate, and any SAVAGEWIND_VR_* variables you set.
+      placeholder: render scale 1440, upscaler Off, 90 Hz, no variables
+  - type: input
+    id: mods
+    attributes:
+      label: Mods
+      description: Mods or graphics packs in use. If it goes away without them, say so (camera, HUD and player model mods often break VR).
+      placeholder: none
   - type: textarea
     id: log
     attributes:
-      label: Runtime or startup log
+      label: savagewind.log
       description: >-
-        Drag savagewind.log here if the app opened. If it did not open, attach savagewind-launcher.log instead. On Linux
-        these are in ~/.local/share/savagewind/ (or data/ next to a PC Maker AppImage); on Windows they are next to the
-        runtime. PC Maker build logs are in ~/Savage Wind VR Maker Logs/ (Windows: your user profile folder). The app's
-        Problem report button makes one zip with the runtime and startup logs, settings and shader pipeline list (hashes
-        only, so future releases can prepare those pipelines for everyone). Screenshots or a short video help too.
-      placeholder: Drag a runtime log, startup log, PC Maker log, or problem report zip here
+        Drag savagewind.log here (if the app did not open, savagewind-launcher.log). On Linux it is in
+        ~/.local/share/savagewind/; on Windows, next to savagewind.exe. The Problem report button in Savage Wind
+        Configuration makes one zip with both logs and the settings. A photo through the lens or a short video helps a lot.
+      placeholder: Drag savagewind.log or the problem report zip here
     validations:
       required: true
   - type: textarea
     id: save
     attributes:
-      label: Save file (for crashes and problems with the game's mechanics)
+      label: Save file (optional)
       description: >-
-        Optional, and it helps a lot with crashes. Close the game, compress the whole `save` folder into a zip and
-        drag it here (GitHub doesn't take folders). On Windows it's next to savagewind.exe; on Linux,
-        ~/.local/share/savagewind/save/. If you can, use the last save before the problem.
+        Helps with crashes and with problems in one place. Close the game, zip the whole save folder and drag it here.
+        On Windows it is next to savagewind.exe; on Linux, ~/.local/share/savagewind/save/.
       placeholder: Drag save.zip here
   - type: checkboxes
     id: legal

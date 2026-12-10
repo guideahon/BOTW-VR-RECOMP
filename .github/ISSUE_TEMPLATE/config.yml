@@ -1,14 +1,14 @@
 blank_issues_enabled: false
 contact_links:
-  - name: FAQ and known issues
-    url: https://github.com/Revivedx/SavageWindRecomp/blob/main/docs/FAQ.md
-    about: "Read this first: issues about something it already covers are closed right away."
-  - name: Before you report a bug
-    url: https://github.com/Revivedx/SavageWindRecomp/blob/main/docs/FAQ.md#reporting-a-problem
-    about: The supported versions, where runtime and startup logs are, and what every report needs.
-  - name: Latest release and known issues
-    url: https://github.com/Revivedx/SavageWindRecomp/releases/latest
-    about: Downloads, what's new, and the issues already known in this release.
-  - name: Want to share code or a fix?
-    url: https://github.com/Revivedx/SavageWindRecomp/blob/main/CONTRIBUTING.md#pull-requests
-    about: "Don't open an issue for it: open a pull request against the test branch. Issues that share code are closed."
+  - name: Does it happen flat too? Then it is Savage Wind's
+    url: https://github.com/Revivedx/SavageWindRecomp/issues
+    about: "Run with SAVAGEWIND_VR=0. If the bug is still there and also happens in an official Savage Wind build, report it to Savage Wind, not here."
+  - name: Latest BOTW VR release and what to test
+    url: https://github.com/guideahon/BOTW-VR-RECOMP/releases
+    about: Downloads, what's new, what to test and what to ignore in each build.
+  - name: The feature table (every VR feature, its ID and how to test it)
+    url: https://github.com/guideahon/BOTW-VR-RECOMP/blob/main/docs/vr/FEATURES.md
+    about: Name the feature's ID in your report when it has one.
+  - name: Savage Wind's FAQ (game files, install, logs)
+    url: https://github.com/guideahon/BOTW-VR-RECOMP/blob/main/docs/FAQ.md
+    about: Problems with the game files, the PC Maker or the install that are not about VR.
