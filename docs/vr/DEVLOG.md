@@ -5,6 +5,25 @@
 What was done, how it was tested and what is left, newest first. Settings and tests: [../VR.md](../VR.md); reverse
 engineering: [re-notes.md](re-notes.md); the state of every feature: [FEATURES.md](FEATURES.md).
 
+## 2026-12-10 (the in-app Update no longer installs Savage Wind over BOTW VR, issue #2)
+
+- **Why it happened:** the AppImage asked Savage Wind's releases (`REPO` in update_appimage.c) and compared them with
+  BOTW VR's version, `alpha-2026.11.28.4`, which is not a Savage Wind version: one that can't be read counts as older
+  than any, so every Savage Wind release looked newer, and signed with Savage Wind's key (which the build carries) it
+  passed the security check and replaced the VR AppImage. Windows VR builds ship no SW Update: never affected.
+- **Now (SW_VR builds):** the AppImage asks `guideahon/BOTW-VR-RECOMP` only, takes only `vr-*` tags, compares BOTW
+  VR's own release (`uc_vr_release_cmp`: `vr-2026.11.28.4` = `alpha-2026.11.28.4`, a missing `.N` is 0) and needs its
+  platform's file (`-x86_64.AppImage`, `-aarch64.AppImage`); UPDATE opens that release's page (`xdg-open`,
+  `update_open_page`) and `appimage_install` refuses: BOTW VR's releases are not signed, so nothing is installed by
+  itself. `savagewind update` says "BOTW VR <release> is out" with the page. Flat builds unchanged.
+- **Tests:** `make test-update-core` (BOTW VR's versions and picking; Savage Wind's releases passed over, with the old
+  picker as the negative control); `make test-update-appimage` with a VR build of the tool, 25 of 25 (new:
+  `vr_savage_wind_not_offered`, the plain build offering it as the negative control; `vr_own_release_shown_not_installed`).
+  That suite had not linked since 476b6ee (2026-11-11: `plat_exe_path`, `APPDIR`); fixed in the test. The real binary
+  compiled with VR names only BOTW VR's feed; the live check against GitHub was rate limited at the time.
+- **Left:** builds up to 28.4 still have it (the next release's notes must say so); an in-place install needs a
+  signing key of BOTW VR's own (STATUS, left to implement).
+
 ## 2026-12-10 (the docs brought up to date; what is left)
 
 - **The feature table** has the work of 2026-11-26 to 11-30 as rows: B12 (moving hands in stereo), B13 (the body

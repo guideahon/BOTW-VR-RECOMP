@@ -23,7 +23,14 @@
 #include <unistd.h>
 #include <fcntl.h>
 
+#ifdef SW_VR
+// BOTW VR checks its own releases and only shows the new one's page: they are not signed with Savage Wind's key, and
+// Savage Wind's releases (which are) have no VR - installing those over BOTW VR is what issue #2 reported.
+#define REPO "guideahon/BOTW-VR-RECOMP"
+#define RELEASE_PAGE_PREFIX "https://github.com/" REPO "/releases/"
+#else
 #define REPO "Revivedx/SavageWindRecomp"
+#endif
 #define FEED_URL "https://api.github.com/repos/" REPO "/releases?per_page=30"
 #define DOWNLOAD_PREFIX "https://github.com/" REPO "/releases/download/"
 #define HEALTH_EXIT 73  // savagewind --update-health (runtime/main.c)
@@ -249,7 +256,11 @@ bool appimage_find_update(const char *work, const char *current, UcRelease *out,
         else {
             char *json = read_text(body, 8u << 20, NULL);
             int unsig = 0;
+#ifdef SW_VR
+            UcPick pick = json ? uc_pick_vr_release(json, current, ASSET_SUFFIX, out) : UC_PICK_BAD_JSON;
+#else
             UcPick pick = json ? uc_pick_release(json, current, ASSET_SUFFIX, out, &unsig) : UC_PICK_BAD_JSON;
+#endif
             free(json);
             if (unsig) fprintf(stderr, "[update] %d newer release(s) have no signature: passed over\n", unsig);
             if (pick == UC_PICK_BAD_JSON)
@@ -259,8 +270,12 @@ bool appimage_find_update(const char *work, const char *current, UcRelease *out,
                 ok = true;
                 *available = pick == UC_PICK_UPDATE;
 #ifndef SW_UPDATE_TEST
+#ifdef SW_VR
+                if (*available && strncmp(out->page_url, RELEASE_PAGE_PREFIX, sizeof RELEASE_PAGE_PREFIX - 1)) {
+#else
                 if (*available && (strncmp(out->zip_url, DOWNLOAD_PREFIX, sizeof DOWNLOAD_PREFIX - 1) ||
                                    strncmp(out->sig_url, DOWNLOAD_PREFIX, sizeof DOWNLOAD_PREFIX - 1))) {
+#endif
                     *available = false;
                     ok = fail(p, "bad_response", "GitHub sent an unexpected answer",
                               "The download address is not where Savage Wind's releases are. Nothing was downloaded.");
@@ -327,7 +342,22 @@ static bool download(const UcRelease *r, const char *part, volatile float *progr
     }
 }
 
+bool appimage_open_page(const UcRelease *r, UpdateProblem *p) {
+    char url[600];
+    snprintf(url, sizeof url, "%s", r->page_url[0] ? r->page_url : "https://github.com/" REPO "/releases");
+    fprintf(stderr, "[update] opening %s\n", url);
+    char *const argv[] = {"xdg-open", url, NULL};
+    int rc = run(argv, NULL, 20, true, NULL, 0, 0, NULL, 0, 0);
+    if (rc) return fail(p, "no_browser", "The release page could not be opened", "Open it in a browser: %s", url);
+    return true;
+}
+
 bool appimage_install(const char *work, const UcRelease *r, volatile float *progress, UpdateProblem *p) {
+#ifdef SW_VR
+    (void)work, (void)r, (void)progress;
+    return fail(p, "manual", "BOTW VR is updated by hand",
+                "Download the new AppImage from the release page (or use AppImageUpdate). Nothing was changed.");
+#endif
     const char *self = appimage_path();
     if (!self) return fail(p, "not_appimage", "This copy can't update itself", "Only the AppImage releases can update themselves.");
     char dir[1100], part[1200], sigf[1300], old[1200];

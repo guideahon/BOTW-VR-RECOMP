@@ -34,6 +34,14 @@ typedef enum {
 // and its ".sig" are passed over; *skipped_unsigned counts newer releases passed over for lack of a signature (may be NULL).
 UcPick uc_pick_release(const char *json, const char *current, const char *suffix, UcRelease *out, int *skipped_unsigned);
 
+// BOTW VR's releases (guideahon/BOTW-VR-RECOMP) have their own versions: tag vr-<YYYY.MM.DD[.N]>, and the program's
+// version is <phase>-<YYYY.MM.DD.N> (runtime/vr/botwvr_version.h). Both forms are read; a missing .N is 0.
+bool uc_vr_release_valid(const char *v);
+int uc_vr_release_cmp(const char *a, const char *b);
+// The newest BOTW VR release newer than current with this platform's asset (suffix). No signature is asked for: the
+// caller only shows the release's page, it installs nothing. out->version: the release, without "vr-".
+UcPick uc_pick_vr_release(const char *json, const char *current, const char *suffix, UcRelease *out);
+
 typedef struct {
     char sha256[65];
     uint64_t size;

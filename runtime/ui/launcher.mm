@@ -2228,7 +2228,12 @@ extern "C" void launcher_run(const char *root, int mode) {
                     ImGui::SetCursorPosX(x0);
                     if (menu_item("UPDATE", !busy) || (!busy && getenv("SAVAGEWIND_LAUNCHER_AUTOUPDATE"))) {  // (test: at once)
                         settings_save();
-                        if (update_applies_here()) {
+                        char page_msg[900];
+                        static bool page_opened;  // (the test variable presses it every frame: once)
+                        if (update_opens_page()) {  // (BOTW VR: the release's page, nothing installed here - issue #2)
+                            if (!page_opened && !update_open_page(page_msg, sizeof page_msg)) update_error = page_msg;
+                            page_opened = getenv("SAVAGEWIND_LAUNCHER_AUTOUPDATE") != NULL;
+                        } else if (update_applies_here()) {
                             page = SETUP;
                             set_job("");
                             g_file_size.set_suspended(true);
@@ -2841,6 +2846,10 @@ extern "C" void launcher_run(const char *root, int mode) {
             if (update_st == UPDATE_AVAILABLE) {
                 ImGui::SetCursorPosX(x0);
                 ImGui::TextColored(ImVec4(0.93f, 0.76f, 0.33f, 1), tr("Version %s is available."), update_version);
+                if (update_opens_page() && !update_error.empty()) {  // (BOTW VR: the page didn't open; its address)
+                    ImGui::SetCursorPosX(x0);
+                    ImGui::TextDisabled("%s", update_error.c_str());
+                }
             } else if (update_st == UPDATE_ERROR || !update_error.empty()) {
                 ImGui::SetCursorPosX(x0);
                 ImGui::TextDisabled("%s %s", tr("Couldn't check for updates:"), update_error.empty() ? update_msg : update_error.c_str());

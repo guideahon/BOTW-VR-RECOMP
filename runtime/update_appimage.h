@@ -23,6 +23,8 @@ bool appimage_find_update(const char *work, const char *current, UcRelease *out,
 // Downloads, checks, starts the new file once to see that it runs, and replaces the old one, kept as <file>.old until
 // the new version has finished setting up. *progress goes 0..1 as it works.
 bool appimage_install(const char *work, const UcRelease *r, volatile float *progress, UpdateProblem *p);
+// BOTW VR (SW_VR): the release's page in the browser (xdg-open); appimage_install refuses there.
+bool appimage_open_page(const UcRelease *r, UpdateProblem *p);
 bool appimage_go_back(UpdateProblem *p);        // <file>.old back in place
 bool appimage_has_old(void);
 void appimage_remove_old(void);

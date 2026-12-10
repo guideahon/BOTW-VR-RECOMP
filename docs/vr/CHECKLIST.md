@@ -22,9 +22,9 @@ Every release's notes say the same (a tester's request, 2026-11-25). Updated wit
 - **From 28.x, if you did not try them:** fast-moving hands not crossed (B12), walking without the body flickering
   (B13), torch light the same in both eyes (V19), third person with the head turned (P16), climbing: A takes, B lets go
   (C36), Lynel bows: every arrow along the bow (R08), swings without the attack animation (A07).
-- **Do not use the app's Update** (Savage Wind Configuration): it still installs non-VR Savage Wind over it
-  ([issue #2](https://github.com/guideahon/BOTW-VR-RECOMP/issues/2)). Download the new version from Releases, or use
-  AppImageUpdate on Linux.
+- **The app's Update (Linux and Steam Frame)** now opens the new BOTW VR release's page instead of installing anything; it
+  used to install non-VR Savage Wind over BOTW VR ([issue #2](https://github.com/guideahon/BOTW-VR-RECOMP/issues/2)).
+  **In 28.4 and earlier do not press it:** download the new version from Releases, or use AppImageUpdate.
 - **Multiview (Experimental features):** report anything that still differs between the eyes (O18).
 - **Ignore for now:** markers over enemies sit on the HUD panel, not at the enemy's depth (known).
 

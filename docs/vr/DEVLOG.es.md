@@ -7,6 +7,28 @@ en [../VR.md](../VR.md) (variables, tests) y la ingeniería inversa en [re-notes
 probar con el visor puesto, en [CHECKLIST.es.md](CHECKLIST.es.md); el estado de cada feature, en
 [FEATURES.es.md](FEATURES.es.md).
 
+## 2026-12-10 (Actualizar dentro de la app ya no instala Savage Wind encima de BOTW VR, issue #2)
+
+- **Por qué pasaba:** el AppImage consultaba los releases de Savage Wind (`REPO` en update_appimage.c) y los comparaba
+  con la versión de BOTW VR, `alpha-2026.11.28.4`, que no es una versión de Savage Wind: una que no se puede leer cuenta
+  como más vieja que cualquiera, así que todo release de Savage Wind parecía más nuevo y, firmado con la clave de
+  Savage Wind (que el build trae), pasaba el control de seguridad y reemplazaba el AppImage de VR. Los builds de VR de
+  Windows no traen SW Update: nunca les pasó.
+- **Ahora (builds SW_VR):** el AppImage consulta sólo `guideahon/BOTW-VR-RECOMP`, toma sólo tags `vr-*`, compara el
+  release propio de BOTW VR (`uc_vr_release_cmp`: `vr-2026.11.28.4` = `alpha-2026.11.28.4`, un `.N` que falta es 0) y
+  necesita el archivo de su plataforma (`-x86_64.AppImage`, `-aarch64.AppImage`); ACTUALIZAR abre la página de ese
+  release (`xdg-open`, `update_open_page`) y `appimage_install` se niega: los releases de BOTW VR no están firmados,
+  así que no se instala nada solo. `savagewind update` dice "BOTW VR <release> is out" con la página. Los builds planos
+  no cambian.
+- **Pruebas:** `make test-update-core` (versiones y elección de BOTW VR; los releases de Savage Wind descartados, con el
+  selector viejo como control negativo); `make test-update-appimage` con un build de VR de la herramienta, 25 de 25
+  (nuevos: `vr_savage_wind_not_offered`, con el build plano ofreciéndolo como control negativo;
+  `vr_own_release_shown_not_installed`). Esa suite no linkeaba desde 476b6ee (2026-11-11: `plat_exe_path`, `APPDIR`);
+  arreglado en el test. El binario real compilado con VR sólo nombra el feed de BOTW VR; la consulta en vivo a GitHub
+  quedó limitada por cuota en ese momento.
+- **Falta:** los builds hasta 28.4 siguen con el bug (las notas del próximo release tienen que decirlo); instalar en el
+  lugar necesita una clave de firma propia de BOTW VR (STATUS, falta implementar).
+
 ## 2026-12-10 (la documentación al día; lo que falta)
 
 - **La tabla de features** tiene lo hecho del 2026-11-26 al 30 como filas: B12 (manos en movimiento en estéreo), B13

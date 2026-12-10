@@ -55,7 +55,7 @@ Bugs and pending work on what exists, in order. Each item says how to tell it is
 
 | # | What | Why | Done when |
 |---|---|---|---|
-| 1.1 | **The in-app Update installs Savage Wind over BOTW VR** ([issue #2](https://github.com/guideahon/BOTW-VR-RECOMP/issues/2)): `runtime/update_appimage.c` and `runtime/platform/windows_update.c` still have `REPO "Revivedx/SavageWindRecomp"`. A Steam Frame tester lost the VR build and ~20 min rebuilding | the worst bug open: it breaks the install | the updaters read `guideahon/BOTW-VR-RECOMP`, pick the asset of their own platform (`-Windows.zip`, `-x86_64.AppImage`, `-SteamFrame-aarch64.AppImage`) and compare BOTW VR's version (`BOTWVR_RELEASE`), not Savage Wind's; a test against a fake feed; issue #2 closed |
+| 1.1 | ~~The in-app Update installs Savage Wind over BOTW VR~~ ([issue #2](https://github.com/guideahon/BOTW-VR-RECOMP/issues/2)): **fixed on `main` 2026-12-10, not released.** The AppImage checks `guideahon/BOTW-VR-RECOMP` only (tags `vr-*`, its own version compared, its platform's file), and UPDATE opens the new release's page: nothing is installed. Builds up to 28.4 still have the bug: the release notes must say not to use their Update | it broke the install (a Steam Frame tester rebuilt for ~20 min) | released; then close issue #2. Windows VR builds ship no SW Update, so they never had it |
 | 1.2 | `main` has unreleased work (caf6d4a) | testers are on 28.4 | `regress.py` passes, `BOTWVR_RELEASE` bumped, three assets on the release ([checklist](CHECKLIST.md)) |
 | 1.3 | Decide how Beta 1 reaches `main` | `merge-beta1` is 9 days old; `upstream/test` has 9 more commits with fixes that matter in VR (options screen crash, Intel memory, shadow dots, LOD pop-in) and a nightly update channel that must **not** reach BOTW VR | merge `upstream/test` (or Beta 2) into `merge-beta1`, keep the update channel off, merge into `main`, build x86_64 + Windows + aarch64 in CI, `regress.py`, a route in the Quest 3, frame times against PERFORMANCE.md ([UPSTREAMS.md](UPSTREAMS.md)) |
 | 1.4 | Carry `main`'s 2026-11-30 commit into `merge-beta1` | the branch has it only as the 11-29 snapshot (tests and fixes from caf6d4a may differ) | `git diff` of the VR files between the two is empty or explained |
@@ -97,7 +97,7 @@ What is not built yet, by size. A row with an ID is in [FEATURES.md](FEATURES.md
 
 | ID | What | How |
 |---|---|---|
-| - | BOTW VR's own update channel (follows 1.1) | the updaters on `guideahon/BOTW-VR-RECOMP`, per-platform asset, BOTW VR's version; hide Savage Wind's Stable / Nightly row in VR builds |
+| - | Update installed in place, as Savage Wind does (today: the page opens; see 1.1) | needs a signing key of BOTW VR's own: the public half in the build, the private one as a CI secret, `vr-release.yml` signing each AppImage (`tools/sign_update.py`); then `appimage_install` with that key. Windows: ship SW Update in the VR zip with the same |
 | - | BOTW VR's issue forms (bug report naming the BOTW VR version, the headset, the runtime and the Rendering mode; mod-only problems to SWMM+) | `.github/ISSUE_TEMPLATE`, from Savage Wind's |
 | O08 | Spectator / recording view for the monitor (wider, without the HUD) | a third view (the left eye widened) drawn into the window when Options > VR > Hide the window is off |
 | H10 | Markers over enemies at the enemy's depth, not on the HUD panel | project each marker per eye from its world position (today: placed where the eyes' line crosses the panel) |

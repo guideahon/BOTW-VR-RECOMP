@@ -23,9 +23,9 @@ probaste también vale:
 - **De 28.x, si no los probaste:** manos que se mueven rápido no se cruzan (B12), caminar sin parpadeo del cuerpo
   (B13), la luz de antorchas igual en los dos ojos (V19), tercera persona con la cabeza girada (P16), escalar: A toma,
   B suelta (C36), arcos de centaleón: todas las flechas por el arco (R08), los tajos sin la animación de ataque (A07).
-- **No uses Actualizar dentro de la app** (Savage Wind Configuration): todavía instala Savage Wind sin VR encima
-  ([issue #2](https://github.com/guideahon/BOTW-VR-RECOMP/issues/2)). Bajá la versión nueva de Releases, o usá
-  AppImageUpdate en Linux.
+- **Actualizar dentro de la app (Linux y Steam Frame)** ahora abre la página del release nuevo de BOTW VR en vez de instalar algo; antes
+  instalaba Savage Wind sin VR encima de BOTW VR ([issue #2](https://github.com/guideahon/BOTW-VR-RECOMP/issues/2)).
+  **En 28.4 y anteriores no lo toques:** bajá la versión nueva de Releases, o usá AppImageUpdate.
 - **Multiview (Funciones experimentales):** reportá lo que todavía difiera entre ojos (O18).
 - **Ignorar por ahora:** los marcadores sobre enemigos están en el panel del HUD, no a la profundidad del enemigo
   (conocido).
