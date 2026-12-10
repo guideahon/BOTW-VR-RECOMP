@@ -8,24 +8,24 @@ only from what the player reports.
 
 ## This build: what to test, what to ignore
 
-Every release's notes say the same (a tester's request, 2026-11-25). Updated with each release; vr-2026.11.26.2 (BOTW VR alpha 2026.11.26.2):
+Every release's notes say the same (a tester's request, 2026-11-25). Updated with each release; the **next** one
+(what is on `main` after alpha 2026.11.28.4, not released yet). What came in 28.1-28.4 still counts if you did not try it:
 
-- **BOTW VR's own version:** the start screen says "Version alpha 2026.11.26.2" (it said Savage Wind's 0.6.0-alpha.6) and the files are named `BOTW-VR-alpha-2026.11.26.2-...`. Quote that version when you report.
-- **Options > VR > Performance (new, on by default):** in the headset Draw distance is Potato and Anti-aliasing SMAA,
-  whatever Video says (flat play keeps Video's). About 25-30% more frames per second in every Rendering mode. Up close
-  the picture should look the same; far off there are fewer trees and buildings, and edges are a little less smooth.
-  Turn it off to compare, and say whether the speed is worth it. The log's `[vr] performance:` line says which ran.
-- **Windows: Savage Wind Configuration opens first**, as on Linux (it was skipped on Windows VR builds). Set VR up
-  there, press PLAY, and it stays open beside the game.
-- **Third person in Stereo (from 25.10 on):** turning the camera with the right stick, both eyes should join. If it
-  still looks wrong, say which Rendering mode and send the log.
-- **Flicker after closing the inventory or a menu:** not reproduced here in any mode. If you still see it, say which
-  Rendering mode, whether you were near fire (torches, lanterns: in Stereo their light flickers differently in each eye,
-  as each eye is a different game frame; Multiview does not do that), and send `savagewind.log`.
-- **Hands' size:** say whether they look too big or too small and at what distance, and which World scale and Eye
-  separation you use.
-- **Multiview (Experimental features):** in our tests both eyes match at seven places (smoke, snow, night and rain,
-  the sea, the ground) and it is ~30% faster than Stereo. Report anything that still differs between the eyes.
+- **Running with a weapon and shield worn (B14):** they, and Link's body, should no longer appear and disappear. Run
+  and sprint diagonally with a claymore and a shield on the back. If it still happens, send the log and the headset's
+  refresh rate.
+- **Whistle without the blue disc (G13):** with both hands at the mouth the light-blue circle no longer shows; the
+  whistle still works. The shoulders' and hips' discs stay.
+- **VR loading tips (H13):** the loading screens show tips of the headset's controls and gestures in your language.
+  `SAVAGEWIND_VR_TIPS=0` brings back the game's. Say if a text is cut or badly translated.
+- **Stamina wheel (H11):** in first person, upper left, right of the champions' icons (it covered Mipha's Grace).
+- **From 28.x, if you did not try them:** fast-moving hands not crossed (B12), walking without the body flickering
+  (B13), torch light the same in both eyes (V19), third person with the head turned (P16), climbing: A takes, B lets go
+  (C36), Lynel bows: every arrow along the bow (R08), swings without the attack animation (A07).
+- **Do not use the app's Update** (Savage Wind Configuration): it still installs non-VR Savage Wind over it
+  ([issue #2](https://github.com/guideahon/BOTW-VR-RECOMP/issues/2)). Download the new version from Releases, or use
+  AppImageUpdate on Linux.
+- **Multiview (Experimental features):** report anything that still differs between the eyes (O18).
 - **Ignore for now:** markers over enemies sit on the HUD panel, not at the enemy's depth (known).
 
 ## How to test

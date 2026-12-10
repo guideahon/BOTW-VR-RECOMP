@@ -2,87 +2,144 @@
 
 *En español: [STATUS.es.md](STATUS.es.md)*
 
-A short summary of what is done and what is missing, as of **2026-11-24** (release
-[vr-2026.11.24.6](https://github.com/guideahon/BOTW-VR-RECOMP/releases/tag/vr-2026.11.24.6)). Every feature, with its
-three checks (implemented, AI validated, validated in the headset): [FEATURES.md](FEATURES.md). What was done day by
-day: [DEVLOG.md](DEVLOG.md).
+A short summary of what is done and what is missing, as of **2026-12-10** (code to `main` caf6d4a, 2026-11-30; latest
+release [alpha 2026.11.28.4](https://github.com/guideahon/BOTW-VR-RECOMP/releases/tag/vr-2026.11.28.4)). Every
+feature, with its three checks (implemented, AI validated, validated in the headset): [FEATURES.md](FEATURES.md). What
+was done day by day: [DEVLOG.md](DEVLOG.md). The upstreams and what is pending from them: [UPSTREAMS.md](UPSTREAMS.md).
 
-**Numbers:** 183 features; 165 implemented, 137 validated by the automated tests (fake_xr, the hand simulator), 4
-validated in the headset, none failing in the headset. I04 (the item windows) and C35 (a quick menu does not turn the
-view) were fixed and validated in the headset on 2026-11-24.
+**Numbers:** 203 features; 183 implemented, 156 validated by the automated tests (fake_xr, the hand simulator), 4
+validated in the headset, 1 failing in the headset (O18, Multiview). The regression suite
+(`tools/vr/regress.py`, [TESTING.md](TESTING.md)) has 25 cases, all passing on `merge-beta1` (2026-11-29).
 
-## Done 2026-11-24
+## Where the code is
+
+| Where | What it has | Released |
+|---|---|---|
+| tag `vr-2026.11.28.4` | everything to 2026-11-28 (see the table below) | yes: Windows, x86_64, Steam Frame aarch64 |
+| `main` (caf6d4a, 2026-11-30) | 28.4 + gear while running, no mouth disc, VR loading tips, stamina wheel beside the champions | **no** |
+| `merge-beta1` (3df2cd8, 2026-11-29; worktree `../merge-beta1`) | the same work (as the `wip-sessions-2026-11-29` snapshot) + Savage Wind 0.7.0-beta.1 merged + VR fixes after it | **no**, not on `main`, not built for Windows or Steam Frame |
+
+## Done 2026-11-25 to 2026-11-30
 
 | ID | What | Checked how |
 |---|---|---|
-| I04 | Item windows (a chest's item box, a new item, the inventory's description, the hearts) at the game's size and place | memory of PauseMenuInfo flat against VR, captures; validated in the headset |
-| C35 | Closing a quick menu no longer turns the view | the camera's turn kept from the view (log line); validated in the headset |
-| U07 | Rune bombs thrown with the right trigger (they fell at Link's feet); a throw without a swing goes where you look | fake_xr: round and square bombs leave his hands, the throw turned to the view |
-| O11 | No freezes from the monitor window: in play it is not updated | fake_xr: no 2 s stalls in 9 runs (before: half of them) |
-| O12 | Lighter barriers between render passes in VR | 88.8 -> 96 headset fps; captures the same |
-| O13 | The sun's shadows once a stereo pair (the frame's eye fixed: it was read a frame off) | 108 -> ~111-114; 0.07-0.16% pixels changing between frames, as without |
-| O14 | The HUD layer once a stereo pair | 86.7 -> 88.8; `test_vr_game.py` hud |
-| O15 | Linux: the game geometry in video memory (write watch with userfaultfd + PAGEMAP_SCAN) | 95.6 -> 107; flat 225 fps either way |
-
-Speed, Linux only (fake_xr, RTX 3090, 1718x1800 eyes, Great Plateau, median of 3): **85 -> ~111 headset fps**
-(release vr-2026.11.24.6). Details: [DEVLOG.md](DEVLOG.md).
+| O24 | Options > VR > Performance (on by default): Potato draw distance and SMAA in the headset only, +25-31% fps | fake_xr, every rendering mode |
+| O25 | BOTW VR's own version, alpha-YYYY.MM.DD.N, on the start screen and the release files | release workflow refuses a tag that does not match |
+| B12 | Stereo: moving hands at the same place in both eyes (26.2's tester: crossed hands) | `test_vr_hands_moving.py`: 3-12 samples apart -> 0 |
+| P16 | Third person with the head turned: the view turned once, not twice | the view off "game + head" in 22.3% of camera updates -> 0 |
+| P10 | Climbing: the eye from Link's head bone, 0.12 m off the wall (it was 0.38 m above his head) | `test_vr_climb.py` (now steers to the wall) |
+| C36 | Climbing, Quest layout: A stays A, B lets go | `test_vr_gestures` |
+| R08 | Multi-shot bows: every arrow along the bow | `test_vr_bow.py --others 2`; suite `bow-multishot` |
+| A07 | Swings no longer play Link's attack by default ("four arms") | `test_vr_attack_arms.py`; suite `attack-no-anim` |
+| B13 | Stereo: Link's body posed once a pair (walking flicker) | `test_vr_body_walk.py`: 19-34% -> 2-9%; suite `body-walk-stereo` |
+| V19 | Stereo: torch light at the same place in both eyes | Kakariko at night 2.2-7.6% -> 0.5-1.2%; suite `fire-light-stereo` |
+| H11 | The stamina wheel right of the champions' abilities (it covered Mipha's Grace) | `test_vr_stamina.py`; suite `stamina-wheel` |
+| B14 | Worn weapons and shield no longer flicker while running | `test_vr_body_run.py`: 856-1289 frames unturned -> 0; suite `body-run-gear` |
+| G13 | No guide disc at the mouth (the whistle still works) | `test_vr_slot_guide.py`; suite `no-mouth-disc` |
+| H13 | VR loading tips: 16 control tips in the game's language | `test_vr_tips.py`; suite `vr-loading-tips` |
+| O26 | x86_64 AppImage: software Vulkan (lavapipe) with no driver, AppImageUpdate `.zsync`, names without "Linux" | `tools/linux/test_catalog_window.sh`, `catalog-test.yml` |
+| - | The regression suite: every check that ever found a bug, run before each release | `tools/vr/regress.py` (`make vr-regress`) |
+| - | Savage Wind 0.7.0-beta.1 merged (branch only): frame generation, ray tracing, F5's 30 fps off in VR; VRAM estimate counts both eyes | 40 of 49 unit test groups (the 9 others fail the same before the merge), suite 25/25 |
 
 ## Performance (measured on Windows, 2026-11-25)
 
-Ryzen 9 9950X3D, RTX 3090, fake_xr, eyes 1718x1800, dev builds, 5 interleaved runs: **Stereo 98.5 headset fps,
-Multiview 147.5 (1.50x), Mono 178.6 (1.81x)**, all three still limited by the translating thread (GPU 64-69%). Options
-> VR > Rendering picks the path: **Automatic** (the default: Stereo for now), Stereo, Multiview (experimental: in a headset smoke, part of the ground and an enemy's marker showed in one eye only), Mono (never automatic). Plan and numbers:
-[PERFORMANCE-PLAN.md](PERFORMANCE-PLAN.md), [PERFORMANCE.md](PERFORMANCE.md).
+Ryzen 9 9950X3D, RTX 3090, fake_xr, eyes 1718x1800, 5 interleaved runs: **Stereo 98.5 headset fps, Multiview 147.5,
+Mono 178.6**, all three limited by the translating thread (GPU 64-69%). Options > VR > Performance adds 25-31%.
+Automatic = Stereo. Details: [PERFORMANCE.md](PERFORMANCE.md), [PERFORMANCE-PLAN.md](PERFORMANCE-PLAN.md).
 
-To check in the headset (report by ID, [FEATURES.md](FEATURES.md) O18-O21): Multiview against Stereo -
-frame rate, both eyes alike, smooth stick turning, the hands following the controllers while they move (the in-game
-console's `vr lead` gives how far behind they are drawn, in ms); Mono's comfort and readability.
+## Left to fix
 
-## Done 2026-11-22 / 23
+Bugs and pending work on what exists, in order. Each item says how to tell it is done.
 
-| ID | What | Checked how |
-|---|---|---|
-| V08 | Eye resolution 1440 lines by default, applied live (no restart) | `test_vr_eye_res.py`: 1080, 2160, 1440 in play |
-| V17 | Snapdragon GSR upscaler (single pass, light, for standalone headsets) | builds and runs; image quality not measured |
-| V18 | Performance rows on the VR page: FPS overlay, render scale, upscaler, its mode (Dynamic), anti-aliasing | same rows as the Video pages |
-| O10 | Steam Frame / any system that keeps the window smaller: the world at the eyes' resolution, the eyes fused | `test_vr_fixed_window.py` (window held at 1280x720) |
-| H05 | Savage Wind's overlay: hold the menu button 0.6 s | `test_vr_overlay.py` |
-| H10 | Markers on the floating HUD (names, lock-on, map pins) placed where they are | counters; not seen in a capture |
-| H11 | The stamina wheel under the hearts in first person | counters; not seen in a capture |
-| B10 / B01 | The arm rig: natural elbows and shoulders, forearm roll continuous and limited | `test_vr_arm_rig.py`, views from outside (`SAVAGEWIND_VR_DEBUG_CAM`) |
-| C34 | Ladders: forward climbs wherever you look | `test_vr_ladder.py` (the turn's sign on flat ground) |
-| P11 | Swimming: the eye just above the water | played at Zora's Domain |
-| - | Longer arm reach (the eye 22 cm ahead) | `test_vr_game.py` arms |
-| - | Releases for Windows, Linux PC and Steam Frame from one workflow | vr-2026.11.22.2, vr-2026.11.23 |
+### 1. Before the next release
 
-## Waiting for the headset
-
-Implemented and checked in the simulator, never seen in a headset: everything above, and most of the table (the
-"Human validated" column is ⬜ for 170 rows). The first to try: **B10, B01, V08, V18, H10, H11, C34, G14, O10,
-K07**. Report by ID ("B10 ok", "H11 fails: ...") with `savagewind.log`.
-
-## Missing
-
-| ID | What | Why it is not done | Next step |
+| # | What | Why | Done when |
 |---|---|---|---|
-| - | Animals and enemies freeze a few metres away and move again only up close (headset report, 2026-11-24) | not reproduced in fake_xr (the boars and birds near the test save not in view) | a save in front of animals that freeze, VR against flat |
-| - | More VR speed: the translating thread is now the limit (100%, ~1.3 us a draw; GPU ~80%) | descriptor sets, texture and vertex setup per draw are tuned already | per-draw costs (sets 1.2 ms, prep 1.1 ms a frame) |
-| H10, H11 | Seen in a capture | the test save has full stamina and no markers in the world | a save further on (enemies, pins, a stamina gauge in use) |
-| C34 | Checked on a real ladder | no ladder near the test save | a save or a teleport next to a ladder |
-| G14 | The guard aimed by the hand | probably not needed: Link turns to the view to guard | check in the headset that hits from the side you look at are blocked |
-| K07 | Simple roomscale: walking around the room moves Link | the simple version guides him with the walk stick toward the head; full roomscale is tracked separately as K09 | test walking and a wall in the headset; confirm Link follows and the view comes back if he cannot move |
-| O07 | Foveated rendering | the runtime's foveation applies to what the app draws into the swapchain, and the eyes are copied there; it needs variable rate shading inside the game's own rendering | design work in the Vulkan renderer |
-| O08 | Spectator view (wider, no HUD) for the monitor | not started | the HUD-less copy shown in the window |
-| V15 | Depth for reprojection | off by default: Virtual Desktop lost the GPU with it | retry with the OpenXR queue lock now in place |
-| P14 | Third-person camera without collision | only the distance is done | reverse engineering the camera's collision |
-| P15 | The camera riding a sand seal | not done | reverse engineering |
-| B08 | Link's head keeps its shadow in first person | not done | BetterVR 1.0.2's material flags are the lead |
-| U08 | Magnesis: spin the object with the wrist | not done | reverse engineering Magnesis' rotation |
-| K09 | Full roomscale (Link's body moved with its own collision casts) | the simple version (K07) is partial; moving the body with its own casts is still missing | reverse engineering |
-| C32, I06, O06, S12 | Partly validated by the tests | need a headset or Linux / Oculus runtime runs | headset and Linux reports |
+| 1.1 | **The in-app Update installs Savage Wind over BOTW VR** ([issue #2](https://github.com/guideahon/BOTW-VR-RECOMP/issues/2)): `runtime/update_appimage.c` and `runtime/platform/windows_update.c` still have `REPO "Revivedx/SavageWindRecomp"`. A Steam Frame tester lost the VR build and ~20 min rebuilding | the worst bug open: it breaks the install | the updaters read `guideahon/BOTW-VR-RECOMP`, pick the asset of their own platform (`-Windows.zip`, `-x86_64.AppImage`, `-SteamFrame-aarch64.AppImage`) and compare BOTW VR's version (`BOTWVR_RELEASE`), not Savage Wind's; a test against a fake feed; issue #2 closed |
+| 1.2 | `main` has unreleased work (caf6d4a) | testers are on 28.4 | `regress.py` passes, `BOTWVR_RELEASE` bumped, three assets on the release ([checklist](CHECKLIST.md)) |
+| 1.3 | Decide how Beta 1 reaches `main` | `merge-beta1` is 9 days old; `upstream/test` has 9 more commits with fixes that matter in VR (options screen crash, Intel memory, shadow dots, LOD pop-in) and a nightly update channel that must **not** reach BOTW VR | merge `upstream/test` (or Beta 2) into `merge-beta1`, keep the update channel off, merge into `main`, build x86_64 + Windows + aarch64 in CI, `regress.py`, a route in the Quest 3, frame times against PERFORMANCE.md ([UPSTREAMS.md](UPSTREAMS.md)) |
+| 1.4 | Carry `main`'s 2026-11-30 commit into `merge-beta1` | the branch has it only as the 11-29 snapshot (tests and fixes from caf6d4a may differ) | `git diff` of the VR files between the two is empty or explained |
+
+### 2. Known bugs
+
+| ID | What | State | Next step |
+|---|---|---|---|
+| O18 | Multiview: smoke, part of the ground and an enemy marker in one eye only; item windows stretched (headset, 2026-11-25) | experimental, off by default; fake_xr shows the eyes matching at seven places | a headset report on the current build; capture both eyes where it differs |
+| B14 | Gear flickering while running: fixed and tested at fake_xr's ~200 fps, but with the 100% save's own gear the old code held at that rate: the tester's case needs the headset's rate | fix unconfirmed in the headset | headset report; or a fake_xr run capped at 90 Hz |
+| H10 | Markers over enemies sit on the HUD panel, not at the enemy's depth | known, "ignore for now" in the checklist | place them in the world per eye |
+| - | Animals and enemies freeze a few metres away and move only up close (headset, 2026-11-24) | not reproduced in fake_xr | a save in front of animals; compare VR with flat |
+| - | `test_vr_climb.py`: Link's heading drifts tens of degrees between `goto`s, by a different amount each run (likely the frame rate) | the test steers around it now; cause not measured | measure the drift against the frame rate |
+| - | 9 of 49 unit test groups fail on this Linux PC (libraries or files missing) | same before and after Beta 1 | run them in CI or install what they need |
+
+### 3. To check after merging upstream ([UPSTREAMS.md](UPSTREAMS.md), class C)
+
+- Steam Input / Steam Controller motion (hle/motion.c) does not fight the headset's controllers; the right stick menu
+  debounce does not eat VR menu input.
+- Regenerated game patches (6a26579) may move the sites BOTW VR hooks: `regress.py` after the merge.
+- Setup's "skip the pipeline a driver died in" also covers the stereo and multiview pipelines (precompile.c).
+- CI: docker/setup-qemu-action v4, if the aarch64 build uses qemu.
+- SWMM+ from Beta 1's Configuration: finds BOTW VR's folder and binary; which mods break VR (camera, HUD, player
+  model); issue forms send mod-only problems to SWMM+.
+
+### 4. Waiting for the headset
+
+199 rows have never been seen in a headset. The ones changed most recently, to try first: **B12, B13, B14, V19, P16,
+P10, C36, R08, A07, H11, H13, G13, O24**, then the older list (B10, B01, V08, V18, H10, C34, G14, O10, K07). Report
+by ID with `savagewind.log`. Also open: the AppImage catalog ([PR 12743](https://github.com/AppImage/appimage.github.io/pull/12743)),
+its test passing since 28.3, waits for the catalog's maintainers.
+
+## Left to implement
+
+What is not built yet, by size. A row with an ID is in [FEATURES.md](FEATURES.md); BetterVR's are also in
+[BETTERVR-GAP.md](BETTERVR-GAP.md).
+
+### Small (days; no reverse engineering)
+
+| ID | What | How |
+|---|---|---|
+| - | BOTW VR's own update channel (follows 1.1) | the updaters on `guideahon/BOTW-VR-RECOMP`, per-platform asset, BOTW VR's version; hide Savage Wind's Stable / Nightly row in VR builds |
+| - | BOTW VR's issue forms (bug report naming the BOTW VR version, the headset, the runtime and the Rendering mode; mod-only problems to SWMM+) | `.github/ISSUE_TEMPLATE`, from Savage Wind's |
+| O08 | Spectator / recording view for the monitor (wider, without the HUD) | a third view (the left eye widened) drawn into the window when Options > VR > Hide the window is off |
+| H10 | Markers over enemies at the enemy's depth, not on the HUD panel | project each marker per eye from its world position (today: placed where the eyes' line crosses the panel) |
+| - | Frame generation, ray tracing and F5's cap in VR (off since Beta 1) | measure each per eye; turn on only what keeps both eyes alike and gains frames |
+| - | SWMM+ for BOTW VR (Beta 1's Configuration installs it) | point it at BOTW VR's folder and binary; a list of mods that break VR (camera, HUD, player model) |
+
+### Medium (weeks; the renderer or the tests)
+
+| ID | What | How |
+|---|---|---|
+| O18 | Multiview finished, then the default (Automatic) | the differences between the eyes in a headset (smoke, ground, markers, item windows), per-object motion vectors, the mixed 64x64 reflection passes; +50% fps over Stereo |
+| O13 | The sun's shadows once a stereo pair (off: the right eye's came out wrong) | find what the right eye reads from the shadow pass a frame off; +3-6% fps |
+| - | More speed: the translating thread is the limit in every mode (GPU 64-69%) | per-draw costs (descriptor sets 1.2 ms, prep 1.1 ms a frame); PGO against PGO; measure a slower CPU |
+| O17 | Synchronous stereo (one game frame a pair, translated twice) | prototype at 79.6 fps; [SYNC_STEREO.md](SYNC_STEREO.md); only worth it if Multiview cannot be finished |
+| V15 | Depth for reprojection (on by default) | retry with the OpenXR queue lock (Virtual Desktop lost the GPU with it) |
+| O07 | Foveated rendering | variable rate shading inside the game's own passes (VDXR offers no `XR_FB_foveation`); only useful once GPU-bound (standalone, Steam Frame) |
+| - | Automated checks for the 32 rows with no AI check yet (V09, V17, B07, A10, R05, I01-I03, I05, I07, H09, E05, S01-S16...) | fake_xr scenarios like the regression cases: throw an object, ride a horse, cook, light grass with a torch |
+
+### Large (game code to find: reverse engineering)
+
+| ID | What | Game code to find |
+|---|---|---|
+| U08 | Magnesis: spin the held object with the wrist | where the Magnesis manager (main+0x1e15f18) pushes the held body; `RigidBody::setAngularVelocity` |
+| P14 | Third-person camera without collision where it gets in the way | the camera's collision step |
+| P15 | The camera riding a sand seal | the sand seal riding state |
+| B08 | Link's head keeps its shadow in first person | the model unit's material view flags (BetterVR 1.0.2: view option bit 4, material state 0x8000) |
+| K09 | Full roomscale: Link's body moved to where you walk, with its own casts | the player's position update and a shape cast (K07, the walk stick toward the head, is the partial version) |
+| C34 | Ladders exactly as BetterVR (the ladder state) | implemented by the turn's sign; check on a real ladder before going further |
+| G14 | The guard aimed by the hand | probably not needed (Link turns to the view): decide after a headset check |
+
+### Partly done, to finish
+
+| ID | What is missing |
+|---|---|
+| K07 | Simple roomscale: a headset test walking into a wall; Link follows and the view comes back |
+| C32, I06, O06, S12 | Validation only: Meta's Oculus runtime, gliding / climbing / swimming in a headset, Linux runtimes (SteamVR, Monado, WiVRn), the teleport |
+| V18, H10, U07, C35 | the AI check covers part (see their rows) |
 
 ## Known test caveats
 
-- The in-game suite (`build/vr/run_suite.sh`, 24 tests, ~55 min) has a few timing-sensitive scenarios (cinema,
-  crouch, menus, `swing_hits`) that can fail once and pass on a rerun: fake_xr's captures stall the game for ~4 s.
+- VR tests need `build/vr/fake_xr.json` (`make fake-xr B=build`), or they silently run flat.
+- Never run two game tests at once (they share the GPU; an orphan keeps the control port): `pgrep -af 'savagewind extracted'` first.
+- Captures go under `build/vr/` on the HDD, not /tmp; tests use the 100% save `vrtest_save100`, with
+  `SAVAGEWIND_NO_ACH_REWARDS=1` (otherwise ~17 achievement chests appear every run).
 - After a Linux build, `build/vr/fake_xr.json` points at the `.so`: regenerate it with `make VR=1 fake-xr` on Windows.

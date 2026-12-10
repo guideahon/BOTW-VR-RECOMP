@@ -7,6 +7,19 @@ en [../VR.md](../VR.md) (variables, tests) y la ingeniería inversa en [re-notes
 probar con el visor puesto, en [CHECKLIST.es.md](CHECKLIST.es.md); el estado de cada feature, en
 [FEATURES.es.md](FEATURES.es.md).
 
+## 2026-12-10 (la documentación al día; lo que falta)
+
+- **La tabla de features** tiene lo hecho del 2026-11-26 al 30 como filas: B12 (manos en movimiento en estéreo), B13
+  (el cuerpo posado una vez por par), B14 (el equipo al correr), V19 (la luz de antorchas en los dos ojos), P16
+  (tercera persona girada una vez), C36 (A en una pared), R08 (arcos de disparo múltiple), H13 (consejos de carga de
+  VR), O25 (versión propia), O26 (el AppImage sin driver Vulkan); actualizadas H11 (la rueda de stamina), G13 (sin
+  disco en la boca) y A07 (animación de ataque apagada). 203 filas.
+- **STATUS** reescrito: dónde está el código (28.4 publicado, `main` adelante, `merge-beta1` aparte), lo hecho, y dos
+  listas, **falta corregir** y **falta implementar** (por tamaño). **CHECKLIST**: qué probar en el próximo build.
+- **Encontrado al revisar:** la actualización dentro de la app sigue bajando los releases de Savage Wind (`REPO` en
+  update_appimage.c y windows_update.c, [issue #2](https://github.com/guideahon/BOTW-VR-RECOMP/issues/2)): primero en
+  la lista a corregir; el checklist les dice a los testers que no la usen.
+
 ## 2026-11-29 (equipo que parpadea al correr, el disco de la boca, consejos de carga de RV)
 
 - **Al correr, "aparecen y desaparecen las armas o el cuerpo de Link":** su cuerpo se gira hacia donde mira la cabeza, y

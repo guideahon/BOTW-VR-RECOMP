@@ -5,6 +5,18 @@
 What was done, how it was tested and what is left, newest first. Settings and tests: [../VR.md](../VR.md); reverse
 engineering: [re-notes.md](re-notes.md); the state of every feature: [FEATURES.md](FEATURES.md).
 
+## 2026-12-10 (the docs brought up to date; what is left)
+
+- **The feature table** has the work of 2026-11-26 to 11-30 as rows: B12 (moving hands in stereo), B13 (the body
+  posed once a pair), B14 (gear while running), V19 (torch light in both eyes), P16 (third person turned once), C36
+  (A on a wall), R08 (multi-shot bows), H13 (VR loading tips), O25 (own version), O26 (the AppImage without a Vulkan
+  driver); H11 (the stamina wheel), G13 (no mouth disc) and A07 (attack animation off) updated. 203 rows.
+- **STATUS** rewritten: where the code is (28.4 released, `main` ahead, `merge-beta1` apart), what was done, and two
+  lists, **left to fix** and **left to implement** (by size). **CHECKLIST**: what to test in the next build.
+- **Found while checking:** the in-app Update still downloads Savage Wind's releases (`REPO` in update_appimage.c and
+  windows_update.c, [issue #2](https://github.com/guideahon/BOTW-VR-RECOMP/issues/2)): first on the list to fix; the
+  checklist tells testers not to use it.
+
 ## 2026-11-29 (gear flickering while running, the mouth's disc, VR loading tips)
 
 - **Running, "the weapons or Link's body appear and disappear":** his body is turned to where the head looks, and each
