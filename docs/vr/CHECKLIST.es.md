@@ -8,8 +8,8 @@ columna humana se completa solo con lo que reporta el jugador.
 
 ## Este build: qué probar y qué ignorar
 
-Las notas de cada release dicen lo mismo (pedido de un tester, 2026-11-25). Se actualiza con cada release; el
-**próximo** (lo que está en `main` después de alpha 2026.11.28.4, todavía sin publicar). Lo de 28.1-28.4 que no
+Las notas de cada release dicen lo mismo (pedido de un tester, 2026-11-25). Se actualiza con cada release; ahora
+[alpha 2026.12.10.1](https://github.com/guideahon/BOTW-VR-RECOMP/releases/tag/vr-2026.12.10.1) (publicado el 2026-12-10). Lo de 28.1-28.4 que no
 probaste también vale:
 
 - **Correr con armas y escudo puestos (B14):** ya no deberían aparecer y desaparecer, ni el cuerpo de Link. Probá

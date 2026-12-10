@@ -5,6 +5,20 @@
 What was done, how it was tested and what is left, newest first. Settings and tests: [../VR.md](../VR.md); reverse
 engineering: [re-notes.md](re-notes.md); the state of every feature: [FEATURES.md](FEATURES.md).
 
+## 2026-12-10 (alpha 2026.12.10.1 released)
+
+- **Released** [alpha 2026.12.10.1](https://github.com/guideahon/BOTW-VR-RECOMP/releases/tag/vr-2026.12.10.1): `BOTWVR_RELEASE` bumped (149ef08), tag
+  `vr-2026.12.10.1`, `vr-release.yml` run twice (x86_64 + Windows, aarch64): Windows zip, x86_64 and Steam Frame
+  aarch64 AppImages (with `.zsync`). Notes: the issue #2 warning for 28.4 and earlier, what's new, what to test.
+  [Issue #2](https://github.com/guideahon/BOTW-VR-RECOMP/issues/2) closed.
+- **Regression suite:** 22 of 25 at first; `pair-anchor-stereo` and `body-walk-stereo` lost captures and `eyes-stereo`
+  ran at 41 fps (min 115) while another program shared the GPU (an LLM server). Run again with the GPU free: 3 of 3,
+  so 25 of 25. Harness weakness seen: the tests' `send()` waits 5 s for the ack and goes on anyway, so a slow game
+  gets its shot request overwritten.
+- **Updater against the real feed** (the 28 real releases, served locally: GitHub's unauthenticated limit was spent):
+  28.4 installed says up to date; 26.2 offers 28.4 with the right file and page and refuses to install; 12.10.1 says
+  up to date.
+
 ## 2026-12-10 (the in-app Update no longer installs Savage Wind over BOTW VR, issue #2)
 
 - **Why it happened:** the AppImage asked Savage Wind's releases (`REPO` in update_appimage.c) and compared them with

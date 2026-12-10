@@ -2,21 +2,20 @@
 
 *En español: [STATUS.es.md](STATUS.es.md)*
 
-A short summary of what is done and what is missing, as of **2026-12-10** (code to `main` caf6d4a, 2026-11-30; latest
-release [alpha 2026.11.28.4](https://github.com/guideahon/BOTW-VR-RECOMP/releases/tag/vr-2026.11.28.4)). Every
+A short summary of what is done and what is missing, as of **2026-12-10** (code to `main` 149ef08, 2026-12-10; latest
+release [alpha 2026.12.10.1](https://github.com/guideahon/BOTW-VR-RECOMP/releases/tag/vr-2026.12.10.1)). Every
 feature, with its three checks (implemented, AI validated, validated in the headset): [FEATURES.md](FEATURES.md). What
 was done day by day: [DEVLOG.md](DEVLOG.md). The upstreams and what is pending from them: [UPSTREAMS.md](UPSTREAMS.md).
 
 **Numbers:** 203 features; 183 implemented, 156 validated by the automated tests (fake_xr, the hand simulator), 4
 validated in the headset, 1 failing in the headset (O18, Multiview). The regression suite
-(`tools/vr/regress.py`, [TESTING.md](TESTING.md)) has 25 cases, all passing on `merge-beta1` (2026-11-29).
+(`tools/vr/regress.py`, [TESTING.md](TESTING.md)) has 25 cases, all passing on `main` for 2026.12.10.1 (2026-12-10) and on `merge-beta1` (2026-11-29).
 
 ## Where the code is
 
 | Where | What it has | Released |
 |---|---|---|
-| tag `vr-2026.11.28.4` | everything to 2026-11-28 (see the table below) | yes: Windows, x86_64, Steam Frame aarch64 |
-| `main` (caf6d4a, 2026-11-30) | 28.4 + gear while running, no mouth disc, VR loading tips, stamina wheel beside the champions | **no** |
+| tag `vr-2026.12.10.1` = `main` (149ef08, 2026-12-10) | 28.4 + gear while running, no mouth disc, VR loading tips, stamina wheel beside the champions, the Update fix (issue #2) | yes: Windows, x86_64, Steam Frame aarch64 |
 | `merge-beta1` (3df2cd8, 2026-11-29; worktree `../merge-beta1`) | the same work (as the `wip-sessions-2026-11-29` snapshot) + Savage Wind 0.7.0-beta.1 merged + VR fixes after it | **no**, not on `main`, not built for Windows or Steam Frame |
 
 ## Done 2026-11-25 to 2026-11-30
@@ -55,8 +54,8 @@ Bugs and pending work on what exists, in order. Each item says how to tell it is
 
 | # | What | Why | Done when |
 |---|---|---|---|
-| 1.1 | ~~The in-app Update installs Savage Wind over BOTW VR~~ ([issue #2](https://github.com/guideahon/BOTW-VR-RECOMP/issues/2)): **fixed on `main` 2026-12-10, not released.** The AppImage checks `guideahon/BOTW-VR-RECOMP` only (tags `vr-*`, its own version compared, its platform's file), and UPDATE opens the new release's page: nothing is installed. Builds up to 28.4 still have the bug: the release notes must say not to use their Update | it broke the install (a Steam Frame tester rebuilt for ~20 min) | released; then close issue #2. Windows VR builds ship no SW Update, so they never had it |
-| 1.2 | `main` has unreleased work (caf6d4a) | testers are on 28.4 | `regress.py` passes, `BOTWVR_RELEASE` bumped, three assets on the release ([checklist](CHECKLIST.md)) |
+| 1.1 | ~~The in-app Update installs Savage Wind over BOTW VR~~ ([issue #2](https://github.com/guideahon/BOTW-VR-RECOMP/issues/2)): **fixed and released in [2026.12.10.1](https://github.com/guideahon/BOTW-VR-RECOMP/releases/tag/vr-2026.12.10.1), issue closed 2026-12-10.** The AppImage checks `guideahon/BOTW-VR-RECOMP` only (tags `vr-*`, its own version compared, its platform's file), and UPDATE opens the new release's page: nothing is installed. Builds up to 28.4 still have the bug: the release notes tell them not to use their Update | it broke the install (a Steam Frame tester rebuilt for ~20 min) | released; then close issue #2. Windows VR builds ship no SW Update, so they never had it |
+| 1.2 | ~~`main` has unreleased work (caf6d4a)~~: **released as 2026.12.10.1** (regress 25/25, three assets) | testers are on 28.4 | `regress.py` passes, `BOTWVR_RELEASE` bumped, three assets on the release ([checklist](CHECKLIST.md)) |
 | 1.3 | Decide how Beta 1 reaches `main` | `merge-beta1` is 9 days old; `upstream/test` has 9 more commits with fixes that matter in VR (options screen crash, Intel memory, shadow dots, LOD pop-in) and a nightly update channel that must **not** reach BOTW VR | merge `upstream/test` (or Beta 2) into `merge-beta1`, keep the update channel off, merge into `main`, build x86_64 + Windows + aarch64 in CI, `regress.py`, a route in the Quest 3, frame times against PERFORMANCE.md ([UPSTREAMS.md](UPSTREAMS.md)) |
 | 1.4 | Carry `main`'s 2026-11-30 commit into `merge-beta1` | the branch has it only as the 11-29 snapshot (tests and fixes from caf6d4a may differ) | `git diff` of the VR files between the two is empty or explained |
 

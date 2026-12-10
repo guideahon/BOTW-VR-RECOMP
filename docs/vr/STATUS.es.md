@@ -2,21 +2,20 @@
 
 *In English: [STATUS.md](STATUS.md)*
 
-Resumen corto de lo hecho y lo que falta, al **2026-12-10** (código hasta `main` caf6d4a, 2026-11-30; último release
-[alpha 2026.11.28.4](https://github.com/guideahon/BOTW-VR-RECOMP/releases/tag/vr-2026.11.28.4)). Cada feature con sus
+Resumen corto de lo hecho y lo que falta, al **2026-12-10** (código hasta `main` 149ef08, 2026-12-10; último release
+[alpha 2026.12.10.1](https://github.com/guideahon/BOTW-VR-RECOMP/releases/tag/vr-2026.12.10.1)). Cada feature con sus
 tres controles (implementada, validada por IA, validada en el visor): [FEATURES.es.md](FEATURES.es.md). Lo hecho día a
 día: [DEVLOG.es.md](DEVLOG.es.md). Los upstreams y lo pendiente de ellos: [UPSTREAMS.es.md](UPSTREAMS.es.md).
 
 **Números:** 203 features; 183 implementadas, 156 validadas por los tests automáticos (fake_xr, el simulador de
 manos), 4 validadas en el visor, 1 fallando en el visor (O18, Multiview). La suite de regresión
-(`tools/vr/regress.py`, [TESTING.es.md](TESTING.es.md)) tiene 25 casos, todos pasando en `merge-beta1` (2026-11-29).
+(`tools/vr/regress.py`, [TESTING.es.md](TESTING.es.md)) tiene 25 casos, todos pasando en `main` para 2026.12.10.1 (2026-12-10) y en `merge-beta1` (2026-11-29).
 
 ## Dónde está el código
 
 | Dónde | Qué tiene | Publicado |
 |---|---|---|
-| tag `vr-2026.11.28.4` | todo hasta el 2026-11-28 (ver la tabla de abajo) | sí: Windows, x86_64, Steam Frame aarch64 |
-| `main` (caf6d4a, 2026-11-30) | 28.4 + el equipo al correr, sin disco en la boca, consejos de carga de VR, rueda de stamina al lado de los Elegidos | **no** |
+| tag `vr-2026.12.10.1` = `main` (149ef08, 2026-12-10) | 28.4 + el equipo al correr, sin disco en la boca, consejos de carga de VR, rueda de stamina al lado de los Elegidos, el arreglo de Actualizar (issue #2) | sí: Windows, x86_64, Steam Frame aarch64 |
 | `merge-beta1` (3df2cd8, 2026-11-29; worktree `../merge-beta1`) | el mismo trabajo (como el snapshot `wip-sessions-2026-11-29`) + Savage Wind 0.7.0-beta.1 mergeado + arreglos de VR posteriores | **no**, no está en `main`, sin builds de Windows ni Steam Frame |
 
 ## Hecho del 2026-11-25 al 2026-11-30
@@ -56,8 +55,8 @@ Bugs y pendientes sobre lo que ya existe, en orden. Cada punto dice cómo saber 
 
 | # | Qué | Por qué | Hecho cuando |
 |---|---|---|---|
-| 1.1 | ~~La actualización de la app instala Savage Wind encima de BOTW VR~~ ([issue #2](https://github.com/guideahon/BOTW-VR-RECOMP/issues/2)): **arreglado en `main` el 2026-12-10, sin publicar.** El AppImage consulta sólo `guideahon/BOTW-VR-RECOMP` (tags `vr-*`, compara su propia versión, el archivo de su plataforma) y ACTUALIZAR abre la página del release nuevo: no instala nada. Los builds hasta 28.4 siguen con el bug: las notas del release tienen que decir que no usen su Actualizar | rompía la instalación (un tester de Steam Frame recompiló ~20 min) | publicado; después cerrar el issue #2. Los builds de VR de Windows no traen SW Update, así que nunca lo tuvieron |
-| 1.2 | `main` tiene trabajo sin publicar (caf6d4a) | los testers siguen en 28.4 | `regress.py` pasa, `BOTWVR_RELEASE` actualizado, los tres archivos en el release ([checklist](CHECKLIST.es.md)) |
+| 1.1 | ~~La actualización de la app instala Savage Wind encima de BOTW VR~~ ([issue #2](https://github.com/guideahon/BOTW-VR-RECOMP/issues/2)): **arreglado y publicado en [2026.12.10.1](https://github.com/guideahon/BOTW-VR-RECOMP/releases/tag/vr-2026.12.10.1), issue cerrado el 2026-12-10.** El AppImage consulta sólo `guideahon/BOTW-VR-RECOMP` (tags `vr-*`, compara su propia versión, el archivo de su plataforma) y ACTUALIZAR abre la página del release nuevo: no instala nada. Los builds hasta 28.4 siguen con el bug: las notas del release les dicen que no usen su Actualizar | rompía la instalación (un tester de Steam Frame recompiló ~20 min) | publicado; después cerrar el issue #2. Los builds de VR de Windows no traen SW Update, así que nunca lo tuvieron |
+| 1.2 | ~~`main` tiene trabajo sin publicar (caf6d4a)~~: **publicado como 2026.12.10.1** (regress 25/25, los tres archivos) | los testers siguen en 28.4 | `regress.py` pasa, `BOTWVR_RELEASE` actualizado, los tres archivos en el release ([checklist](CHECKLIST.es.md)) |
 | 1.3 | Decidir cómo llega Beta 1 a `main` | `merge-beta1` tiene 9 días; `upstream/test` suma 9 commits con arreglos que importan en VR (crash de la pantalla de opciones, memoria en Intel, puntos en las sombras, pop-in del LOD) y un canal de actualización nightly que **no** tiene que llegar a BOTW VR | mergear `upstream/test` (o la Beta 2) en `merge-beta1`, dejar el canal apagado, mergear a `main`, builds x86_64 + Windows + aarch64 en CI, `regress.py`, una ruta en el Quest 3, tiempos contra PERFORMANCE ([UPSTREAMS.es.md](UPSTREAMS.es.md)) |
 | 1.4 | Llevar el commit del 2026-11-30 de `main` a `merge-beta1` | la rama lo tiene sólo como el snapshot del 29 (los tests y arreglos de caf6d4a pueden diferir) | el `git diff` de los archivos de VR entre las dos está vacío o explicado |
 
