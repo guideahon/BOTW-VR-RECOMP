@@ -7,6 +7,27 @@ en [../VR.md](../VR.md) (variables, tests) y la ingeniería inversa en [re-notes
 probar con el visor puesto, en [CHECKLIST.es.md](CHECKLIST.es.md); el estado de cada feature, en
 [FEATURES.es.md](FEATURES.es.md).
 
+## 2026-12-10 (Daltonismo en el visor; formularios de issues propios)
+
+- **Daltonismo (Colour vision) nunca llegaba al visor (S07):** Accesibilidad > Daltonismo se aplica al presentar la
+  imagen en la ventana (`vk_present_draw`, present_cvd.frag), pero los ojos toman la imagen del juego antes (la copia
+  sin HUD y el HUD aparte, `vr_hud_prepare`): un jugador daltónico no tenía nada en VR. Ahora la misma matriz se
+  aplica a la imagen de cada ojo y a la del HUD (`vr_colour_vision`, vr_cvd.frag; se conserva el alfa del HUD; lineal
+  o sRGB según el formato), en imágenes propias (post images 46-48). Apagado (lo normal): no corre nada.
+- **Test nuevo** `tools/vr/test_vr_colour.py` (Stereo, los dos ojos con el `shot` de fake_xr, esperando cada captura):
+  Saturación -100 deja los dos ojos en gris (colorido 0,0 contra 78), volver a 0 lo recupera, tritanopía mueve los
+  colores de los ojos 51 y 61 (el mundo solo: 3,4 y 3,7). Sin el arreglo: 3,5 y 2,6, FALLA (el control negativo). En
+  la suite de regresión como `colour-in-headset` (26 casos). `colour_vision` y `colour_vision_strength` ahora se pueden
+  cambiar en vivo con el `set` de control (no estaban en su tabla).
+- **Formularios de issues propios de BOTW VR** (`.github/ISSUE_TEMPLATE`): el reporte de bug pide la versión de BOTW
+  VR, el build (Windows, x86_64, Steam Frame), el visor y el runtime, Opciones > VR > Renderizado, primera o tercera
+  persona, el ID de la feature y los mods; los bugs en plano van a Savage Wind. El pedido de feature remite primero a
+  FEATURES y STATUS.
+- **Revisados y pasados a un tamaño más:** O08 (vista de espectador) necesita la ventana presentada en juego, apagada
+  porque los presents retenidos por el sistema congelaban el visor; H10 (marcadores a profundidad) necesita sacar los
+  marcadores de la capa plana del HUD.
+- **Queda:** la actualización instalada en el lugar necesita una clave de firma de BOTW VR (secreto de CI): lo decidís vos.
+
 ## 2026-12-10 (publicada alpha 2026.12.10.1)
 
 - **Publicada** [alpha 2026.12.10.1](https://github.com/guideahon/BOTW-VR-RECOMP/releases/tag/vr-2026.12.10.1): `BOTWVR_RELEASE` actualizado (149ef08), tag

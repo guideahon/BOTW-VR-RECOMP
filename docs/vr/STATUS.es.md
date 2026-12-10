@@ -7,9 +7,9 @@ Resumen corto de lo hecho y lo que falta, al **2026-12-10** (código hasta `main
 tres controles (implementada, validada por IA, validada en el visor): [FEATURES.es.md](FEATURES.es.md). Lo hecho día a
 día: [DEVLOG.es.md](DEVLOG.es.md). Los upstreams y lo pendiente de ellos: [UPSTREAMS.es.md](UPSTREAMS.es.md).
 
-**Números:** 203 features; 183 implementadas, 156 validadas por los tests automáticos (fake_xr, el simulador de
+**Números:** 203 features; 183 implementadas, 157 validadas por los tests automáticos (fake_xr, el simulador de
 manos), 4 validadas en el visor, 1 fallando en el visor (O18, Multiview). La suite de regresión
-(`tools/vr/regress.py`, [TESTING.es.md](TESTING.es.md)) tiene 25 casos, todos pasando en `main` para 2026.12.10.1 (2026-12-10) y en `merge-beta1` (2026-11-29).
+(`tools/vr/regress.py`, [TESTING.es.md](TESTING.es.md)) tiene 26 casos (25 pasando en `main` para 2026.12.10.1, 2026-12-10; `colour-in-headset` agregado después) y en `merge-beta1` (2026-11-29).
 
 ## Dónde está el código
 
@@ -113,7 +113,7 @@ también en [BETTERVR-GAP.es.md](BETTERVR-GAP.es.md).
 | O17 | Estéreo sincrónico (un cuadro del juego por par, traducido dos veces) | prototipo a 79,6 fps; [SYNC_STEREO.md](SYNC_STEREO.md); sólo vale si Multiview no se puede terminar |
 | V15 | Profundidad para reproyección (encendida por defecto) | reintentar con el lock de la cola de OpenXR (Virtual Desktop perdía la GPU) |
 | O07 | Renderizado foveado | variable rate shading dentro de los pases del juego (VDXR no ofrece `XR_FB_foveation`); sólo sirve cuando el límite es la GPU (standalone, Steam Frame) |
-| - | Pruebas automáticas para las 32 filas sin control de IA (V09, V17, B07, A10, R05, I01-I03, I05, I07, H09, E05, S01-S16...) | escenarios de fake_xr como los casos de regresión: tirar un objeto, montar a caballo, cocinar, prender pasto con una antorcha |
+| - | Pruebas automáticas para las 31 filas sin control de IA (V09, V17, B07, A10, R05, I01-I03, I05, I07, H09, E05, S01-S16...; S07 hecha el 2026-12-10) | escenarios de fake_xr como los casos de regresión: tirar un objeto, montar a caballo, cocinar, prender pasto con una antorcha |
 
 ### Grande (código del juego por encontrar: ingeniería inversa)
 

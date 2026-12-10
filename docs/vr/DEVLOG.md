@@ -5,6 +5,25 @@
 What was done, how it was tested and what is left, newest first. Settings and tests: [../VR.md](../VR.md); reverse
 engineering: [re-notes.md](re-notes.md); the state of every feature: [FEATURES.md](FEATURES.md).
 
+## 2026-12-10 (Colour vision in the headset; BOTW VR's issue forms)
+
+- **Colour vision never reached the headset (S07):** Accessibility > Colour vision is applied when the picture is
+  presented to the window (`vk_present_draw`, present_cvd.frag), but the eyes take the game's picture before that (the
+  HUD-less copy and the HUD apart, `vr_hud_prepare`): a colour-blind player got nothing in VR. Now the same matrix is
+  put on each eye's picture and on the HUD's (`vr_colour_vision`, vr_cvd.frag; the HUD's alpha kept; linear or sRGB
+  as the picture's format says), into images of their own (post images 46-48). Off (the default): nothing runs.
+- **New test** `tools/vr/test_vr_colour.py` (Stereo, both eyes by fake_xr's `shot`, each shot waited for): Saturation
+  -100 makes both eyes grey (colourfulness 0.0 against 78), back to 0 restores it, tritanopia moves both eyes' colours
+  by 51 and 61 (the world alone: 3.4 and 3.7). Without the fix: 3.5 and 2.6, FAIL (the negative control). In the
+  regression suite as `colour-in-headset` (26 cases). `colour_vision` and `colour_vision_strength` can now be set live
+  through the control `set` (they were not in its table).
+- **Issue forms of BOTW VR's own** (`.github/ISSUE_TEMPLATE`): the bug report asks for the BOTW VR version, the build
+  (Windows, x86_64, Steam Frame), the headset and runtime, Options > VR > Rendering, first or third person, the
+  feature's ID, mods; flat bugs go to Savage Wind. The feature request points at FEATURES and STATUS first.
+- **Looked at and moved up a size:** O08 (spectator view) needs the window presented in play, off since presents held
+  by the system froze the headset; H10 (markers at depth) needs the markers out of the HUD's flat layer.
+- **Left:** the update installed in place needs a BOTW VR signing key (a CI secret): the user's call.
+
 ## 2026-12-10 (alpha 2026.12.10.1 released)
 
 - **Released** [alpha 2026.12.10.1](https://github.com/guideahon/BOTW-VR-RECOMP/releases/tag/vr-2026.12.10.1): `BOTWVR_RELEASE` bumped (149ef08), tag

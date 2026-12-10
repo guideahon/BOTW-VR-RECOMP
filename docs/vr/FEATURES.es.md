@@ -13,7 +13,7 @@ In English: [FEATURES.md](FEATURES.md).
   captura de la ventana del juego y el `savagewind.log` si podés.
 - **Origen**: BVR de BetterVR, Mod propio de este mod, SW de Savage Wind.
 
-Resumen: 203 features; implementadas 183, validadas por IA 156, validadas por humano 4, fallando en el visor 1.
+Resumen: 203 features; implementadas 183, validadas por IA 157, validadas por humano 4, fallando en el visor 1.
 
 ## V. Visor e imagen
 
@@ -277,7 +277,7 @@ Resumen: 203 features; implementadas 183, validadas por IA 156, validadas por hu
 | S04 | DLSS / FSR 3 / FSR 4 / XeSS | SW | ✅ | ⬜ | ⬜ | Video > Upscaler: ¿se ve bien en los dos ojos? (recomendado apagado) |
 | S05 | Generación de frames FSR 3 | SW | ✅ | ⬜ | ⬜ | Probablemente no sirve en VR |
 | S06 | HDR | SW | ➖ | ➖ | ➖ | En VR la ventana queda SDR |
-| S07 | Gradación de color, filtros de daltonismo | SW | ✅ | ⬜ | ⬜ | Opciones > Color: ¿se aplica en el visor? |
+| S07 | Gradación de color y daltonismo en el visor (Colour vision no llegaba a los ojos hasta el 2026-12-10; test_vr_colour.py) | SW | ✅ | ✅ | ⬜ | Video > Color > Saturación, Accesibilidad > Daltonismo: los dos cambian la imagen en los dos ojos y el HUD |
 | S08 | Teclado y mouse | SW | ➖ | ➖ | ➖ | No aplica en VR |
 | S09 | Giroscopio, Steam Input | SW | ➖ | ➖ | ➖ | No aplica en VR |
 | S10 | Perfiles de guardado, backups, importar Wii U / Cemu | SW | ✅ | ⬜ | ⬜ | Cargar una partida importada |

@@ -13,7 +13,7 @@ En español: [FEATURES.es.md](FEATURES.es.md).
   the game window and `savagewind.log` if you can.
 - **Origin**: BVR from BetterVR, Mod this mod's own, SW Savage Wind's.
 
-Summary: 203 features; implemented 183, AI validated 156, human validated 4, failing in the headset 1.
+Summary: 203 features; implemented 183, AI validated 157, human validated 4, failing in the headset 1.
 
 ## V. Headset and picture
 
@@ -277,7 +277,7 @@ Summary: 203 features; implemented 183, AI validated 156, human validated 4, fai
 | S04 | DLSS / FSR 3 / FSR 4 / XeSS | SW | ✅ | ⬜ | ⬜ | Video > Upscaler: does it look right in both eyes? (off recommended) |
 | S05 | FSR 3 frame generation | SW | ✅ | ⬜ | ⬜ | Probably no use in VR |
 | S06 | HDR | SW | ➖ | ➖ | ➖ | In VR the window stays SDR |
-| S07 | Colour grading, colour vision filters | SW | ✅ | ⬜ | ⬜ | Options > Colour: applied in the headset? |
+| S07 | Colour grading and colour vision in the headset (Colour vision did not reach the eyes until 2026-12-10; test_vr_colour.py) | SW | ✅ | ✅ | ⬜ | Video > Colour > Saturation, Accessibility > Colour vision: both change the picture in both eyes and the HUD |
 | S08 | Keyboard and mouse | SW | ➖ | ➖ | ➖ | Not for VR |
 | S09 | Gyro, Steam Input | SW | ➖ | ➖ | ➖ | Not for VR |
 | S10 | Save profiles, backups, Wii U / Cemu import | SW | ✅ | ⬜ | ⬜ | Load an imported save |
