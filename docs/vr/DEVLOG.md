@@ -5,6 +5,22 @@
 What was done, how it was tested and what is left, newest first. Settings and tests: [../VR.md](../VR.md); reverse
 engineering: [re-notes.md](re-notes.md); the state of every feature: [FEATURES.md](FEATURES.md).
 
+## 2026-12-11 (ray tracing and frame generation measured in VR; SWMM+ tested)
+
+- **Ray tracing in Stereo** (`SAVAGEWIND_RT=1`, `bench/validate.py`, seven places, eyes 0 m apart): the eyes match
+  (worst capture 3.5%, as Stereo's own 3.0%), but **40 headset fps against 123**: it stays off in the headset (S17).
+- **Frame generation** (`SAVAGEWIND_VR_FG=1 SAVAGEWIND_FG=fsr3`): 176 "headset fps" against 123, the eyes match in
+  `validate.py` and `test_vr_stereo_sync.py` - but each generated frame ends an OpenXR frame with the last real frame's
+  eye pictures (`vk_frame_end` -> `vr_frame_record` -> `vk_vr_images`): the headset never gets an interpolated picture,
+  only repeats, and the runtime reprojects by itself. It stays off (S05). A real one would need FSR 3 per eye with each
+  eye's own history, and pays only below the headset's rate.
+- **SWMM+** (`tools/vr/test_vr_swmm.py`, in the suite as `swmm`): Configuration's SWMM+ question writes SWMM+'s
+  settings.yml naming the BOTW VR executable and starts it; SWMM+'s Launch (`SWMM_LAUNCHED=1`) goes straight into the
+  game with "Open this screen first" on, with the headset getting the world (483 world frames in 2 s). 7 of 7 (S18).
+- **Found on the way:** `tools/venv` had gone into git as a symlink in the 0.7.2 merge (`git add -A tools`), which made
+  `main`'s own venv a link to itself when `main` moved; taken out of git, `.gitignore` covers a link too, venv made
+  again. `main`'s game code library was also still the pre-merge one (`make gen` again).
+
 ## 2026-12-10 (alpha 2026.12.10.2 released)
 
 - **Released** [alpha 2026.12.10.2](https://github.com/guideahon/BOTW-VR-RECOMP/releases/tag/vr-2026.12.10.2): the

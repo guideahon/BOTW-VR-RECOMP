@@ -13,7 +13,7 @@ En español: [FEATURES.es.md](FEATURES.es.md).
   the game window and `savagewind.log` if you can.
 - **Origin**: BVR from BetterVR, Mod this mod's own, SW Savage Wind's.
 
-Summary: 203 features; implemented 183, AI validated 160, human validated 4, failing in the headset 1.
+Summary: 205 features; implemented 183, AI validated 163, human validated 4, failing in the headset 1.
 
 ## V. Headset and picture
 
@@ -275,7 +275,7 @@ Summary: 203 features; implemented 183, AI validated 160, human validated 4, fai
 | S02 | Graphics presets (Potato to Savage; test_vr_video.py) | SW | ✅ | ✅ | ⬜ | Video > Preset: the picture changes in the headset |
 | S03 | Draw distance, shadows, quality | SW | ✅ | ✅ | ⬜ | Video > Advanced: it shows in the headset |
 | S04 | DLSS / FSR 3 / FSR 4 / XeSS | SW | ✅ | ⬜ | ⬜ | Video > Upscaler: does it look right in both eyes? (off recommended) |
-| S05 | FSR 3 frame generation | SW | ✅ | ⬜ | ⬜ | Probably no use in VR |
+| S05 | FSR 3 / DLSS frame generation: off in the headset (measured 2026-12-11: each generated frame sent the headset the last real frame's pictures again, never an interpolated one; the runtime reprojects itself). SAVAGEWIND_VR_FG=1: on, for tests | SW | ➖ | ✅ | ➖ | Not for VR |
 | S06 | HDR | SW | ➖ | ➖ | ➖ | In VR the window stays SDR |
 | S07 | Colour grading and colour vision in the headset (Colour vision did not reach the eyes until 2026-12-10; test_vr_colour.py) | SW | ✅ | ✅ | ⬜ | Video > Colour > Saturation, Accessibility > Colour vision: both change the picture in both eyes and the HUD |
 | S08 | Keyboard and mouse | SW | ➖ | ➖ | ➖ | Not for VR |
@@ -287,6 +287,8 @@ Summary: 203 features; implemented 183, AI validated 160, human validated 4, fai
 | S14 | Quick inventory drop and sort | SW | ✅ | ✅ | ⬜ | The drop gesture uses it |
 | S15 | 30 to 360 fps | SW | ➖ | ➖ | ➖ | In VR the headset sets the frame rate (twice its Hz) |
 | S16 | Discord Rich Presence | SW | ✅ | ⬜ | ⬜ | Optional |
+| S17 | Ray tracing: off in the headset (measured 2026-12-11: the eyes match, but 40 headset fps against 123 in Stereo). SAVAGEWIND_RT=1: on, for tests | SW | ➖ | ✅ | ➖ | Not for VR yet: its rows say why |
+| S18 | SWMM+ (the mod manager): Configuration hands it the BOTW VR executable, and its Launch goes straight into the game in VR (test_vr_swmm.py) | SW | ✅ | ✅ | ⬜ | Mods > Open SWMM+, deploy a mod, Launch: the game in the headset with it |
 
 ## Where this mod goes beyond BetterVR
 

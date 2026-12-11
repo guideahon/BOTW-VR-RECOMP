@@ -413,8 +413,8 @@ ROWS = [
      'Distancia de dibujado, sombras, calidad', 'Video avanzado: se nota en el visor'),
     ('S04', 'SW', 'Y', 'N', '', 'DLSS / FSR 3 / FSR 4 / XeSS', 'Video > Upscaler: does it look right in both eyes? (off recommended)',
      'DLSS / FSR 3 / FSR 4 / XeSS', 'Video > Upscaler: ¿se ve bien en los dos ojos? (recomendado apagado)'),
-    ('S05', 'SW', 'Y', 'N', '', 'FSR 3 frame generation', 'Probably no use in VR',
-     'Generación de frames FSR 3', 'Probablemente no sirve en VR'),
+    ('S05', 'SW', '-', 'Y', '-', "FSR 3 / DLSS frame generation: off in the headset (measured 2026-12-11: each generated frame sent the headset the last real frame's pictures again, never an interpolated one; the runtime reprojects itself). SAVAGEWIND_VR_FG=1: on, for tests", 'Not for VR',
+     'Generación de frames FSR 3 / DLSS: apagada en el visor (medido el 2026-12-11: cada frame generado le mandaba al visor otra vez las imágenes del último frame real, nunca una interpolada; el runtime reproyecta por su cuenta). SAVAGEWIND_VR_FG=1: encendida, para tests', 'No es para VR'),
     ('S06', 'SW', '-', '-', '-', 'HDR', 'In VR the window stays SDR',
      'HDR', 'En VR la ventana queda SDR'),
     ('S07', 'SW', 'Y', 'Y', '', 'Colour grading and colour vision in the headset (Colour vision did not reach the eyes until 2026-12-10; test_vr_colour.py)', 'Video > Colour > Saturation, Accessibility > Colour vision: both change the picture in both eyes and the HUD',
@@ -437,6 +437,10 @@ ROWS = [
      '30 a 360 fps', 'En VR los fps los marca el visor (el doble de su Hz)'),
     ('S16', 'SW', 'Y', 'N', '', 'Discord Rich Presence', 'Optional',
      'Discord Rich Presence', 'Opcional'),
+    ('S17', 'SW', '-', 'Y', '-', 'Ray tracing: off in the headset (measured 2026-12-11: the eyes match, but 40 headset fps against 123 in Stereo). SAVAGEWIND_RT=1: on, for tests', 'Not for VR yet: its rows say why',
+     'Ray tracing: apagado en el visor (medido el 2026-12-11: los ojos coinciden, pero 40 fps de visor contra 123 en Stereo). SAVAGEWIND_RT=1: encendido, para tests', 'Todavía no es para VR: sus filas dicen por qué'),
+    ('S18', 'SW', 'Y', 'Y', '', 'SWMM+ (the mod manager): Configuration hands it the BOTW VR executable, and its Launch goes straight into the game in VR (test_vr_swmm.py)', 'Mods > Open SWMM+, deploy a mod, Launch: the game in the headset with it',
+     'SWMM+ (el gestor de mods): la Configuración le pasa el ejecutable de BOTW VR, y su Launch entra directo al juego en VR (test_vr_swmm.py)', 'Mods > Abrir SWMM+, aplicar un mod, Launch: el juego en el visor con él'),
 ]
 
 SECTIONS = [  # (id prefix, English title, Spanish title)

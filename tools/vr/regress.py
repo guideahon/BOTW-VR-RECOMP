@@ -54,6 +54,9 @@ CASES = [
     ('colour-in-headset', True, 'Accessibility > Colour vision was put on the window\'s picture only: the eyes take the '
      'game\'s picture before it, so it never reached the headset (2026-12-10); Video > Colour\'s Saturation with it',
      [PY, 'tools/vr/test_vr_colour.py', '--exe', '{exe}', '--save', '{save}', '--out', '{out}']),
+    ('swmm', True, 'SWMM+ with BOTW VR: Configuration names the VR executable in SWMM+\'s settings and SWMM+\'s Launch '
+     'goes straight into the game in the headset (Savage Wind 0.7 integrated SWMM+; no bug yet)',
+     [PY, 'tools/vr/test_vr_swmm.py', '--exe', '{exe}', '--save', '{save}', '--out', '{out}']),
     ('video-settings', True, 'Video settings in the headset: Render scale, Snapdragon GSR and the graphics presets '
      'taken live in both eyes (V09, V17, S02; no bug yet, the rows had no automated check)',
      [PY, 'tools/vr/test_vr_video.py', '--exe', '{exe}', '--save', '{save}', '--out', '{out}']),

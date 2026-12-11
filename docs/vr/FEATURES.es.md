@@ -13,7 +13,7 @@ In English: [FEATURES.md](FEATURES.md).
   captura de la ventana del juego y el `savagewind.log` si podés.
 - **Origen**: BVR de BetterVR, Mod propio de este mod, SW de Savage Wind.
 
-Resumen: 203 features; implementadas 183, validadas por IA 160, validadas por humano 4, fallando en el visor 1.
+Resumen: 205 features; implementadas 183, validadas por IA 163, validadas por humano 4, fallando en el visor 1.
 
 ## V. Visor e imagen
 
@@ -275,7 +275,7 @@ Resumen: 203 features; implementadas 183, validadas por IA 160, validadas por hu
 | S02 | Presets gráficos (Potato a Savage; test_vr_video.py) | SW | ✅ | ✅ | ⬜ | Video > Preset: cambia la imagen en el visor |
 | S03 | Distancia de dibujado, sombras, calidad | SW | ✅ | ✅ | ⬜ | Video avanzado: se nota en el visor |
 | S04 | DLSS / FSR 3 / FSR 4 / XeSS | SW | ✅ | ⬜ | ⬜ | Video > Upscaler: ¿se ve bien en los dos ojos? (recomendado apagado) |
-| S05 | Generación de frames FSR 3 | SW | ✅ | ⬜ | ⬜ | Probablemente no sirve en VR |
+| S05 | Generación de frames FSR 3 / DLSS: apagada en el visor (medido el 2026-12-11: cada frame generado le mandaba al visor otra vez las imágenes del último frame real, nunca una interpolada; el runtime reproyecta por su cuenta). SAVAGEWIND_VR_FG=1: encendida, para tests | SW | ➖ | ✅ | ➖ | No es para VR |
 | S06 | HDR | SW | ➖ | ➖ | ➖ | En VR la ventana queda SDR |
 | S07 | Gradación de color y daltonismo en el visor (Colour vision no llegaba a los ojos hasta el 2026-12-10; test_vr_colour.py) | SW | ✅ | ✅ | ⬜ | Video > Color > Saturación, Accesibilidad > Daltonismo: los dos cambian la imagen en los dos ojos y el HUD |
 | S08 | Teclado y mouse | SW | ➖ | ➖ | ➖ | No aplica en VR |
@@ -287,6 +287,8 @@ Resumen: 203 features; implementadas 183, validadas por IA 160, validadas por hu
 | S14 | Soltar y ordenar en el inventario rápido | SW | ✅ | ✅ | ⬜ | El gesto de soltar lo usa |
 | S15 | 30 a 360 fps | SW | ➖ | ➖ | ➖ | En VR los fps los marca el visor (el doble de su Hz) |
 | S16 | Discord Rich Presence | SW | ✅ | ⬜ | ⬜ | Opcional |
+| S17 | Ray tracing: apagado en el visor (medido el 2026-12-11: los ojos coinciden, pero 40 fps de visor contra 123 en Stereo). SAVAGEWIND_RT=1: encendido, para tests | SW | ➖ | ✅ | ➖ | Todavía no es para VR: sus filas dicen por qué |
+| S18 | SWMM+ (el gestor de mods): la Configuración le pasa el ejecutable de BOTW VR, y su Launch entra directo al juego en VR (test_vr_swmm.py) | SW | ✅ | ✅ | ⬜ | Mods > Abrir SWMM+, aplicar un mod, Launch: el juego en el visor con él |
 
 ## Donde este mod va más allá de BetterVR
 

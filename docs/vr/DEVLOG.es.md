@@ -7,6 +7,22 @@ en [../VR.md](../VR.md) (variables, tests) y la ingeniería inversa en [re-notes
 probar con el visor puesto, en [CHECKLIST.es.md](CHECKLIST.es.md); el estado de cada feature, en
 [FEATURES.es.md](FEATURES.es.md).
 
+## 2026-12-11 (ray tracing y generación de frames medidos en VR; SWMM+ testeado)
+
+- **Ray tracing en Stereo** (`SAVAGEWIND_RT=1`, `bench/validate.py`, siete lugares, ojos a 0 m): los ojos coinciden
+  (peor captura 3,5%, como el 3,0% del propio Stereo), pero **40 fps de visor contra 123**: queda apagado en el visor (S17).
+- **Generación de frames** (`SAVAGEWIND_VR_FG=1 SAVAGEWIND_FG=fsr3`): 176 "fps de visor" contra 123, los ojos coinciden
+  en `validate.py` y `test_vr_stereo_sync.py` - pero cada frame generado cierra un frame de OpenXR con las imágenes de
+  ojo del último frame real (`vk_frame_end` -> `vr_frame_record` -> `vk_vr_images`): el visor nunca recibe una imagen
+  interpolada, sólo repeticiones, y el runtime reproyecta por su cuenta. Queda apagada (S05). Una de verdad necesitaría
+  FSR 3 por ojo con la historia de cada ojo, y sólo sirve por debajo de la frecuencia del visor.
+- **SWMM+** (`tools/vr/test_vr_swmm.py`, en la suite como `swmm`): la pregunta de SWMM+ de la Configuración escribe el
+  settings.yml de SWMM+ con el ejecutable de BOTW VR y lo arranca; el Launch de SWMM+ (`SWMM_LAUNCHED=1`) entra directo
+  al juego con "Abrir esta pantalla primero" encendido, y el visor recibe el mundo (483 frames en 2 s). 7 de 7 (S18).
+- **Encontrado en el camino:** `tools/venv` había entrado a git como symlink en el merge de 0.7.2 (`git add -A tools`),
+  lo que dejó el venv de `main` apuntándose a sí mismo al mover `main`; sacado de git, `.gitignore` cubre también un
+  link, venv rehecho. La biblioteca de código del juego de `main` también era la de antes del merge (`make gen` otra vez).
+
 ## 2026-12-10 (publicada alpha 2026.12.10.2)
 
 - **Publicada** [alpha 2026.12.10.2](https://github.com/guideahon/BOTW-VR-RECOMP/releases/tag/vr-2026.12.10.2): la
