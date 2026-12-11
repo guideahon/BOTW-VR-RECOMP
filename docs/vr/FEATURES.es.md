@@ -13,7 +13,7 @@ In English: [FEATURES.md](FEATURES.md).
   captura de la ventana del juego y el `savagewind.log` si podés.
 - **Origen**: BVR de BetterVR, Mod propio de este mod, SW de Savage Wind.
 
-Resumen: 205 features; implementadas 184, validadas por IA 166, validadas por humano 4, fallando en el visor 1.
+Resumen: 205 features; implementadas 184, validadas por IA 168, validadas por humano 4, fallando en el visor 1.
 
 ## V. Visor e imagen
 
@@ -188,7 +188,7 @@ Resumen: 205 features; implementadas 184, validadas por IA 166, validadas por hu
 | I02 | Tirar con la velocidad de la mano | BVR | ✅ | ✅ | ⬜ | Cargándola: gatillo derecho apretado, tirar la mano y soltar: sale hacia donde tiraste |
 | I03 | Lo que cargás se ve en la mano | BVR | ✅ | ✅ | ⬜ | Cargando: lo chico en la mano derecha, lo grande entre las dos manos, achicado |
 | I04 | Las ventanas de objetos: el del cofre, el objeto nuevo, la descripción del inventario | Mod | ✅ | ✅ | ✅ | Abrir un cofre; abrir el inventario: los cuadros del tamaño y en el lugar del juego |
-| I05 | Montar a caballo | SW | ✅ | ⬜ | ⬜ | Subir y andar: la vista acompaña |
+| I05 | Montar a caballo | SW | ✅ | ✅ | ⬜ | Subir y andar: la vista acompaña |
 | I06 | Planear, escalar, nadar | SW | ✅ | 🟡 | ⬜ | Probar cada uno |
 | I07 | Cocinar, hablar, comprar | SW | ✅ | ⬜ | ⬜ | Cocinar en una olla, comprar en una tienda |
 | I08 | Calmar al caballo: montado y con la mano vacía, el gatillo derecho (BetterVR 1.0.2) | BVR | ✅ | ✅ | ⬜ | Montar sin arma afuera y apretar el gatillo derecho: el caballo se calma, no saca el arma; con un arma afuera ataca |
@@ -274,7 +274,7 @@ Resumen: 205 features; implementadas 184, validadas por IA 166, validadas por hu
 | S01 | Todo el juego y los dos DLC (1.9.0) | SW | ✅ | ⬜ | ⬜ | Usar algo del DLC (Máscara de Majora, la prueba de la espada) |
 | S02 | Presets gráficos (Potato a Savage; test_vr_video.py) | SW | ✅ | ✅ | ⬜ | Video > Preset: cambia la imagen en el visor |
 | S03 | Distancia de dibujado, sombras, calidad | SW | ✅ | ✅ | ⬜ | Video avanzado: se nota en el visor |
-| S04 | DLSS / FSR 3 / FSR 4 / XeSS | SW | ✅ | ⬜ | ⬜ | Video > Upscaler: ¿se ve bien en los dos ojos? (recomendado apagado) |
+| S04 | DLSS / FSR 3 / FSR 4 / XeSS (test_vr_video.py: FSR 3 dibuja la escena a 2/3 en los dos ojos, ~230 cuadros de mundo por segundo, ningún ojo mezclado con el otro - un corrimiento explica 45% de su diferencia, SMAA 49%; DLSS y XeSS no se ofrecen en la máquina de prueba) | SW | ✅ | 🟡 | ⬜ | Video avanzado > Upscaler: ¿se ve bien en los dos ojos? (mejor apagado) |
 | S05 | Generación de frames FSR 3 / DLSS: apagada en el visor (medido el 2026-12-11: cada frame generado le mandaba al visor otra vez las imágenes del último frame real, nunca una interpolada; el runtime reproyecta por su cuenta). SAVAGEWIND_VR_FG=1: encendida, para tests | SW | ➖ | ✅ | ➖ | No es para VR |
 | S06 | HDR | SW | ➖ | ➖ | ➖ | En VR la ventana queda SDR |
 | S07 | Gradación de color y daltonismo en el visor (Colour vision no llegaba a los ojos hasta el 2026-12-10; test_vr_colour.py) | SW | ✅ | ✅ | ⬜ | Video > Color > Saturación, Accesibilidad > Daltonismo: los dos cambian la imagen en los dos ojos y el HUD |
@@ -282,7 +282,7 @@ Resumen: 205 features; implementadas 184, validadas por IA 166, validadas por hu
 | S09 | Giroscopio, Steam Input | SW | ➖ | ➖ | ➖ | No aplica en VR |
 | S10 | Perfiles de guardado, backups, importar Wii U / Cemu | SW | ✅ | ⬜ | ⬜ | Cargar una partida importada |
 | S11 | Modo foto | SW | ✅ | ⬜ | ⬜ | ¿Funciona con VR puesto? |
-| S12 | Trucos, asistencias y teletransporte | SW | ✅ | 🟡 | ⬜ | Teletransportarse: la vista llega bien |
+| S12 | Trucos, asistencias y teletransporte | SW | ✅ | ✅ | ⬜ | Teletransportarse: la vista llega bien |
 | S13 | amiibo | SW | ✅ | ⬜ | ⬜ | Usar la runa amiibo |
 | S14 | Soltar y ordenar en el inventario rápido | SW | ✅ | ✅ | ⬜ | El gesto de soltar lo usa |
 | S15 | 30 a 360 fps | SW | ➖ | ➖ | ➖ | En VR los fps los marca el visor (el doble de su Hz) |

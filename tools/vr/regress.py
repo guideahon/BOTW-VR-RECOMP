@@ -63,6 +63,11 @@ CASES = [
     ('throw', True, 'a lifted object thrown with the hand\'s velocity, drawn in the hand while carried (I01-I03); since '
      'Savage Wind 0.7.1 the bomb is over Link\'s head once the rune is chosen, which the test\'s script had not followed',
      [PY, 'tools/vr/test_vr_throw.py', '--save', '{save}', '--out', '{out}']),
+    ('teleport', True, 'the teleport (goto, as the Cheats page): the view arrives in Link\'s head at four places, the eyes '
+     'keep getting pictures (S12; no bug yet)', [PY, 'tools/vr/test_vr_teleport.py', '--exe', '{exe}', '--save', '{save}',
+                                                 '--out', '{out}']),
+    ('ride-swim', False, 'riding a horse (mount, walk, spur, brake) and swimming in VR (I05, I06; no bug yet; ~20 min)',
+     [PY, 'tools/vr/test_vr_ride_swim.py', '--save', '{save}']),
     ('video-settings', True, 'Video settings in the headset: Render scale, Snapdragon GSR and the graphics presets '
      'taken live in both eyes (V09, V17, S02; no bug yet, the rows had no automated check)',
      [PY, 'tools/vr/test_vr_video.py', '--exe', '{exe}', '--save', '{save}', '--out', '{out}']),

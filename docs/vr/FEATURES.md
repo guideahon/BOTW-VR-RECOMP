@@ -13,7 +13,7 @@ En español: [FEATURES.es.md](FEATURES.es.md).
   the game window and `savagewind.log` if you can.
 - **Origin**: BVR from BetterVR, Mod this mod's own, SW Savage Wind's.
 
-Summary: 205 features; implemented 184, AI validated 166, human validated 4, failing in the headset 1.
+Summary: 205 features; implemented 184, AI validated 168, human validated 4, failing in the headset 1.
 
 ## V. Headset and picture
 
@@ -188,8 +188,8 @@ Summary: 205 features; implemented 184, AI validated 166, human validated 4, fai
 | I02 | Throwing with the hand's velocity (test_vr_throw.py) | BVR | ✅ | ✅ | ⬜ | Carrying it: right trigger pressed, swing the hand and let go: it flies where you threw |
 | I03 | What you carry drawn in your hand(s) (test_vr_throw.py) | BVR | ✅ | ✅ | ⬜ | Carrying: small things in the right hand, big ones between the hands, scaled down |
 | I04 | The item windows: a chest's item, a new item, the inventory's description | Mod | ✅ | ✅ | ✅ | Open a chest; open the inventory: the boxes at the game's size and place |
-| I05 | Riding a horse | SW | ✅ | ⬜ | ⬜ | Mount and ride: the view follows |
-| I06 | Gliding, climbing, swimming | SW | ✅ | 🟡 | ⬜ | Try each |
+| I05 | Riding a horse (test_vr_ride_swim.py) | SW | ✅ | ✅ | ⬜ | Mount and ride: the view follows |
+| I06 | Gliding, climbing, swimming (climbing: test_vr_climb.py; swimming: test_vr_ride_swim.py; the paraglider not opened by the test yet) | SW | ✅ | 🟡 | ⬜ | Try each |
 | I07 | Cooking, talking, shopping | SW | ✅ | ⬜ | ⬜ | Cook at a pot, buy at a shop |
 | I08 | Soothing the horse: on horseback with nothing in hand, the right trigger (BetterVR 1.0.2) | BVR | ✅ | ✅ | ⬜ | Ride with no weapon out and pull the right trigger: the horse calms down, no weapon is drawn; with a weapon out it attacks |
 | I09 | Petting the horse: an empty hand patting low ahead (its neck) | Mod | ✅ | ✅ | ⬜ | Riding, pat the air low in front of you: Link pets the horse |
@@ -274,7 +274,7 @@ Summary: 205 features; implemented 184, AI validated 166, human validated 4, fai
 | S01 | The whole game and both DLC (1.9.0) | SW | ✅ | ⬜ | ⬜ | Use something of the DLC (Majora's Mask, the Trial of the Sword) |
 | S02 | Graphics presets (Potato to Savage; test_vr_video.py) | SW | ✅ | ✅ | ⬜ | Video > Preset: the picture changes in the headset |
 | S03 | Draw distance, shadows, quality | SW | ✅ | ✅ | ⬜ | Video > Advanced: it shows in the headset |
-| S04 | DLSS / FSR 3 / FSR 4 / XeSS | SW | ✅ | ⬜ | ⬜ | Video > Upscaler: does it look right in both eyes? (off recommended) |
+| S04 | DLSS / FSR 3 / FSR 4 / XeSS (test_vr_video.py: FSR 3 draws the scene at 2/3 in both eyes, ~230 world frames a second, no eye blended into the other - a shift explains 45% of their difference, SMAA 49%; DLSS and XeSS not offered on the test machine) | SW | ✅ | 🟡 | ⬜ | Video > Upscaler: does it look right in both eyes? (off recommended) |
 | S05 | FSR 3 / DLSS frame generation: off in the headset (measured 2026-12-11: each generated frame sent the headset the last real frame's pictures again, never an interpolated one; the runtime reprojects itself). SAVAGEWIND_VR_FG=1: on, for tests | SW | ➖ | ✅ | ➖ | Not for VR |
 | S06 | HDR | SW | ➖ | ➖ | ➖ | In VR the window stays SDR |
 | S07 | Colour grading and colour vision in the headset (Colour vision did not reach the eyes until 2026-12-10; test_vr_colour.py) | SW | ✅ | ✅ | ⬜ | Video > Colour > Saturation, Accessibility > Colour vision: both change the picture in both eyes and the HUD |
@@ -282,7 +282,7 @@ Summary: 205 features; implemented 184, AI validated 166, human validated 4, fai
 | S09 | Gyro, Steam Input | SW | ➖ | ➖ | ➖ | Not for VR |
 | S10 | Save profiles, backups, Wii U / Cemu import | SW | ✅ | ⬜ | ⬜ | Load an imported save |
 | S11 | Photo mode | SW | ✅ | ⬜ | ⬜ | Does it work in VR? |
-| S12 | Cheats, assists and the teleport | SW | ✅ | 🟡 | ⬜ | Teleport: the view arrives right |
+| S12 | Cheats, assists and the teleport (test_vr_teleport.py) | SW | ✅ | ✅ | ⬜ | Teleport: the view arrives right |
 | S13 | amiibo | SW | ✅ | ⬜ | ⬜ | Use the amiibo rune |
 | S14 | Quick inventory drop and sort | SW | ✅ | ✅ | ⬜ | The drop gesture uses it |
 | S15 | 30 to 360 fps | SW | ➖ | ➖ | ➖ | In VR the headset sets the frame rate (twice its Hz) |

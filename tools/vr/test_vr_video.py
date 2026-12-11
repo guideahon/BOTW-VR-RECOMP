@@ -69,6 +69,8 @@ def main():
         step('base')
         step('scale150', ('render_scale', '150'))
         step('gsr75', ('upscaler', 'sgsr'), ('render_scale', '75'))
+        for up in ('fsr3', 'dlss', 'xess'):   # (S04: the temporal upscalers, at render scale 100% and their Quality mode)
+            step(up, ('upscaler', up), ('render_scale', '100'), ('upscale_quality', 'quality'))
         step('potato', ('graphics_preset', 'Potato'))
         step('savage', ('graphics_preset', 'Savage'))
     finally:
@@ -104,6 +106,19 @@ def main():
         return (sum(rr['rgb']) - sum(l['rgb'])) / 3
     check(abs(gap('gsr75') - gap('base')) < 6, 'V17: the eyes as far apart in brightness as without it (%.1f, base %.1f)' % (
         gap('gsr75'), gap('base')))
+    for up, flag in (('fsr3', 'fsr3'), ('dlss', 'dlss'), ('xess', 'xess')):
+        rep = S[up][1][0] if S[up][1] else None
+        taken = isinstance(rep, dict) and rep.get('upscaler') == up and not rep.get('error')
+        if not taken:
+            print('  note S04 %s not offered here (%s): not judged' % (up, rep))
+            continue
+        pl = S[up][2]
+        check(0 < pm[up] < 1000, 'S04 %s: the scene drawn smaller (%d/1000)' % (up, pm[up]))
+        # (reported, not judged: FSR 3 moved the eyes' brightness gap from -12.8 to -4.1, but with the eyes 25 cm apart a
+        #  sideways shift explained as much of their difference as with SMAA - 45% against 49%, 2026-12-11 - so no
+        #  eye's picture blended into the other's; its sharpening changes the levels)
+        print('         S04 %s: the eyes\' brightness gap %.1f (base %.1f)' % (up, gap(up), gap('base')))
+        print('         %s: [post] %s' % (up, pl))
     rp = [x for x in S['potato'][1] if isinstance(x, dict)]
     rs = [x for x in S['savage'][1] if isinstance(x, dict)]
     check(rp and rp[0].get('graphics_preset') == 'Potato' and rp[0].get('render_scale') == 0, 'S02 Potato taken (%s)' % rp)

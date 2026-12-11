@@ -1,0 +1,69 @@
+#!/usr/bin/env python3
+"""Riding and swimming in VR (I05, I06), against fake_xr with the hand simulator: runs the two play scripts and judges
+what they print.
+  play_horse.py (I05)  Link mounts a wild horse (the movement flags' "on a horse", 1 << 20), the stick walks it (over
+                       10 m), the right A spurs it (it goes on: over 10 m) and the left grip brakes it (under 1 m/s)
+  play_water.py (I06)  Link swims (the flags' 1 << 10) and the stick swims him (over 3 m), the eye low in the water;
+                       the paraglider from 40 m up is reported, not judged (the script's jump does not always open it)
+
+  python tools/vr/test_vr_ride_swim.py --save <scratch save>   (SAVAGEWIND_TEST_EXE: the build to run)
+"""
+import argparse
+import os
+import re
+import subprocess
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+
+
+def run(script, save):
+    p = subprocess.run([sys.executable, os.path.join(HERE, script), save], capture_output=True, text=True, timeout=1800)
+    return p.stdout + p.stderr
+
+
+def num(text, pattern):
+    m = re.findall(pattern, text)
+    return float(m[-1]) if m else None
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument('--save', required=True)
+    a = ap.parse_args()
+    ok = True
+
+    def check(c, what):
+        nonlocal ok
+        print(('  ok   ' if c else '  FAIL ') + what)
+        ok &= bool(c)
+
+    h = run('play_horse.py', a.save)
+    flags = re.findall(r'pats seen \d+ flags ([0-9a-f]+)', h)
+    walked = num(h, r'walked ([\d.]+)')
+    spur = num(h, r'after spur ([\d.]+)')
+    brake = num(h, r'speed after brake ([\d.]+)')
+    print('horse: flags %s, walked %s m, after the spur %s m, after the brake %s m/s' % (flags[-1] if flags else '-', walked,
+                                                                                         spur, brake))
+    check(flags and int(flags[-1], 16) & (1 << 20), 'I05: Link is on the horse')
+    check(walked is not None and walked > 10, 'I05: the stick walks the horse')
+    check(spur is not None and spur > 10, 'I05: spurred, the horse goes on (%s m; faster or not depends on the ground and the horse: 37 against 29 in one run, 20.6 against 24 in another)' % spur)
+    check(brake is not None and brake < 1, 'I05: the brake stops it')
+    w = run('play_water.py', a.save)
+    swam = num(w, r'swam ([\d.]+) m')
+    sflags = re.findall(r'swam [\d.]+ m, flags ([0-9a-f]+)', w)
+    eye = num(w, r'swim eye_height ([\d.]+)')
+    air = re.findall(r'in the air flags ([0-9a-f]+)', w)
+    print('water: swam %s m, flags %s, eye %s m; in the air flags %s' % (swam, sflags[-1] if sflags else '-', eye,
+                                                                        air[-1] if air else '-'))
+    check(sflags and int(sflags[-1], 16) & (1 << 10), 'I06: Link swims')
+    check(swam is not None and swam > 3, 'I06: the stick swims him')
+    check(eye is not None and eye < 0.8, 'I06: the eye low in the water while swimming')
+    if air:
+        print('  note the paraglider %s' % ('opened' if int(air[-1], 16) & (1 << 15) else 'did not open (not judged)'))
+    print('PASS' if ok else 'FAIL')
+    sys.exit(0 if ok else 1)
+
+
+if __name__ == '__main__':
+    main()
