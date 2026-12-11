@@ -6145,10 +6145,11 @@ static VkDescriptorBufferInfo cbuf_info(int stage, ShaderInfo *si, int k, uint32
                     if (*slot != key) {
                         *slot = key;
                         char line[16384];
-                        int o = snprintf(line, sizeof line, "[cbuf-full] p %llu eye %d st %d sh %llx k %d n %llu h %016llx:",
+                        NvnTexture *tt = st.rt.ncolor ? st.rt.color[0] : st.rt.depth;   // (the target: 896 a cascade)
+                        int o = snprintf(line, sizeof line, "[cbuf-full] p %llu eye %d st %d sh %llx k %d n %llu h %016llx t %ux%u:",
                                          (unsigned long long)pc, vr_translating_eye(), stage,
                                          (unsigned long long)st.program->stages[stage].code_addr, k, (unsigned long long)size,
-                                         (unsigned long long)h);
+                                         (unsigned long long)h, tt ? tt->width : 0u, tt ? tt->height : 0u);
                         for (uint64_t i = 0; i + 4 <= size && i < 4096 && o < (int)sizeof line - 24; i += 4)
                             o += snprintf(line + o, sizeof line - (size_t)o, " %.6g", f[i / 4]);
                         LOG("%s\n", line);

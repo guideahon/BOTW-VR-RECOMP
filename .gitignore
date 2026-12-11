@@ -29,7 +29,7 @@ save/
 /achievement.wav
 /sounds/
 # tools and Python environments (machine-specific)
-tools/venv/
+tools/venv
 venv/
 __pycache__/
 .DS_Store
