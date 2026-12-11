@@ -2040,3 +2040,5 @@ T("Keyboard bindings cleared.", "Привязки клавиатуры очищ�
 T("Finer ambient occlusion", "Улучшенное фоновое затенение")
 T("Adds screen-space horizon-based ambient occlusion (GTAO) from the scene depth for crisp contact shadows in corners, under grass and around objects.", "Добавляет экранное фоновое затенение на основе горизонта (GTAO) по глубине сцены для чётких контактных теней в углах, под травой и вокруг объектов.")
 T("Opens the new version's page to download it", "Открывает страницу новой версии для загрузки")
+T("Spectator view", "Режим зрителя")
+T("The monitor shows the play for a recording or a stream: one eye's picture without the HUD, 16:9, with black bars in the window. The window is shown and updated in play (if the headset stutters with it on, turn it off).", "Монитор показывает игру для записи или трансляции: картинку одного глаза без HUD, 16:9, с чёрными полосами в окне. Окно показывается и обновляется во время игры (если шлем с этим подтормаживает, выключите).")

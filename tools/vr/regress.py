@@ -57,6 +57,9 @@ CASES = [
     ('swmm', True, 'SWMM+ with BOTW VR: Configuration names the VR executable in SWMM+\'s settings and SWMM+\'s Launch '
      'goes straight into the game in the headset (Savage Wind 0.7 integrated SWMM+; no bug yet)',
      [PY, 'tools/vr/test_vr_swmm.py', '--exe', '{exe}', '--save', '{save}', '--out', '{out}']),
+    ('spectator', True, 'Options > VR > Spectator view: the window updated in play with one eye\'s HUD-less 16:9 picture, '
+     'and stopping when turned off (new 2026-12-11)', [PY, 'tools/vr/test_vr_spectator.py', '--exe', '{exe}', '--save',
+                                                       '{save}', '--out', '{out}']),
     ('video-settings', True, 'Video settings in the headset: Render scale, Snapdragon GSR and the graphics presets '
      'taken live in both eyes (V09, V17, S02; no bug yet, the rows had no automated check)',
      [PY, 'tools/vr/test_vr_video.py', '--exe', '{exe}', '--save', '{save}', '--out', '{out}']),

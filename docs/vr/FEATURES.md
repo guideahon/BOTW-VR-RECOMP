@@ -13,7 +13,7 @@ En español: [FEATURES.es.md](FEATURES.es.md).
   the game window and `savagewind.log` if you can.
 - **Origin**: BVR from BetterVR, Mod this mod's own, SW Savage Wind's.
 
-Summary: 205 features; implemented 183, AI validated 163, human validated 4, failing in the headset 1.
+Summary: 205 features; implemented 184, AI validated 163, human validated 4, failing in the headset 1.
 
 ## V. Headset and picture
 
@@ -247,7 +247,7 @@ Summary: 205 features; implemented 183, AI validated 163, human validated 4, fai
 | O05 | The vr console command (status) | Mod | ✅ | ✅ | ⬜ | In-game console: vr |
 | O06 | Linux (AppImage with VR) | Mod | ✅ | 🟡 | ⬜ | Only with Linux and SteamVR / Monado / WiVRn |
 | O07 | Foveated rendering | BVR | ❌ | ⬜ | ⬜ | Not done (Virtual Desktop did not offer the extension) |
-| O08 | Spectator / recording view (wider, no HUD) | BVR | ❌ | ⬜ | ⬜ | Not done: the monitor shows the left eye |
+| O08 | Spectator view for recording (Options > VR > Spectator view): the monitor shows one eye without the HUD, its middle 16:9 across the window, black above and below (test_vr_spectator.py: the frames and the boxes; the picture itself not captured in play) | BVR | ✅ | 🟡 | ⬜ | Turn it on, look at the monitor while playing: the world without the HUD, 16:9; does the headset still run smoothly? |
 | O09 | Boot straight into the game | BVR | ➖ | ➖ | ⬜ | Not needed: the VR launcher starts the game directly |
 | O10 | A window the system keeps at another size (Steam Frame standalone, gamescope): the eyes at their own resolution, the eyes fused | Mod | ✅ | ✅ | ⬜ | Steam Frame: Options > VR > Eye resolution changes the sharpness; no eyestrain |
 | O11 | No freezes from the monitor window: in play it is not updated (SAVAGEWIND_VR_MIRROR=1: shown) | Mod | ✅ | ✅ | ⬜ | Play with the game window on the monitor, move it: the headset never freezes (before: up to 2 s) |

@@ -2036,3 +2036,5 @@ T("Keyboard bindings cleared.", "ล้างปุ่มคีย์บอร�
 T("Finer ambient occlusion", "การบดบังแสงโดยรอบแบบละเอียด")
 T("Adds screen-space horizon-based ambient occlusion (GTAO) from the scene depth for crisp contact shadows in corners, under grass and around objects.", "เพิ่ม Ambient Occlusion ตามเส้นขอบฟ้าในพื้นที่หน้าจอ (GTAO) จากความลึกของฉาก เพื่อให้เกิดเงาสัมผัสที่คมชัดตามมุม ใต้หญ้า และรอบวัตถุ")
 T("Opens the new version's page to download it", "เปิดหน้าของเวอร์ชันใหม่เพื่อดาวน์โหลด")
+T("Spectator view", "มุมมองผู้ชม")
+T("The monitor shows the play for a recording or a stream: one eye's picture without the HUD, 16:9, with black bars in the window. The window is shown and updated in play (if the headset stutters with it on, turn it off).", "หน้าจอแสดงการเล่นสำหรับอัดหรือสตรีม: ภาพของตาข้างหนึ่งโดยไม่มี HUD แบบ 16:9 พร้อมแถบดำในหน้าต่าง หน้าต่างจะแสดงและอัปเดตขณะเล่น (ถ้าแว่นกระตุกเมื่อเปิด ให้ปิด)")

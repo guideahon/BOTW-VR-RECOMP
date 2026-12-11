@@ -1329,12 +1329,54 @@ static struct {
 uint64_t vr_window_left_frames(void) { return win.shown; }
 
 static bool left_headless(void);
+// Options > VR > Spectator view (O08): the window shows the eye being presented without the HUD (its HUD-less picture,
+// the one the headset gets), the middle 16:9 of it filling the window's width with black above and below - for a
+// recording or a stream of the play, without the HUD panel's flat copy over the world. In play only (menus and the
+// virtual screen keep the window as it is). Returns true when it drew the window.
+uint64_t vr_spectator_frames;
+static bool spectator_view(VkCommandBuffer cb, VkImage dst, VkExtent2D ext) {
+    if (!vr_opt(VR_OPT_SPECTATOR) || !dst || ext.width < 16 || ext.height < 16) return false;
+    VkImage scene, hud;
+    VkFormat sf, hf;
+    VkExtent2D se;
+    if (!vk_vr_images(&scene, &sf, &hud, &hf, &se) || !scene || se.width < 16 || se.height < 16) return false;
+    // (the middle 16:9 band of the eye's picture, into a 16:9 box as wide as the window)
+    uint32_t bw = se.width, bh = (uint32_t)(se.width * 9.0 / 16.0);
+    if (bh > se.height) bh = se.height, bw = (uint32_t)(se.height * 16.0 / 9.0);
+    int32_t sx = (int32_t)(se.width - bw) / 2, sy = (int32_t)(se.height - bh) / 2;
+    uint32_t dw = ext.width, dh = (uint32_t)(ext.width * 9.0 / 16.0);
+    if (dh > ext.height) dh = ext.height, dw = (uint32_t)(ext.height * 16.0 / 9.0);
+    int32_t dx = (int32_t)(ext.width - dw) / 2, dy = (int32_t)(ext.height - dh) / 2;
+    barrier(cb, dst, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
+            VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT, VK_ACCESS_2_MEMORY_READ_BIT | VK_ACCESS_2_MEMORY_WRITE_BIT,
+            VK_PIPELINE_STAGE_2_ALL_TRANSFER_BIT, VK_ACCESS_2_TRANSFER_WRITE_BIT);
+    VkClearColorValue black = {{0, 0, 0, 1}};
+    VkImageSubresourceRange all = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1};
+    rec_CmdClearColorImage(cb, dst, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, &black, 1, &all);
+    barrier(cb, dst, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
+            VK_PIPELINE_STAGE_2_ALL_TRANSFER_BIT, VK_ACCESS_2_TRANSFER_WRITE_BIT, VK_PIPELINE_STAGE_2_ALL_TRANSFER_BIT,
+            VK_ACCESS_2_TRANSFER_WRITE_BIT);
+    VkImageBlit bl = {.srcSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1},
+                      .srcOffsets = {{sx, sy, 0}, {sx + (int32_t)bw, sy + (int32_t)bh, 1}},
+                      .dstSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1},
+                      .dstOffsets = {{dx, dy, 0}, {dx + (int32_t)dw, dy + (int32_t)dh, 1}}};
+    rec_CmdBlitImage(cb, scene, VK_IMAGE_LAYOUT_GENERAL, dst, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &bl, VK_FILTER_LINEAR);
+    barrier(cb, dst, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,
+            VK_PIPELINE_STAGE_2_ALL_TRANSFER_BIT, VK_ACCESS_2_TRANSFER_WRITE_BIT, VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT,
+            VK_ACCESS_2_MEMORY_READ_BIT | VK_ACCESS_2_MEMORY_WRITE_BIT);
+    static bool said;
+    if (!said) said = true, LOG("[vr] spectator view: the eye's %ux%u picture, its middle %ux%u, into %ux%u of the %ux%u window\n",
+                                se.width, se.height, bw, bh, dw, dh, ext.width, ext.height);
+    vr_spectator_frames++;
+    return true;
+}
 static void window_eye(VkCommandBuffer cb, VkImage src, VkExtent2D ext, VkFormat fmt) {
     static int both = -1;
     if (both < 0) {
         const char *e = getenv("SAVAGEWIND_VR_WINDOW");
         both = e && !strcmp(e, "both");
     }
+    if (pres.world && spectator_view(cb, src, ext)) return;
     if (both || left_headless() || !pres.world || pres.eye < 0) {   // (the left frames left the window alone: vr_headless_frame)
         win.valid = false;
         return;
@@ -1412,7 +1454,7 @@ static bool left_headless(void) {
 static bool mirror_in_play(void) {
     static int on = -1;
     if (on < 0) on = getenv("SAVAGEWIND_VR_MIRROR") && *getenv("SAVAGEWIND_VR_MIRROR") == '1';
-    return on;
+    return on || vr_opt(VR_OPT_SPECTATOR);   // (Options > VR > Spectator view: the monitor shows the play, window_eye)
 }
 bool vr_headless_frame(bool window_unusable) {
     if (g.session == XR_NULL_HANDLE || !g.running || !pres.world) return false;

@@ -4648,7 +4648,8 @@ int ui_run(void) {
             static int vr_hid = -1;   // (1: hidden by this)
             static int mirror = -1;
             if (mirror < 0) mirror = getenv("SAVAGEWIND_VR_MIRROR") && *getenv("SAVAGEWIND_VR_MIRROR") == '1';
-            bool want = vr_session_running() && vr_opt_on(VR_OPT_HIDE_WINDOW) && !mirror;
+            extern int vr_opt(int id);
+            bool want = vr_session_running() && vr_opt_on(VR_OPT_HIDE_WINDOW) && !mirror && !vr_opt(VR_OPT_SPECTATOR);
             if (want && vr_hid != 1) {
                 SDL_HideWindow(window);
                 vr_hid = 1;

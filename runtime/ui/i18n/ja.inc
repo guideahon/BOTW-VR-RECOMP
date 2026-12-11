@@ -2036,3 +2036,5 @@ T("Keyboard bindings cleared.", "キーボードの割り当てを解除しま�
 T("Finer ambient occlusion", "高精度アンビエントオクルージョン")
 T("Adds screen-space horizon-based ambient occlusion (GTAO) from the scene depth for crisp contact shadows in corners, under grass and around objects.", "シーン深度からスクリーンスペースの地平線ベース AO（GTAO）を追加し、角や草の下、物体の周囲にくっきりとした接地影を描きます。")
 T("Opens the new version's page to download it", "新しいバージョンのページを開いてダウンロードします")
+T("Spectator view", "観戦ビュー")
+T("The monitor shows the play for a recording or a stream: one eye's picture without the HUD, 16:9, with black bars in the window. The window is shown and updated in play (if the headset stutters with it on, turn it off).", "録画や配信のためにモニターにプレイを表示します：片目の画像をHUDなしで16:9、ウィンドウに黒帯付きで表示。プレイ中もウィンドウを表示・更新します（オンでヘッドセットがカクつく場合はオフにしてください）。")

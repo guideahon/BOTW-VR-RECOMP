@@ -7,6 +7,29 @@ en [../VR.md](../VR.md) (variables, tests) y la ingeniería inversa en [re-notes
 probar con el visor puesto, en [CHECKLIST.es.md](CHECKLIST.es.md); el estado de cada feature, en
 [FEATURES.es.md](FEATURES.es.md).
 
+## 2026-12-11 (vista de espectador; sombras una vez por par y Multiview investigados)
+
+- **Vista de espectador (O08):** Opciones > VR > Vista de espectador (`vr_spectator`, `SAVAGEWIND_VR_SPECTATOR`; apagada
+  por defecto): la ventana se muestra y se actualiza en juego (como `SAVAGEWIND_VR_MIRROR=1`) y `window_eye` copia la
+  imagen sin HUD del ojo presentado (la del visor), su centro 16:9 en un recuadro 16:9 a lo ancho de la ventana, negro
+  arriba y abajo. En los 14 idiomas. `tools/vr/test_vr_spectator.py` (caso `spectator`): ~120 frames por segundo
+  dibujados así, ninguno al apagarla, recuadros 16:9 (ojo 1374x1440 -> 1374x772 en la ventana de 1374x1363). La imagen
+  misma de la ventana no se puede capturar en juego (el comando `shot` guarda la imagen del juego); sigue el riesgo por
+  el que el espejo era opcional (un present retenido por el sistema congelaba el visor, X11), así que la opción dice que
+  se apague si el visor tironea.
+- **Sombras del sol una vez por par (O13), investigado, no hecho:** volcados los buffers de constantes de un par
+  (`SAVAGEWIND_VR_CBUF_DIFF`, `[cbuf-full]` ahora con el tamaño del destino): las pasadas de sombra (896x896) leen el
+  bloque de cascada en el slot k=3, 256 bytes, uno por cascada; entre los ojos su traslación se mueve ~0,3 en espacio de
+  recorte (cascada 0: -142,11 contra -142,42 a escala 0,185, ~1,7 unidades del mundo), por eso las sombras del ojo
+  derecho se movían con los mapas del izquierdo. Las pasadas de iluminación no tienen esas filas tal cual (ninguna
+  coincidencia exacta en los otros bloques del frame derecho: están combinadas con la cámara), así que reemplazar los
+  bloques no alcanza: el arreglo es que el ajuste de cascadas del juego use la cámara izquierda del par en el frame
+  derecho (ingeniería inversa), por ~4% de fps.
+- **Multiview contra Stereo con los ojos separados:** un test que capturaba los dos modos en los mismos lugares con
+  separación real no pudo compararlos: el rumbo de la cámara del juego cambia entre arranques (y el campo de Multiview
+  es simétrico), izquierdo contra izquierdo ya difería 46-87%. Fuera de la suite; primero necesita fijar el rumbo por
+  comando.
+
 ## 2026-12-11 (ray tracing y generación de frames medidos en VR; SWMM+ testeado)
 
 - **Ray tracing en Stereo** (`SAVAGEWIND_RT=1`, `bench/validate.py`, siete lugares, ojos a 0 m): los ojos coinciden

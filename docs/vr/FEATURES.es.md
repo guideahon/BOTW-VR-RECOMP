@@ -13,7 +13,7 @@ In English: [FEATURES.md](FEATURES.md).
   captura de la ventana del juego y el `savagewind.log` si podés.
 - **Origen**: BVR de BetterVR, Mod propio de este mod, SW de Savage Wind.
 
-Resumen: 205 features; implementadas 183, validadas por IA 163, validadas por humano 4, fallando en el visor 1.
+Resumen: 205 features; implementadas 184, validadas por IA 163, validadas por humano 4, fallando en el visor 1.
 
 ## V. Visor e imagen
 
@@ -247,7 +247,7 @@ Resumen: 205 features; implementadas 183, validadas por IA 163, validadas por hu
 | O05 | El comando vr en la consola (estado) | Mod | ✅ | ✅ | ⬜ | Consola del juego: vr |
 | O06 | Linux (AppImage con VR) | Mod | ✅ | 🟡 | ⬜ | Solo si tenés Linux y SteamVR / Monado / WiVRn |
 | O07 | Renderizado foveado | BVR | ❌ | ⬜ | ⬜ | No hecho (Virtual Desktop no ofrecía la extensión) |
-| O08 | Vista de espectador / grabación (más ancha, sin HUD) | BVR | ❌ | ⬜ | ⬜ | No hecho: el monitor muestra el ojo izquierdo |
+| O08 | Vista de espectador para grabar (Opciones > VR > Vista de espectador): el monitor muestra un ojo sin el HUD, su centro 16:9 a lo ancho de la ventana, negro arriba y abajo (test_vr_spectator.py: los frames y los recuadros; la imagen misma no se captura en juego) | BVR | ✅ | 🟡 | ⬜ | Encendela y mirá el monitor mientras jugás: el mundo sin el HUD, 16:9; ¿el visor sigue fluido? |
 | O09 | Arrancar directo al juego | BVR | ➖ | ➖ | ⬜ | No hace falta: el lanzador de VR arranca el juego directo |
 | O10 | Ventana que el sistema deja de otro tamaño (Steam Frame standalone, gamescope): los ojos a su resolución y bien fusionados | Mod | ✅ | ✅ | ⬜ | Steam Frame: Opciones > VR > Resolución de los ojos cambia la nitidez; sin fatiga visual |
 | O11 | Sin congelamientos por la ventana del monitor: jugando no se actualiza (SAVAGEWIND_VR_MIRROR=1: se muestra) | Mod | ✅ | ✅ | ⬜ | Jugar con la ventana del juego en el monitor, moverla: el visor nunca se congela (antes: hasta 2 s) |

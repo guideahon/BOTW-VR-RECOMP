@@ -5,6 +5,26 @@
 What was done, how it was tested and what is left, newest first. Settings and tests: [../VR.md](../VR.md); reverse
 engineering: [re-notes.md](re-notes.md); the state of every feature: [FEATURES.md](FEATURES.md).
 
+## 2026-12-11 (spectator view; sun shadows once a pair and Multiview looked into)
+
+- **Spectator view (O08):** Options > VR > Spectator view (`vr_spectator`, `SAVAGEWIND_VR_SPECTATOR`; off by default):
+  the window is shown and updated in play (as `SAVAGEWIND_VR_MIRROR=1`) and `window_eye` blits the presented eye's
+  HUD-less picture (the headset's), its middle 16:9 into a 16:9 box as wide as the window, black above and below. In
+  the 14 menu languages. `tools/vr/test_vr_spectator.py` (case `spectator`): ~120 frames a second drawn so, none once
+  turned off, the boxes 16:9 (eye 1374x1440 -> 1374x772 in the 1374x1363 window). The window's own picture can't be
+  captured in play (the `shot` command saves the game's picture); the risk that made the mirror opt-in (a present the
+  system holds froze the headset, X11) stays, so the option says to turn it off if the headset stutters.
+- **Sun shadows once a pair (O13), looked into, not done:** a pair's constant buffers dumped (`SAVAGEWIND_VR_CBUF_DIFF`,
+  `[cbuf-full]` now with the target's size): the shadow passes (896x896) read the cascade block at slot k=3, 256 bytes,
+  one per cascade; between the eyes its translation moves by ~0.3 in clip space (cascade 0: -142.11 against -142.42 at a
+  0.185 scale, ~1.7 world units), which is why the right eye's shadows moved with the left eye's maps. The lighting
+  passes do not hold those rows as they are (no exact match in the right frame's other blocks: they are combined with
+  the camera), so substituting the blocks is not enough: the fix is the game's cascade fit using the pair's left camera
+  in the right frame (reverse engineering), for ~4% fps.
+- **Multiview against Stereo with the eyes apart:** a test that captured both modes at the same places with real eye
+  separation could not compare them: the game camera's heading differs between boots (and Multiview's field is
+  symmetric), left against left already 46-87% apart. Kept out of the suite; it needs the heading set by command first.
+
 ## 2026-12-11 (ray tracing and frame generation measured in VR; SWMM+ tested)
 
 - **Ray tracing in Stereo** (`SAVAGEWIND_RT=1`, `bench/validate.py`, seven places, eyes 0 m apart): the eyes match

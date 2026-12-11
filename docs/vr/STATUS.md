@@ -98,7 +98,6 @@ What is not built yet, by size. A row with an ID is in [FEATURES.md](FEATURES.md
 | ID | What | How |
 |---|---|---|
 | - | ~~Update installed in place, as Savage Wind does~~: **built 2026-12-10; the secret set 2026-12-10.** BOTW VR's own key (public half in `runtime/vr/botwvr_update_key.h`, private one kept by the maintainer), `vr-release.yml` signs each AppImage when the `BOTWVR_UPDATE_KEY` secret is set (and checks it is the built-in key); a release with the `.sig` is installed in place, one without opens its page | a release and an update from it in a real AppImage. Windows: SW Update in the VR zip with the same key (not done) |
-| O08 | Spectator / recording view for the monitor (wider, without the HUD) | a third view (the left eye widened) drawn into the window when Options > VR > Hide the window is off. Note (2026-12-10): in play the window is not presented at all by default (`SAVAGEWIND_VR_MIRROR`, a present held by the system froze the headset), so this needs that solved first: closer to medium |
 | H10 | Markers over enemies at the enemy's depth, not on the HUD panel | project each marker per eye from its world position (today: placed where the eyes' line crosses the panel, as BetterVR). Note (2026-12-10): the markers are drawn into the HUD's flat layer, so a marker at depth has to leave it (a layer or quad of its own per marker): closer to medium |
 
 ### Medium (weeks; the renderer or the tests)

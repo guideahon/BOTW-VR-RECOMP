@@ -141,7 +141,8 @@ enum { AUDIO_OUT_STEREO = 0, AUDIO_OUT_SURROUND_51 = 1, AUDIO_OUT_HEADPHONES_3D 
     X(VR_OPT_RENDER, "vr_render_mode", 0) /* how the eyes are drawn (restart): 0 automatic, 1 stereo (a frame per eye), 2 multiview, 3 mono (vr_camera.c vr_render_path) */ \
     X(VR_OPT_EXPERIMENTAL, "vr_experimental", 0) /* 1: experimental features may run (Multiview); off, chosen ones fall back to the tested path */ \
     X(VR_OPT_HIDE_WINDOW, "vr_hide_window", 1) /* 0 on: the game's window on the monitor hidden while the headset session runs */ \
-    X(VR_OPT_PERFORMANCE, "vr_performance", 1) /* 0 on: in VR the draw distance Potato and SMAA, whatever Video says (vr_options.c vr_performance) */
+    X(VR_OPT_PERFORMANCE, "vr_performance", 1) /* 0 on: in VR the draw distance Potato and SMAA, whatever Video says (vr_options.c vr_performance) */ \
+    X(VR_OPT_SPECTATOR, "vr_spectator", 0) /* 1: the monitor shows one eye without the HUD, 16:9, for recording (xr_vulkan.c window_eye); the window shown and presented in play */
 #define VR_OPT_ENUM(id, key, inv) id,
 enum { VR_OPTIONS(VR_OPT_ENUM) VR_OPT_COUNT };
 
