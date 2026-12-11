@@ -45,6 +45,8 @@ def weapon():
 
 try:
     r = sim.run
+    if os.environ.get('MAG_PLACE'):   # (somewhere the dropped sword lies in sight: not in the Plateau's tall grass)
+        g.cmd('goto', os.environ['MAG_PLACE'], ok=False, timeout=60); time.sleep(12)
     r('pose ahead'); time.sleep(2)
     r('hand left -0.25 1.0 -0.2 0 -30 0')
     r('draw'); time.sleep(1)
