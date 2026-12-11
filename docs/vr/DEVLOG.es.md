@@ -7,6 +7,23 @@ en [../VR.md](../VR.md) (variables, tests) y la ingeniería inversa en [re-notes
 probar con el visor puesto, en [CHECKLIST.es.md](CHECKLIST.es.md); el estado de cada feature, en
 [FEATURES.es.md](FEATURES.es.md).
 
+## 2026-12-10 (Ajustes de video en el visor: un control automático)
+
+- **`tools/vr/test_vr_video.py`** (Stereo, fake_xr, cada ajuste cambiado en vivo con `set`): Escala de render 150
+  dibuja la escena a 1,5 veces la imagen del ojo (V09), Snapdragon GSR al 75% la dibuja más chica y la sube con
+  `sgsr1`, con los ojos igual de distintos en brillo que sin él (V17), y los presets Potato y Savage se aplican (escala,
+  upscaler, antialiasing) con la escena a la mitad y a 1,5 veces (S02). Los dos ojos capturados e iluminados en cada
+  paso, ~250 cuadros de mundo por segundo. En la suite como `video-settings` (27 casos).
+- **Lo que necesitó el test:** `vr` ahora dice `scene_per_mille` (el tamaño de la escena 3D contra la imagen final:
+  escala de render dividida por el modo del upscaler); `set graphics_preset <nombre>` aplica un preset como la página
+  de Opciones.
+- **Encontrado al escribirlo:** con un upscaler, la Escala de render se multiplica con el modo del upscaler (GSR al 75%
+  con Calidad: 50%); sin él, la Escala de render cambia sólo la escena 3D (el HUD sigue nítido). La "nitidez" de las
+  imágenes no mide la escala: el supermuestreo la baja (menos aliasing) y el sharpening de Potato la sube.
+- **Ayudante de capturas** `tools/vr/vr_shots.py` (los dos ojos con el `shot` de fake_xr, cada línea confirmada y cada
+  archivo leído sólo cuando está completo): lo usan los tests de color y video; una corrida falló leyendo un archivo a
+  medio escribir.
+
 ## 2026-12-10 (Actualizar instala los releases firmados de BOTW VR)
 
 - **Clave de firma propia de BOTW VR** (ECDSA P-256, hecha con openssl): la mitad pública en

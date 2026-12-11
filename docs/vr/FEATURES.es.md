@@ -13,7 +13,7 @@ In English: [FEATURES.md](FEATURES.md).
   captura de la ventana del juego y el `savagewind.log` si podés.
 - **Origen**: BVR de BetterVR, Mod propio de este mod, SW de Savage Wind.
 
-Resumen: 203 features; implementadas 183, validadas por IA 157, validadas por humano 4, fallando en el visor 1.
+Resumen: 203 features; implementadas 183, validadas por IA 160, validadas por humano 4, fallando en el visor 1.
 
 ## V. Visor e imagen
 
@@ -27,7 +27,7 @@ Resumen: 203 features; implementadas 183, validadas por IA 157, validadas por hu
 | V06 | Campo visual propio de cada ojo (asimétrico) | Mod | ✅ | ✅ | ⬜ | Bordes de la imagen nítidos, sin estirarse al mirar de reojo |
 | V07 | El mundo a velocidad normal en estéreo | Mod | ✅ | ✅ | ⬜ | Pasto, agua y gente a velocidad normal (ni lenta ni rápida) |
 | V08 | Resolución de los ojos (1080 a 2160; 1440 por defecto), en vivo | Mod | ✅ | ✅ | ⬜ | Opciones > VR > Resolución de los ojos jugando: más nítido o más rápido al instante, sin reiniciar |
-| V09 | Escala de render (Video avanzado) afina la imagen | SW | ✅ | ⬜ | ⬜ | Subirla a 150%: más nítido, menos fps |
+| V09 | Escala de render (Video avanzado) afina la imagen (la escena a 1,5x con 150%: test_vr_video.py) | SW | ✅ | ✅ | ⬜ | Subirla a 150%: más nítido, menos fps |
 | V10 | TAA en estéreo (historia por ojo) | Mod | ✅ | ✅ | ⬜ | Anti-aliasing TAA: sin fantasmas de un ojo en el otro, bordes suaves |
 | V11 | Sin profundidad de campo ni lens flare en VR (el resplandor, los discos fantasma y la raya del destello no se dibujan: test_vr_eye_match.py en Kakariko al mediodía) | BVR | ✅ | ✅ | ⬜ | Mirar al sol y lejos: sin destellos (sin discos de colores) ni desenfoque, los dos ojos iguales |
 | V12 | La ventana del monitor muestra solo el ojo izquierdo | Mod | ✅ | ✅ | ⬜ | Mirar el monitor: no parpadea entre ojos |
@@ -35,7 +35,7 @@ Resumen: 203 features; implementadas 183, validadas por IA 157, validadas por hu
 | V14 | Filas de Video que no hacen nada en VR, ocultas | Mod | ✅ | ✅ | ⬜ | Opciones > Video: no están pantalla completa, monitor, campo visual, fps, VSync |
 | V15 | Profundidad para reproyección (SAVAGEWIND_VR_DEPTH=1) | BVR | 🟡 | ✅ | ⬜ | Apagada: con Virtual Desktop se perdía el dispositivo |
 | V16 | Si se pierde la sesión sigue en plano | Mod | ✅ | ✅ | ⬜ | Cerrar Virtual Desktop jugando: el juego sigue en el monitor |
-| V17 | Upscaler Snapdragon GSR (una pasada, sin historia) | Mod | ✅ | ⬜ | ⬜ | Video avanzado > Upscaler: Snapdragon GSR y una escala de render menor: bordes nítidos, sin fantasmas |
+| V17 | Upscaler Snapdragon GSR (una pasada, sin historia; test_vr_video.py) | Mod | ✅ | ✅ | ⬜ | Video avanzado > Upscaler: Snapdragon GSR y una escala de render menor: bordes nítidos, sin fantasmas |
 | V18 | Filas de rendimiento en la página VR (overlay de FPS, escala de render, upscaler, su modo o Dinámico, anti-aliasing) | Mod | ✅ | 🟡 | ⬜ | Opciones > VR: cambiarlas jugando con el overlay de FPS y ver cómo se mueven los fps |
 | V19 | Estéreo: la luz de antorchas y fuego en el mismo lugar en los dos ojos (el campo descentrado de cada ojo dado a las luces locales; SAVAGEWIND_VR_RAY_FIX=0: como el juego) | Mod | ✅ | ✅ | ⬜ | Kakariko de noche: los faroles iluminan el mismo lado en cada ojo |
 
@@ -272,7 +272,7 @@ Resumen: 203 features; implementadas 183, validadas por IA 157, validadas por hu
 | ID | Feature | Origen | Implementado | Validado IA | Validado humano | Cómo probar |
 |---|---|---|---|---|---|---|
 | S01 | Todo el juego y los dos DLC (1.9.0) | SW | ✅ | ⬜ | ⬜ | Usar algo del DLC (Máscara de Majora, la prueba de la espada) |
-| S02 | Presets gráficos (Potato a Savage) | SW | ✅ | ⬜ | ⬜ | Video > Preset: cambia la imagen en el visor |
+| S02 | Presets gráficos (Potato a Savage; test_vr_video.py) | SW | ✅ | ✅ | ⬜ | Video > Preset: cambia la imagen en el visor |
 | S03 | Distancia de dibujado, sombras, calidad | SW | ✅ | ✅ | ⬜ | Video avanzado: se nota en el visor |
 | S04 | DLSS / FSR 3 / FSR 4 / XeSS | SW | ✅ | ⬜ | ⬜ | Video > Upscaler: ¿se ve bien en los dos ojos? (recomendado apagado) |
 | S05 | Generación de frames FSR 3 | SW | ✅ | ⬜ | ⬜ | Probablemente no sirve en VR |

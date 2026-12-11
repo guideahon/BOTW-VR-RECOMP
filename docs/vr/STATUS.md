@@ -7,9 +7,9 @@ release [alpha 2026.12.10.1](https://github.com/guideahon/BOTW-VR-RECOMP/release
 feature, with its three checks (implemented, AI validated, validated in the headset): [FEATURES.md](FEATURES.md). What
 was done day by day: [DEVLOG.md](DEVLOG.md). The upstreams and what is pending from them: [UPSTREAMS.md](UPSTREAMS.md).
 
-**Numbers:** 203 features; 183 implemented, 157 validated by the automated tests (fake_xr, the hand simulator), 4
+**Numbers:** 203 features; 183 implemented, 160 validated by the automated tests (fake_xr, the hand simulator), 4
 validated in the headset, 1 failing in the headset (O18, Multiview). The regression suite
-(`tools/vr/regress.py`, [TESTING.md](TESTING.md)) has 26 cases (25 passing on `main` for 2026.12.10.1, 2026-12-10; `colour-in-headset` added after it) and on `merge-beta1` (2026-11-29).
+(`tools/vr/regress.py`, [TESTING.md](TESTING.md)) has 27 cases (25 passing on `main` for 2026.12.10.1, 2026-12-10; `colour-in-headset` and `video-settings` added after it) and on `merge-beta1` (2026-11-29).
 
 ## Where the code is
 
@@ -112,7 +112,7 @@ What is not built yet, by size. A row with an ID is in [FEATURES.md](FEATURES.md
 | O17 | Synchronous stereo (one game frame a pair, translated twice) | prototype at 79.6 fps; [SYNC_STEREO.md](SYNC_STEREO.md); only worth it if Multiview cannot be finished |
 | V15 | Depth for reprojection (on by default) | retry with the OpenXR queue lock (Virtual Desktop lost the GPU with it) |
 | O07 | Foveated rendering | variable rate shading inside the game's own passes (VDXR offers no `XR_FB_foveation`); only useful once GPU-bound (standalone, Steam Frame) |
-| - | Automated checks for the 31 rows with no AI check yet (V09, V17, B07, A10, R05, I01-I03, I05, I07, H09, E05, S01-S16...; S07 done 2026-12-10) | fake_xr scenarios like the regression cases: throw an object, ride a horse, cook, light grass with a torch |
+| - | Automated checks for the 28 rows with no AI check yet (B07, A10, R05, I01-I03, I05, I07, H09, E05, S01-S16...; S07, V09, V17 and S02 done 2026-12-10) | fake_xr scenarios like the regression cases: throw an object, ride a horse, cook, light grass with a torch |
 
 ### Large (game code to find: reverse engineering)
 
