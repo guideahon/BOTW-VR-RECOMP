@@ -133,6 +133,29 @@ Pendiente de la lista C: resolución dinámica de Potato por ojo, cascadas con
 dithering en estéreo, DLAA por ojo, las segundas asignaciones con los controles de movimiento, que SWMM+ encuentre la
 carpeta de BOTW VR.
 
+## Savage Wind test mergeado (0.7.1 y los lotes 1-5 de 0.7.2, 2026-12-10, rama `merge-beta1`)
+
+`upstream/test` en 1a7f10e (89 commits después de Beta 1) mergeado en `merge-beta1`, después de mergear en ella `main`
+(2026.12.10.1 y lo posterior). 37 archivos con conflictos:
+- **Versiones:** `SW_VERSION` de Savage Wind (con su sufijo nightly) junto a `APP_VERSION` de BOTW VR; la línea de
+  producto del log nombra las dos.
+- **Actualizaciones:** BOTW VR sigue con sus propios releases (`uc_pick_vr_release`, su clave): la fila de canal
+  Estable / Nightly de Savage Wind no se dibuja en los builds de VR, y `nightly.yml` corre sólo en el repo de Savage
+  Wind (su propio guard).
+- **La página VR** del inicio pasó del id 16 al 40 (el 16 ahora es Save History).
+- **Post images:** GTAO tomó 36-37; las de VR ahora son 38 (el HUD aparte), 39-46 (TAA del ojo derecho), 47 (el ojo con
+  el HUD encima), 48-50 (Daltonismo).
+- **Use old UI** (ajuste de Savage Wind) unido al de VR: la pantalla de Opciones del juego en el visor, como antes.
+- **Las filas de ray tracing** siguen diciendo que está apagado en VR (las nuevas del inicio y del menú F1).
+- **El present** recibe el id de frame de NVIDIA Reflex (`backend_present_frame`); las repeticiones por ojo de VR pasan 0.
+- **Consultas de oclusión (encontrado acá):** Savage Wind 0.7.1 informa el sol como visto (1) con el destello apagado,
+  porque 0 hacía que los enemigos no persiguieran (#1361). VR ocultaba el destello poniendo en cero todas las consultas,
+  muy probablemente el reporte de "animales y enemigos congelados a unos metros" (2026-11-24): ahora sólo la del sol,
+  informada como 1.
+- Se conservó lo de ambos lados: el frame de depuración (`dframe`) y el `dumpframe` de upstream; los logs de fragment
+  shaders; los recortes del HUD por `hud_out`; GTAO (`finer_ao`) en las pasadas de post junto a Snapdragon GSR; el
+  reintento con Vulkan por software y la línea de log del driver de video.
+
 ## Savage Wind test después de Beta 1 (hasta 6a26579, 2026-11-30), clasificación
 
 Fuente: `git log v0.7.0-beta.1..upstream/test` (9 commits, 2026-11-29/30; el tag rodante `nightly` es 6a26579, sin

@@ -180,6 +180,27 @@ Left for the owner: a play test in the Quest 3, and the Windows and Steam Frame 
 Still to look at from the C list: Potato's dynamic resolution per eye, dithered
 cascades in stereo, DLAA per eye, the second bindings with the motion controls, SWMM+ finding BOTW VR's folder.
 
+## Savage Wind test merged (0.7.1 and 0.7.2's batches 1-5, 2026-12-10, branch `merge-beta1`)
+
+`upstream/test` at 1a7f10e (89 commits after Beta 1) merged into `merge-beta1`, after `main` (2026.12.10.1 and what
+came after it) was merged into it. 37 files with conflicts:
+- **Versions:** Savage Wind's `SW_VERSION` (with its nightly suffix) beside BOTW VR's `APP_VERSION`; the logs' product
+  line names both.
+- **Updates:** BOTW VR keeps its own releases (`uc_pick_vr_release`, its own key): Savage Wind's Stable / Nightly
+  channel row is not drawn in VR builds, and `nightly.yml` runs only in Savage Wind's repository (its own guard).
+- **The VR page** on the start screen moved from id 16 to 40 (16 is Save History now).
+- **Post images:** GTAO took 36-37; VR's are now 38 (the HUD apart), 39-46 (TAA's right eye), 47 (the eye with the HUD
+  on it), 48-50 (Colour vision).
+- **Use old UI** (Savage Wind's setting) joined with VR's: the game's own Options screen in the headset, as before.
+- **Ray tracing's rows** keep saying it is off in VR (the start screen's and the F1 menu's new rows).
+- **The present** takes NVIDIA Reflex's frame id (`backend_present_frame`); VR's eye replays pass 0.
+- **Occlusion queries (found here):** Savage Wind 0.7.1 reports the sun as seen (1) with Lens flare off, since 0 kept
+  enemies from chasing (#1361). VR hid the flare by zeroing every query, which is very likely the "animals and enemies
+  freeze a few metres away" report (2026-11-24): now only the sun's, reported as 1.
+- Kept from both: the debug frame (`dframe`) and upstream's `dumpframe`; the fragment shader logs; the HUD crops
+  through `hud_out`; GTAO (`finer_ao`) in the post passes next to Snapdragon GSR; the software Vulkan retry and the
+  video driver's log line.
+
 ## Savage Wind test after Beta 1 (to 6a26579, 2026-11-30), triage
 
 Source: `git log v0.7.0-beta.1..upstream/test` (9 commits, 2026-11-29/30; the rolling `nightly` tag is 6a26579, no
