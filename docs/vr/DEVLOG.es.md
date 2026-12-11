@@ -7,6 +7,23 @@ en [../VR.md](../VR.md) (variables, tests) y la ingeniería inversa en [re-notes
 probar con el visor puesto, en [CHECKLIST.es.md](CHECKLIST.es.md); el estado de cada feature, en
 [FEATURES.es.md](FEATURES.es.md).
 
+## 2026-12-10 (Actualizar instala los releases firmados de BOTW VR)
+
+- **Clave de firma propia de BOTW VR** (ECDSA P-256, hecha con openssl): la mitad pública en
+  `runtime/vr/botwvr_update_key.h`, la privada fuera del repositorio (en la máquina del mantenedor; entra como el
+  secreto `BOTWVR_UPDATE_KEY`). Los builds de VR llevan sólo esta clave, no la de Savage Wind: un release de Savage
+  Wind nunca puede pasar (issue #2, por partida doble).
+- **`vr-release.yml`** firma cada AppImage con el secreto (`tools/sign_update.py`, sube `<AppImage>.sig` junto) y se
+  detiene si el secreto no es la clave del build; sin el secreto avisa y el release sale sin firmar.
+- **El AppImage:** un release con su `.sig` se descarga, se verifica (tamaño, el sha256 de GitHub, la firma), se
+  arranca una vez (`--update-health`) y reemplaza al AppImage en uso, como hace Savage Wind; uno sin `.sig` (todos
+  hasta 2026.12.10.1) sigue abriendo su página (`update_opens_page`). La dirección de descarga tiene que ser la de BOTW VR.
+- **Tests:** `make test-update-appimage` 27 de 27 (nuevos: `vr_signed_release_installed`,
+  `vr_signed_with_another_key_refused`); `make test-update-core` pasa; el binario de VR tiene la clave de BOTW VR y no
+  la de Savage Wind.
+- **Queda:** el secreto (lo carga el mantenedor), después un release firmado y una actualización desde él en un AppImage
+  real. Windows: SW Update no está en el zip de VR.
+
 ## 2026-12-10 (Daltonismo en el visor; formularios de issues propios)
 
 - **Daltonismo (Colour vision) nunca llegaba al visor (S07):** Accesibilidad > Daltonismo se aplica al presentar la

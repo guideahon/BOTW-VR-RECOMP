@@ -86,6 +86,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           RELEASE_TAG: ${{ inputs.tag }}
           BUILD_ARCH: ${{ inputs.arch }}
+          BOTWVR_UPDATE_KEY: ${{ secrets.BOTWVR_UPDATE_KEY }}
         run: |
           gh release view "$RELEASE_TAG" >/dev/null 2>&1 || \
             gh release create "$RELEASE_TAG" --prerelease --title "BOTW VR alpha ($RELEASE_TAG)" \
@@ -98,7 +99,23 @@ jobs:
             *) echo "unsupported architecture: $BUILD_ARCH" >&2; exit 1 ;;
           esac
           test -f "$NEW_FILE.zsync"   # (AppImageUpdate's delta file: tools/linux/package.sh)
-          gh release upload "$RELEASE_TAG" "$NEW_FILE" "$NEW_FILE.zsync" --clobber
+          # The AppImage's signature for the in-app Update (runtime/update_appimage.c): <AppImage>.sig, made with the
+          # BOTWVR_UPDATE_KEY secret, whose public half must be the one built in (runtime/vr/botwvr_update_key.h).
+          # Without the secret the release goes out unsigned: Update then opens its page instead of installing it.
+          SIG=""
+          if [ -n "$BOTWVR_UPDATE_KEY" ]; then
+            KEY=$(mktemp)
+            printf '%s\n' "$BOTWVR_UPDATE_KEY" > "$KEY"
+            PUB=$(python3 tools/sign_update.py --public "$KEY")
+            BUILT=$(grep -o '0x[0-9a-f][0-9a-f]' runtime/vr/botwvr_update_key.h | sed 's/0x//' | tr -d '\n')
+            [ "$PUB" = "$BUILT" ] || { rm -f "$KEY"; echo "BOTWVR_UPDATE_KEY is not the key in runtime/vr/botwvr_update_key.h" >&2; exit 1; }
+            python3 tools/sign_update.py "$NEW_FILE" "$KEY"
+            rm -f "$KEY"
+            SIG="$NEW_FILE.sig"
+          else
+            echo "::warning::no BOTWVR_UPDATE_KEY secret: the AppImage is not signed (Update will open the release page)"
+          fi
+          gh release upload "$RELEASE_TAG" "$NEW_FILE" "$NEW_FILE.zsync" $SIG --clobber
 
   windows:
     if: inputs.windows

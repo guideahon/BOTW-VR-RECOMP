@@ -412,6 +412,37 @@ def vr_own_release_shown_not_installed():
     assert not any(h[0] == '/d/' + name for h in S.hits), 'nothing downloaded'
 
 
+def vr_feed(sig=None):   # a BOTW VR release of this platform; sig: its AppImage's .sig (None: unsigned)
+    tag, name = 'vr-2026.12.11', f'BOTW-VR-Recomp-alpha-2026.12.11-{ARCH}.AppImage'
+    assets = [{'name': name, 'browser_download_url': S.url('/d/' + name), 'size': len(NEW_FILE),
+               'digest': 'sha256:' + hashlib.sha256(NEW_FILE).hexdigest()},
+              {'name': name + '.zsync', 'browser_download_url': S.url('/d/z'), 'size': 1, 'digest': None}]
+    if sig is not None:
+        assets.append({'name': name + '.sig', 'browser_download_url': S.url('/d/vr.sig'), 'size': 128, 'digest': None})
+        S.routes['/d/vr.sig'] = (200, sig, {})
+    S.routes['/feed'] = (200, json.dumps([{'tag_name': tag, 'draft': False, 'html_url': 'p1', 'assets': assets}]).encode(), {})
+    S.routes['/d/' + name] = (200, NEW_FILE, {})
+
+
+@scenario
+def vr_signed_release_installed():
+    # (2026-12-10: BOTW VR signs its AppImages with its own key; a signed release is installed in place)
+    a = App('vrsigned')
+    vr_feed(sign(NEW_FILE))
+    r = a.run('apply', tool=VR_TOOL, current=VR_CURRENT)
+    assert r.get('status') == 'installed', r
+    assert a.read() == NEW_FILE and a.has('.old')
+
+
+@scenario
+def vr_signed_with_another_key_refused():
+    a = App('vrother')
+    vr_feed(sign(NEW_FILE, OTHER))
+    expect(a.run('apply', tool=VR_TOOL, current=VR_CURRENT), 'bad_signature')
+    a.assert_old()
+    assert not a.has('.part')
+
+
 def main():
     want = sys.argv[1] if len(sys.argv) > 1 else ''
     names = [n for n in SC if want in n]

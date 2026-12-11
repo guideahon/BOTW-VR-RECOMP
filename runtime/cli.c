@@ -750,7 +750,8 @@ static int cmd_update(int argc, char **argv) {
     }
 #ifdef SW_VR
     else if (s == UPDATE_AVAILABLE)
-        fprintf(cli_out, "BOTW VR %s is out: https://github.com/guideahon/BOTW-VR-RECOMP/releases/tag/vr-%s\n", version, version);
+        fprintf(cli_out, "BOTW VR %s is out: https://github.com/guideahon/BOTW-VR-RECOMP/releases/tag/vr-%s%s\n", version, version,
+                update_applies_here() ? " (Savage Wind Configuration's Update installs it)" : "");
     else if (s == UPDATE_CURRENT) fprintf(cli_out, "BOTW VR is up to date.\n");
 #else
     else if (s == UPDATE_AVAILABLE) fprintf(cli_out, "Savage Wind %s is out. Savage Wind Configuration installs it.\n", version);

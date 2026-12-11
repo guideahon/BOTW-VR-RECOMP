@@ -459,7 +459,14 @@ UpdateState update_check_state(char *version, size_t vn, char *message, size_t m
 }
 
 #if defined(SW_VR) && !defined(_WIN32)
-bool update_opens_page(void) { return true; }
+// BOTW VR: a release with a signed AppImage is installed here (update_applies_here); one without (before 2026-12-11)
+// opens its page instead
+bool update_opens_page(void) {
+    pthread_mutex_lock(&g_check_lock);
+    bool signed_ = g_release.sig_url[0] != 0;
+    pthread_mutex_unlock(&g_check_lock);
+    return !signed_;
+}
 bool update_open_page(char *message, size_t mn) {
     UcRelease r;
     pthread_mutex_lock(&g_check_lock);
@@ -493,7 +500,7 @@ bool update_rollback_start(void) {
 }
 #else
 #ifdef SW_VR
-bool update_applies_here(void) { return false; }  // (BOTW VR: update_open_page)
+bool update_applies_here(void) { return !update_opens_page(); }  // (BOTW VR: a signed release; else update_open_page)
 #else
 bool update_applies_here(void) { return true; }
 #endif

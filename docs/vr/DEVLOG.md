@@ -5,6 +5,22 @@
 What was done, how it was tested and what is left, newest first. Settings and tests: [../VR.md](../VR.md); reverse
 engineering: [re-notes.md](re-notes.md); the state of every feature: [FEATURES.md](FEATURES.md).
 
+## 2026-12-10 (the in-app Update installs signed BOTW VR releases)
+
+- **BOTW VR's own signing key** (ECDSA P-256, made with openssl): the public half in `runtime/vr/botwvr_update_key.h`,
+  the private one outside the repository (the maintainer's machine; it goes in as the `BOTWVR_UPDATE_KEY` secret).
+  VR builds carry only this key, not Savage Wind's: a Savage Wind release can never pass (issue #2, twice over).
+- **`vr-release.yml`** signs each AppImage with the secret (`tools/sign_update.py`, `<AppImage>.sig` uploaded with it)
+  and stops if the secret is not the built-in key; without the secret it warns and the release goes out unsigned.
+- **The AppImage:** a release with its `.sig` is downloaded, checked (size, GitHub's sha256, the signature), started
+  once (`--update-health`) and put in place of the running AppImage, as Savage Wind does; one without a `.sig` (every
+  release up to 2026.12.10.1) still opens its page (`update_opens_page`). The download address must be BOTW VR's.
+- **Tests:** `make test-update-appimage` 27 of 27 (new: `vr_signed_release_installed`,
+  `vr_signed_with_another_key_refused`); `make test-update-core` passes; the VR binary has BOTW VR's key and not Savage
+  Wind's.
+- **Left:** the secret (the maintainer adds it), then a release signed and an update from it in a real AppImage.
+  Windows: SW Update is not in the VR zip.
+
 ## 2026-12-10 (Colour vision in the headset; BOTW VR's issue forms)
 
 - **Colour vision never reached the headset (S07):** Accessibility > Colour vision is applied when the picture is

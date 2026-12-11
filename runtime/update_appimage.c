@@ -5,7 +5,11 @@
 #endif
 #include "update_appimage.h"
 #include "platform.h"
+#ifdef SW_VR
+#include "vr/botwvr_update_key.h"
+#else
 #include "platform/sw_update_key.h"
+#endif
 #include "update_crypto.h"
 
 #include <errno.h>
@@ -24,8 +28,9 @@
 #include <fcntl.h>
 
 #ifdef SW_VR
-// BOTW VR checks its own releases and only shows the new one's page: they are not signed with Savage Wind's key, and
-// Savage Wind's releases (which are) have no VR - installing those over BOTW VR is what issue #2 reported.
+// BOTW VR checks its own releases only: Savage Wind's (signed with Savage Wind's key) have no VR - installing those over
+// BOTW VR is what issue #2 reported. A release whose AppImage has a .sig is installed, verified with BOTW VR's own key
+// (runtime/vr/botwvr_update_key.h); one without (those before 2026-12-11) is shown by opening its page.
 #define REPO "guideahon/BOTW-VR-RECOMP"
 #define RELEASE_PAGE_PREFIX "https://github.com/" REPO "/releases/"
 #else
@@ -33,6 +38,11 @@
 #endif
 #define FEED_URL "https://api.github.com/repos/" REPO "/releases?per_page=30"
 #define DOWNLOAD_PREFIX "https://github.com/" REPO "/releases/download/"
+#ifdef SW_VR
+#define UPDATE_SIGNER "BOTW VR project"
+#else
+#define UPDATE_SIGNER "Savage Wind team"
+#endif
 #define HEALTH_EXIT 73  // savagewind --update-health (runtime/main.c)
 
 #if defined(__x86_64__)
@@ -271,7 +281,9 @@ bool appimage_find_update(const char *work, const char *current, UcRelease *out,
                 *available = pick == UC_PICK_UPDATE;
 #ifndef SW_UPDATE_TEST
 #ifdef SW_VR
-                if (*available && strncmp(out->page_url, RELEASE_PAGE_PREFIX, sizeof RELEASE_PAGE_PREFIX - 1)) {
+                if (*available && (strncmp(out->page_url, RELEASE_PAGE_PREFIX, sizeof RELEASE_PAGE_PREFIX - 1) ||
+                                   strncmp(out->zip_url, DOWNLOAD_PREFIX, sizeof DOWNLOAD_PREFIX - 1) ||
+                                   (out->sig_url[0] && strncmp(out->sig_url, DOWNLOAD_PREFIX, sizeof DOWNLOAD_PREFIX - 1)))) {
 #else
                 if (*available && (strncmp(out->zip_url, DOWNLOAD_PREFIX, sizeof DOWNLOAD_PREFIX - 1) ||
                                    strncmp(out->sig_url, DOWNLOAD_PREFIX, sizeof DOWNLOAD_PREFIX - 1))) {
@@ -297,6 +309,8 @@ static bool signature_ok(const uint8_t hash[32], const uint8_t sig[64]) {
 #ifdef SW_UPDATE_TEST_PUBKEY
     uint8_t key[64];
     return uc_hex_decode(SW_UPDATE_TEST_PUBKEY, key, 64) && uc_p256_verify(hash, sig, key);
+#elif defined(SW_VR)
+    return uc_p256_verify(hash, sig, BOTWVR_UPDATE_PUBKEY);
 #else
     return uc_p256_verify(hash, sig, SW_UPDATE_PUBKEY);
 #endif
@@ -354,9 +368,9 @@ bool appimage_open_page(const UcRelease *r, UpdateProblem *p) {
 
 bool appimage_install(const char *work, const UcRelease *r, volatile float *progress, UpdateProblem *p) {
 #ifdef SW_VR
-    (void)work, (void)r, (void)progress;
-    return fail(p, "manual", "BOTW VR is updated by hand",
-                "Download the new AppImage from the release page (or use AppImageUpdate). Nothing was changed.");
+    if (!r->sig_url[0])   // (a release from before BOTW VR signed them: its page, update_open_page)
+        return fail(p, "manual", "This BOTW VR release is updated by hand",
+                    "It has no signature. Download the new AppImage from the release page (or use AppImageUpdate). Nothing was changed.");
 #endif
     const char *self = appimage_path();
     if (!self) return fail(p, "not_appimage", "This copy can't update itself", "Only the AppImage releases can update themselves.");
@@ -421,7 +435,7 @@ bool appimage_install(const char *work, const UcRelease *r, volatile float *prog
     if (!sig_read || !signature_ok(hash, sig)) {
         remove(part);
         return fail(p, "bad_signature", "This update did not pass the security check",
-                    "The download is not signed by the Savage Wind team, so it was deleted and NOT installed. Do not look for "
+                    "The download is not signed by the " UPDATE_SIGNER ", so it was deleted and NOT installed. Do not look for "
                     "this file elsewhere. Please report this on the project's GitHub page.");
     }
     fprintf(stderr, "[update] signature ok, sha256 %s\n", hex);
