@@ -159,7 +159,7 @@ static void cmd_set(int argc, char **argv, ControlReply *r) {
         return;
     }
     if (!strcmp(argv[1], "graphics_preset")) {  // (Video > Graphics preset: its name or number; as the Options page applies it)
-        int n = graphics_preset_count(), k = -1;
+        int n = GPRESET_COUNT, k = -1;   // (every preset by its id; Savage Wind 0.7.1 counts the offered ones by kind)
         for (int i = 0; i < n; i++)
             if (!strcasecmp(argv[2], g_gpreset_names[i])) k = i;
         if (k < 0 && argv[2][0] >= '0' && argv[2][0] <= '9' && !argv[2][1]) k = argv[2][0] - '0';
