@@ -6,7 +6,7 @@ change made live through the control `set` (as the Options page stores it):
   V17 upscaler sgsr + render_scale 75   the scene smaller than 0.75 (75% divided by the upscaler's mode) and brought
                            up by Snapdragon GSR (" sgsr1" in the log's [post] scene line), both eyes alike
   S02 graphics_preset Potato, then Savage   each taken (the reply's render scale, upscaler, anti-aliasing), the scene
-                           at most half the image's size with Potato (50%, Dynamic) and 1.5 times with Savage
+                           at most half the image's size with Potato (50%, Dynamic) and at Savage's own render scale (150% to 0.7.0, 100% from 0.7.1)
 The pictures' sharpness (mean difference between neighbours) is printed, not judged: supersampling lowers it (less
 aliasing) and Potato's sharpening raises it.
 Every step: the eyes keep getting pictures (world frames go on), both eyes captured (fake_xr `shot`, tools/vr/vr_shots.py).
@@ -107,9 +107,13 @@ def main():
     rp = [x for x in S['potato'][1] if isinstance(x, dict)]
     rs = [x for x in S['savage'][1] if isinstance(x, dict)]
     check(rp and rp[0].get('graphics_preset') == 'Potato' and rp[0].get('render_scale') == 0, 'S02 Potato taken (%s)' % rp)
-    check(rs and rs[0].get('graphics_preset') == 'Savage' and rs[0].get('render_scale') == 4, 'S02 Savage taken (%s)' % rs)
+    check(rs and rs[0].get('graphics_preset') == 'Savage' and rs[0].get('render_scale', 0) >= 2 and rs[0].get('upscaler') == 0,
+          'S02 Savage taken: render scale 100%% or more, no upscaler (%s)' % rs)
     check(0 < pm['potato'] <= 500, 'S02 Potato: the scene at most half the image (%d/1000)' % pm['potato'])
-    check(abs(pm['savage'] - 1500) <= 10, 'S02 Savage: the scene 1.5 times the image (%d/1000)' % pm['savage'])
+    # (the preset's own render scale: 150% to Savage Wind 0.7.0, 100% from 0.7.1)
+    want = {0: 500, 1: 750, 2: 1000, 3: 1250, 4: 1500, 5: 2000}.get(rs[0].get('render_scale') if rs else -1, -1)
+    check(abs(pm['savage'] - want) <= 10, 'S02 Savage: the scene at its render scale (%d/1000, the preset says %d)' % (
+        pm['savage'], want))
     print('PASS' if ok else 'FAIL')
     sys.exit(0 if ok else 1)
 
