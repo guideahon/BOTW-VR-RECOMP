@@ -5,6 +5,21 @@
 What was done, how it was tested and what is left, newest first. Settings and tests: [../VR.md](../VR.md); reverse
 engineering: [re-notes.md](re-notes.md); the state of every feature: [FEATURES.md](FEATURES.md).
 
+## 2026-12-10 (Savage Wind 0.7.1 and 0.7.2 merged into main)
+
+- **Merged:** `main` into `merge-beta1` (2026.12.10.1 and after), then `upstream/test` (89 commits: 0.7.1 and 0.7.2's
+  batches 1-5), then `merge-beta1` into `main`. 24 + 37 files with conflicts; how each was resolved is in
+  [UPSTREAMS.md](UPSTREAMS.md). VR keeps its own version, updater and key; Savage Wind's nightly channel is not shown in
+  VR builds; the VR page moved to id 40, VR's post images past GTAO's.
+- **Found on the way, likely the frozen animals (2026-11-24):** VR hid the sun's flare by zeroing every occlusion
+  query; Savage Wind 0.7.1 found (#1361) that a sun counted as unseen keeps enemies from chasing. Now only the sun's,
+  reported as 1, as upstream. To confirm in the headset.
+- **Tests:** regression suite 27 of 27, every mode (`video-settings` failed first: Savage Wind 0.7.1's Savage preset
+  is at 100% render scale, not 150%; the test now reads the preset's own); VR unit tests pass; updater 27 of 27. A first
+  run crashed at start (`the game code has no address for byml_get_string`): the game code library was the one made
+  before the merge (`make` relinked it); `make gen` and a rebuild fixed it - a player's start screen rebuilds it.
+- **Left:** a release (Windows and Steam Frame are built by CI only), a route in the Quest 3.
+
 ## 2026-12-10 (Video settings in the headset: an automated check)
 
 - **`tools/vr/test_vr_video.py`** (Stereo, fake_xr, each setting changed live through `set`): Render scale 150 draws

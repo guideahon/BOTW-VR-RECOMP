@@ -7,6 +7,22 @@ en [../VR.md](../VR.md) (variables, tests) y la ingeniería inversa en [re-notes
 probar con el visor puesto, en [CHECKLIST.es.md](CHECKLIST.es.md); el estado de cada feature, en
 [FEATURES.es.md](FEATURES.es.md).
 
+## 2026-12-10 (Savage Wind 0.7.1 y 0.7.2 mergeados en main)
+
+- **Mergeado:** `main` en `merge-beta1` (2026.12.10.1 y lo posterior), después `upstream/test` (89 commits: 0.7.1 y
+  los lotes 1-5 de 0.7.2), después `merge-beta1` en `main`. 24 + 37 archivos con conflictos; cómo se resolvió cada uno
+  está en [UPSTREAMS.es.md](UPSTREAMS.es.md). VR mantiene su versión, su updater y su clave; el canal nightly de Savage
+  Wind no se muestra en los builds de VR; la página VR pasó al id 40, las post images de VR después de las de GTAO.
+- **Encontrado en el camino, probablemente los animales congelados (2026-11-24):** VR ocultaba el destello del sol
+  poniendo en cero todas las consultas de oclusión; Savage Wind 0.7.1 encontró (#1361) que un sol "no visto" hace que
+  los enemigos no persigan. Ahora sólo la del sol, informada como 1, como upstream. Falta confirmarlo en el visor.
+- **Tests:** suite de regresión 27 de 27, todos los modos (`video-settings` falló primero: el preset Savage de Savage
+  Wind 0.7.1 está a escala 100%, no 150%; el test ahora lee la del preset); tests unitarios de VR pasan; updater 27 de
+  27. Una primera corrida se cortó al arrancar (`the game code has no address for byml_get_string`): la biblioteca de
+  código del juego era la de antes del merge (`make` la volvió a enlazar); `make gen` y recompilar lo arreglaron - la
+  pantalla de inicio de un jugador la regenera.
+- **Queda:** un release (Windows y Steam Frame los compila sólo CI), un recorrido en el Quest 3.
+
 ## 2026-12-10 (Ajustes de video en el visor: un control automático)
 
 - **`tools/vr/test_vr_video.py`** (Stereo, fake_xr, cada ajuste cambiado en vivo con `set`): Escala de render 150
