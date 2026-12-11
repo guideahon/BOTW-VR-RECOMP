@@ -73,6 +73,11 @@ static struct {
     float eye_height, forward;  // first person: the eye above Link's feet, and ahead of his head's centre (m)
     float eye_used;             // ... the height used last (Standing: the player's own)
     float climb_eye;            // climbing: how far the eye is put back from the wall (0..1)
+    float tp_dist[64];          // third person: the camera's distance from Link's head, the last frames (no collision)
+    double tp_t[64];
+    int tp_n;
+    uint64_t tp_unpushed;       // frames the camera was put back past what pushed it in
+    float tp_free;              // the last free distance (kept while the camera stays pulled in)
     bool fp_now;           // the last camera was set in first person
     int events;            // -1 not read yet: SAVAGEWIND_VR_EVENTS (EV_*)
     bool in_event;         // the last camera was set in an event
@@ -799,10 +804,34 @@ void vr_camera_lookat(float *f) {
         // third person: the game's camera moved toward Link's head or away from it (BetterVR's ThirdPlayerDistance;
         // the Options page's Third-person distance, % of the game's own), along the line between them
         int k = vr_opt(VR_OPT_THIRD_DISTANCE);
-        if (k > 0 && k != 100) {
-            vr_vec3 head = vr_v3((float)lp[0], (float)lp[1] + 1.5f, (float)lp[2]);
-            geye = vr_v3_add(head, vr_v3_scale(vr_v3_sub(geye, head), k / 100.0f));
+        vr_vec3 head = vr_v3((float)lp[0], (float)lp[1] + 1.5f, (float)lp[2]);
+        // P14, Options > VR > Camera through walls: the game pulls its camera in along that line when something is in
+        // the way (a wall, a tree, the ground behind Link), and the view jumps toward him. With it on the camera keeps
+        // the distance it had in the last 2 s while nothing pulled it in: a camera more than 10% nearer than that is
+        // put back to it along the same line (it may then be inside the wall: the player's choice)
+        if (vr_opt(VR_OPT_THIRD_NO_COLLISION) == 1) {
+            // (the free distance: the longest of the last 2 s's unpulled ones; while the camera stays pulled in - a
+            //  wall behind Link for 10 s - the last free one is kept: the game's 6-6.7 m, pulled to 2.07 by a rock)
+            vr_vec3 off = vr_v3_sub(geye, head);
+            float d = vr_v3_len(off), free_d = 0;
+            double now_s = plat_now_ns() / 1e9;
+            for (int i = 0; i < 64 && i < c.tp_n; i++)
+                if (now_s - c.tp_t[i] < 2.0 && c.tp_dist[i] > free_d) free_d = c.tp_dist[i];
+            if (free_d > 0) c.tp_free = free_d;
+            else free_d = c.tp_free;
+            bool pulled = d > 0.05f && free_d > 0 && d < free_d * 0.9f;
+            if (getenv("SAVAGEWIND_VR_TRACE_WALLS") && (c.tp_n + (int)c.tp_unpushed) % 60 == 0)
+                LOG("[vr] third person: the camera %.2f m from Link's head, free %.2f: %s\n", d, free_d,
+                    pulled ? "put back" : "as the game has it");
+            if (pulled) {
+                geye = vr_v3_add(head, vr_v3_scale(off, free_d / d));
+                c.tp_unpushed++;
+            } else {
+                int at = c.tp_n++ % 64;
+                c.tp_dist[at] = d, c.tp_t[at] = now_s;
+            }
         }
+        if (k > 0 && k != 100) geye = vr_v3_add(head, vr_v3_scale(vr_v3_sub(geye, head), k / 100.0f));
     }
     // roomscale (BetterVR's): Link walked toward the head since the last camera: the neutral head follows him, so the
     // eye stays where the player's head is in the world while his body catches up. Only his step toward the head, and
@@ -1021,6 +1050,7 @@ void vr_ui_project(float *xy, uint64_t caller, const float *half) {
     if (isfinite(x) && isfinite(y)) xy[0] = x, xy[1] = y;
 }
 uint64_t vr_ui_projected(void) { return c.ui_projected; }
+uint64_t vr_third_unpushed(void) { return c.tp_unpushed; }
 uint64_t vr_ui_stamina(void) { return c.ui_stamina; }
 
 bool vr_persp(float *tan_fovy, float *aspect) {

@@ -758,6 +758,9 @@ void build_vr_items(std::vector<Item> &v) {
                      },
                      [](const Item &, int x) { g_settings.vr[VR_OPT_THIRD_DISTANCE] = k_vr_third[x]; }, 2);
     v.push_back(td);
+    v.push_back(vr_toggle("Camera through walls", "Third person: when a wall, a tree or the ground behind Link would pull "
+                          "the camera in toward him, it keeps its distance instead (it may then be inside the wall).",
+                          VR_OPT_THIRD_NO_COLLISION, false));
     Item hgt = choice(P_VR, "Height", "Raises or lowers your eyes in first person, for a different height or playing "
                       "seated.", [](const Item &) { return N(k_vr_height); },
                       [](const Item &, int x) {

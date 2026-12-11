@@ -13,7 +13,7 @@ En español: [FEATURES.es.md](FEATURES.es.md).
   the game window and `savagewind.log` if you can.
 - **Origin**: BVR from BetterVR, Mod this mod's own, SW Savage Wind's.
 
-Summary: 205 features; implemented 185, AI validated 169, human validated 4, failing in the headset 1.
+Summary: 205 features; implemented 186, AI validated 170, human validated 4, failing in the headset 1.
 
 ## V. Headset and picture
 
@@ -56,7 +56,7 @@ Summary: 205 features; implemented 185, AI validated 169, human validated 4, fai
 | P11 | Swimming: the eye above the water | BVR | ✅ | ✅ | ⬜ | Swim: the eye just above the surface, following Link's head |
 | P12 | The scope (Sheikah Slate) on the virtual screen, with its zoom | BVR | ✅ | ✅ | ⬜ | Right stick click held: the scope on the flat screen; let go: the world |
 | P13 | Shrine doors and LinkTag actors in stereo | BVR | ✅ | ✅ | ⬜ | Enter a shrine: the door opens normally |
-| P14 | Third-person camera without collision where it gets in the way | BVR | 🟡 | ⬜ | ⬜ | Only the distance is done; walls still push the camera |
+| P14 | Third-person camera through walls (Options > VR > Camera through walls, off by default): when the game pulls its camera in toward Link for a wall, a tree or the ground behind him, it keeps its free distance (test_vr_through_walls.py: 2.1 m pulled in by a rock, 6.8 m with it on) | Mod | ✅ | ✅ | ⬜ | Third person, back up against a wall or a cliff: the camera stays where it was instead of jumping to his back |
 | P15 | The camera riding a sand seal | BVR | ❌ | ⬜ | ⬜ | Not done |
 | P16 | Third person with the head turned: the view turned once, not twice (our camera told apart from the game's by eye and direction) | Mod | ✅ | ✅ | ⬜ | Third person, look to a side and turn with the right stick: both eyes join, the view does not swing |
 

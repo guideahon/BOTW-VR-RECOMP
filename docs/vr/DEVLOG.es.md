@@ -7,6 +7,23 @@ en [../VR.md](../VR.md) (variables, tests) y la ingeniería inversa en [re-notes
 probar con el visor puesto, en [CHECKLIST.es.md](CHECKLIST.es.md); el estado de cada feature, en
 [FEATURES.es.md](FEATURES.es.md).
 
+## 2026-12-11 (cámara de tercera persona a través de paredes, P14; un intento con el hilo que traduce)
+
+- **Cámara a través de paredes** (Opciones > VR, `vr_camera_through_walls`, `SAVAGEWIND_VR_CAMERA_THROUGH_WALLS=1`;
+  apagada por defecto, 14 idiomas): el juego acerca su cámara por la línea hacia la cabeza de Link cuando algo está
+  detrás; la cámara mantiene su distancia libre (la más larga sin acercar de los últimos 2 s, guardada mientras siga
+  acercada) sobre la misma línea. No es de BetterVR (que saltea la colisión sólo en primera persona, por velocidad).
+  La roca frente al inicio de la Meseta, la cabeza dada vuelta: los 6,0-6,7 m del juego pasaban a 1,86-2,07 m; con la
+  opción 6,8 m (`tools/vr/test_vr_through_walls.py`, caso `through-walls`; `SAVAGEWIND_VR_TRACE_WALLS=1` lo registra).
+- **Encontrado:** las variables de entorno de las opciones de VR leían "1" como apagado en cualquier interruptor no
+  listado (suponen encendido por defecto): ahora están la Vista de espectador y ésta.
+- **El hilo que traduce:** perfilado en Stereo (`bench/profile.py`): las zonas del propio perfilador sólo pesan mientras
+  graba. Saltear el contador de ciclos en las zonas sin grabar no midió nada (118,6 contra 119,8 fps de visor, 3
+  corridas cada uno): no se dejó.
+- **Magnesis (U08):** `play_magnesis.py` ahora elige Magnesis siempre (la fila de runas desde su inicio, un empujón
+  mueve dos lugares), agarra con A (el layout de Quest) y sigue la espada soltada por su objeto; el agarre en sí todavía
+  no prendió (la espada quedó en pasto alto): el paso siguiente antes del giro con la muñeca.
+
 ## 2026-12-11 (la cabeza de Link conserva su sombra en primera persona, B08)
 
 - **Encontrado en la Switch** (los comandos `mem` del control, fake_xr): el objeto que recibe `vr_skel_calc` para Link

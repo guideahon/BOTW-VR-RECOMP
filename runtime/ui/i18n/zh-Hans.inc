@@ -2038,3 +2038,5 @@ T("Adds screen-space horizon-based ambient occlusion (GTAO) from the scene depth
 T("Opens the new version's page to download it", "打开新版本的页面以下载")
 T("Spectator view", "观众视图")
 T("The monitor shows the play for a recording or a stream: one eye's picture without the HUD, 16:9, with black bars in the window. The window is shown and updated in play (if the headset stutters with it on, turn it off).", "显示器显示游戏画面，便于录制或直播：一只眼的画面，不含 HUD，16:9，窗口中带黑边。游戏中会显示并更新窗口（若开启后头显卡顿，请关闭）。")
+T("Camera through walls", "镜头穿墙")
+T("Third person: when a wall, a tree or the ground behind Link would pull the camera in toward him, it keeps its distance instead (it may then be inside the wall).", "第三人称：当林克身后的墙、树或地面会把镜头拉近他时，镜头改为保持距离（此时可能位于墙内）。")

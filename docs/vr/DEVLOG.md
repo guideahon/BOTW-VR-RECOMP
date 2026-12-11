@@ -5,6 +5,23 @@
 What was done, how it was tested and what is left, newest first. Settings and tests: [../VR.md](../VR.md); reverse
 engineering: [re-notes.md](re-notes.md); the state of every feature: [FEATURES.md](FEATURES.md).
 
+## 2026-12-11 (third-person camera through walls, P14; a translating-thread try)
+
+- **Camera through walls** (Options > VR, `vr_camera_through_walls`, `SAVAGEWIND_VR_CAMERA_THROUGH_WALLS=1`; off by
+  default, 14 languages): the game pulls its camera in along the line to Link's head when something is behind him; the
+  camera keeps its free distance (the longest unpulled one of the last 2 s, kept while it stays pulled in) along the
+  same line. Not BetterVR's (it skips the collision in first person only, for speed). The rock ahead of the Great
+  Plateau's start, the head turned away: the game's 6.0-6.7 m became 1.86-2.07 m; with the option 6.8 m
+  (`tools/vr/test_vr_through_walls.py`, case `through-walls`; `SAVAGEWIND_VR_TRACE_WALLS=1` logs it).
+- **Found:** the VR options' environment variables read "1" as off for any toggle not listed (they assume on by
+  default): Spectator view's and this one's are listed now.
+- **The translating thread:** profiled in Stereo (`bench/profile.py`): the profiler's own zones look big only while it
+  records. Skipping the cycle counter in zones when not recording measured nothing (118.6 against 119.8 headset fps,
+  3 runs each): not kept.
+- **Magnesis (U08):** `play_magnesis.py` now picks Magnesis every time (the runes' row from its start, one push moves
+  two slots), grabs with A (the Quest layout) and follows the dropped sword by its object; the grab itself did not take
+  yet (the sword lay in tall grass): the next step before the wrist's spin.
+
 ## 2026-12-11 (Link's head keeps its shadow in first person, B08)
 
 - **Found on the Switch** (the control's `mem` commands, fake_xr): the object `vr_skel_calc` gets for Link is the game's

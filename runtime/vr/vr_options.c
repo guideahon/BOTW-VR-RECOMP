@@ -35,6 +35,7 @@ static int from_env(int id, const char *e) {
     case VR_OPT_SLOT_GUIDE: return !strcmp(e, "off") || !strcmp(e, "0") ? 1 : !strcmp(e, "always") ? 2 : 0;
     case VR_OPT_DEADZONE: return atoi(e) >= 1 && atoi(e) <= 60 ? atoi(e) : 0;        // (percent)
     case VR_OPT_EXPERIMENTAL: return *e == '1';
+    case VR_OPT_SPECTATOR: case VR_OPT_THIRD_NO_COLLISION: return *e == '1';   // (off by default)
     case VR_OPT_RENDER: return !strcmp(e, "stereo") || !strcmp(e, "compat") ? 1 : !strcmp(e, "multiview") ? 2 :
                                !strcmp(e, "mono") ? 3 : 0;
     case VR_OPT_ANGVEL_FIX: return !strcmp(e, "on") || !strcmp(e, "1") ? 1 : !strcmp(e, "off") || !strcmp(e, "0") ? 2 : 0;
@@ -66,7 +67,7 @@ static const char *const env_names[VR_OPT_COUNT] = {
     [VR_OPT_WORLD_SCALE] = "SAVAGEWIND_VR_WORLD_SCALE", [VR_OPT_IPD_SCALE] = "SAVAGEWIND_VR_IPD_SCALE",
     [VR_OPT_RENDER] = "SAVAGEWIND_VR_RENDER", [VR_OPT_EXPERIMENTAL] = "SAVAGEWIND_VR_EXPERIMENTAL",
     [VR_OPT_HIDE_WINDOW] = "SAVAGEWIND_VR_HIDE_WINDOW", [VR_OPT_PERFORMANCE] = "SAVAGEWIND_VR_PERFORMANCE",
-    [VR_OPT_SPECTATOR] = "SAVAGEWIND_VR_SPECTATOR",
+    [VR_OPT_SPECTATOR] = "SAVAGEWIND_VR_SPECTATOR", [VR_OPT_THIRD_NO_COLLISION] = "SAVAGEWIND_VR_CAMERA_THROUGH_WALLS",
 };
 
 int vr_opt(int id) {

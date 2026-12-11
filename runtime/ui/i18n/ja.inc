@@ -2038,3 +2038,5 @@ T("Adds screen-space horizon-based ambient occlusion (GTAO) from the scene depth
 T("Opens the new version's page to download it", "新しいバージョンのページを開いてダウンロードします")
 T("Spectator view", "観戦ビュー")
 T("The monitor shows the play for a recording or a stream: one eye's picture without the HUD, 16:9, with black bars in the window. The window is shown and updated in play (if the headset stutters with it on, turn it off).", "録画や配信のためにモニターにプレイを表示します：片目の画像をHUDなしで16:9、ウィンドウに黒帯付きで表示。プレイ中もウィンドウを表示・更新します（オンでヘッドセットがカクつく場合はオフにしてください）。")
+T("Camera through walls", "壁を通り抜けるカメラ")
+T("Third person: when a wall, a tree or the ground behind Link would pull the camera in toward him, it keeps its distance instead (it may then be inside the wall).", "三人称：リンクの後ろの壁や木、地面でカメラが彼に寄せられるとき、代わりに距離を保ちます（その場合、壁の中に入ることがあります）。")

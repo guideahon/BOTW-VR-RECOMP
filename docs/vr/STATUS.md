@@ -117,7 +117,6 @@ What is not built yet, by size. A row with an ID is in [FEATURES.md](FEATURES.md
 | ID | What | Game code to find |
 |---|---|---|
 | U08 | Magnesis: spin the held object with the wrist | where the Magnesis manager (main+0x1e15f18) pushes the held body; `RigidBody::setAngularVelocity` |
-| P14 | Third-person camera without collision where it gets in the way | the camera's collision step |
 | P15 | The camera riding a sand seal | the sand seal riding state |
 | K09 | Full roomscale: Link's body moved to where you walk, with its own casts | the player's position update and a shape cast (K07, the walk stick toward the head, is the partial version) |
 | C34 | Ladders exactly as BetterVR (the ladder state) | implemented by the turn's sign; check on a real ladder before going further |
