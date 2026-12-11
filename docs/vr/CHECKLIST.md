@@ -8,8 +8,10 @@ only from what the player reports.
 
 ## This build: what to test, what to ignore
 
-Every release's notes say the same (a tester's request, 2026-11-25). Updated with each release; now [alpha 2026.12.10.1](https://github.com/guideahon/BOTW-VR-RECOMP/releases/tag/vr-2026.12.10.1)
-(released 2026-12-10). What came in 28.1-28.4 still counts if you did not try it:
+Every release's notes say the same (a tester's request, 2026-11-25). Updated with each release; now [alpha 2026.12.10.2](https://github.com/guideahon/BOTW-VR-RECOMP/releases/tag/vr-2026.12.10.2)
+(released 2026-12-10, on Savage Wind 0.7.1 / 0.7.2). First: **do animals and enemies move and chase you from afar
+now?** (they froze a few metres away; likely fixed). Then **Colour vision** (Accessibility) in the headset, and the video
+settings (Render scale, Snapdragon GSR, presets). What came in 2026.12.10.1 and 28.x still counts if you did not try it:
 
 - **Running with a weapon and shield worn (B14):** they, and Link's body, should no longer appear and disappear. Run
   and sprint diagonally with a claymore and a shield on the back. If it still happens, send the log and the headset's

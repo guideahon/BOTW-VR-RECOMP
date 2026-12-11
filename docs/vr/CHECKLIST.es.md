@@ -9,7 +9,10 @@ columna humana se completa solo con lo que reporta el jugador.
 ## Este build: qué probar y qué ignorar
 
 Las notas de cada release dicen lo mismo (pedido de un tester, 2026-11-25). Se actualiza con cada release; ahora
-[alpha 2026.12.10.1](https://github.com/guideahon/BOTW-VR-RECOMP/releases/tag/vr-2026.12.10.1) (publicado el 2026-12-10). Lo de 28.1-28.4 que no
+[alpha 2026.12.10.2](https://github.com/guideahon/BOTW-VR-RECOMP/releases/tag/vr-2026.12.10.2) (publicado el 2026-12-10, sobre Savage Wind 0.7.1 / 0.7.2). Primero: **¿los animales y
+enemigos ahora se mueven y te persiguen desde lejos?** (se congelaban a unos metros; probablemente arreglado). Después el
+**daltonismo** (Accesibilidad) en el visor y los ajustes de video (escala de render, Snapdragon GSR, presets). Lo de
+2026.12.10.1 y 28.x que no
 probaste también vale:
 
 - **Correr con armas y escudo puestos (B14):** ya no deberían aparecer y desaparecer, ni el cuerpo de Link. Probá

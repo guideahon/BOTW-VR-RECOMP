@@ -5,6 +5,17 @@
 What was done, how it was tested and what is left, newest first. Settings and tests: [../VR.md](../VR.md); reverse
 engineering: [re-notes.md](re-notes.md); the state of every feature: [FEATURES.md](FEATURES.md).
 
+## 2026-12-10 (alpha 2026.12.10.2 released)
+
+- **Released** [alpha 2026.12.10.2](https://github.com/guideahon/BOTW-VR-RECOMP/releases/tag/vr-2026.12.10.2): the
+  first on Savage Wind 0.7.1 / 0.7.2, and the first with signed AppImages (`<AppImage>.sig`; the x86_64 one checked
+  with the built-in key: `openssl` "Verified OK"). Windows zip, x86_64 and Steam Frame aarch64 AppImages.
+- **Before it:** regression suite 27 of 27 (every mode) on the merged build; CI's Tests failed on `i18n_check`: Turkish,
+  a language upstream added, had none of BOTW VR's 180 strings, and the update button's new line had no translation:
+  both added, Tests green.
+- **Its notes:** the first start sets the game up again (new generator) and the shaders are made again; on 28.4 or
+  earlier do not press UPDATE (#2); from this release on UPDATE installs the next BOTW VR release by itself.
+
 ## 2026-12-10 (Savage Wind 0.7.1 and 0.7.2 merged into main)
 
 - **Merged:** `main` into `merge-beta1` (2026.12.10.1 and after), then `upstream/test` (89 commits: 0.7.1 and 0.7.2's

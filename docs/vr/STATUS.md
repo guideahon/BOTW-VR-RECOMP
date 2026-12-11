@@ -2,21 +2,22 @@
 
 *En español: [STATUS.es.md](STATUS.es.md)*
 
-A short summary of what is done and what is missing, as of **2026-12-10** (code to `main` 149ef08, 2026-12-10; latest
-release [alpha 2026.12.10.1](https://github.com/guideahon/BOTW-VR-RECOMP/releases/tag/vr-2026.12.10.1)). Every
+A short summary of what is done and what is missing, as of **2026-12-10** (code to `main` 1a9c9ed, 2026-12-10; latest
+release [alpha 2026.12.10.2](https://github.com/guideahon/BOTW-VR-RECOMP/releases/tag/vr-2026.12.10.2), on Savage Wind 0.7.1 / 0.7.2). Every
 feature, with its three checks (implemented, AI validated, validated in the headset): [FEATURES.md](FEATURES.md). What
 was done day by day: [DEVLOG.md](DEVLOG.md). The upstreams and what is pending from them: [UPSTREAMS.md](UPSTREAMS.md).
 
 **Numbers:** 203 features; 183 implemented, 160 validated by the automated tests (fake_xr, the hand simulator), 4
 validated in the headset, 1 failing in the headset (O18, Multiview). The regression suite
-(`tools/vr/regress.py`, [TESTING.md](TESTING.md)) has 27 cases (25 passing on `main` for 2026.12.10.1, 2026-12-10; `colour-in-headset` and `video-settings` added after it) and on `merge-beta1` (2026-11-29).
+(`tools/vr/regress.py`, [TESTING.md](TESTING.md)) has 27 cases, all passing for 2026.12.10.2 (2026-12-10, every mode).
 
 ## Where the code is
 
 | Where | What it has | Released |
 |---|---|---|
-| tag `vr-2026.12.10.1` = `main` (149ef08, 2026-12-10) | 28.4 + gear while running, no mouth disc, VR loading tips, stamina wheel beside the champions, the Update fix (issue #2) | yes: Windows, x86_64, Steam Frame aarch64 |
-| `merge-beta1` (3df2cd8, 2026-11-29; worktree `../merge-beta1`) | the same work (as the `wip-sessions-2026-11-29` snapshot) + Savage Wind 0.7.0-beta.1 merged + VR fixes after it | **no**, not on `main`, not built for Windows or Steam Frame |
+| tag `vr-2026.12.10.2` = `main` (1a9c9ed, 2026-12-10) | Savage Wind 0.7.1 / 0.7.2 underneath, the occlusion fix (frozen animals, likely), Colour vision in the headset, signed AppImages and updates installed in place, Turkish | yes: Windows, x86_64 (signed), Steam Frame aarch64 (signed) |
+| tag `vr-2026.12.10.1` | 28.4 + gear while running, no mouth disc, VR loading tips, stamina wheel beside the champions, the Update fix (issue #2) | yes |
+| `merge-beta1` | the branch the Savage Wind merges went through; now the same as `main` | - |
 
 ## Done 2026-11-25 to 2026-11-30
 

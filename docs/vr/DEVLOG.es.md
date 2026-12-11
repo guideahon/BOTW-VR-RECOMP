@@ -7,6 +7,17 @@ en [../VR.md](../VR.md) (variables, tests) y la ingeniería inversa en [re-notes
 probar con el visor puesto, en [CHECKLIST.es.md](CHECKLIST.es.md); el estado de cada feature, en
 [FEATURES.es.md](FEATURES.es.md).
 
+## 2026-12-10 (publicada alpha 2026.12.10.2)
+
+- **Publicada** [alpha 2026.12.10.2](https://github.com/guideahon/BOTW-VR-RECOMP/releases/tag/vr-2026.12.10.2): la
+  primera sobre Savage Wind 0.7.1 / 0.7.2, y la primera con AppImages firmados (`<AppImage>.sig`; el de x86_64
+  verificado con la clave del build: `openssl` "Verified OK"). Zip de Windows, AppImages x86_64 y Steam Frame aarch64.
+- **Antes:** suite de regresión 27 de 27 (todos los modos) sobre el build mergeado; los Tests de CI fallaron en
+  `i18n_check`: el turco, un idioma que agregó upstream, no tenía ninguno de los 180 textos de BOTW VR, y la línea nueva
+  del botón de actualizar no tenía traducción: agregados, Tests en verde.
+- **Sus notas:** el primer arranque vuelve a preparar el juego (generador nuevo) y se rehacen los shaders; en 28.4 o
+  anterior no tocar ACTUALIZAR (#2); desde esta versión ACTUALIZAR instala sola la próxima versión de BOTW VR.
+
 ## 2026-12-10 (Savage Wind 0.7.1 y 0.7.2 mergeados en main)
 
 - **Mergeado:** `main` en `merge-beta1` (2026.12.10.1 y lo posterior), después `upstream/test` (89 commits: 0.7.1 y

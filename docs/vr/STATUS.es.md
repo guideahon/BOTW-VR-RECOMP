@@ -2,21 +2,22 @@
 
 *In English: [STATUS.md](STATUS.md)*
 
-Resumen corto de lo hecho y lo que falta, al **2026-12-10** (código hasta `main` 149ef08, 2026-12-10; último release
-[alpha 2026.12.10.1](https://github.com/guideahon/BOTW-VR-RECOMP/releases/tag/vr-2026.12.10.1)). Cada feature con sus
+Resumen corto de lo hecho y lo que falta, al **2026-12-10** (código hasta `main` 1a9c9ed, 2026-12-10; último release
+[alpha 2026.12.10.2](https://github.com/guideahon/BOTW-VR-RECOMP/releases/tag/vr-2026.12.10.2), sobre Savage Wind 0.7.1 / 0.7.2). Cada feature con sus
 tres controles (implementada, validada por IA, validada en el visor): [FEATURES.es.md](FEATURES.es.md). Lo hecho día a
 día: [DEVLOG.es.md](DEVLOG.es.md). Los upstreams y lo pendiente de ellos: [UPSTREAMS.es.md](UPSTREAMS.es.md).
 
 **Números:** 203 features; 183 implementadas, 160 validadas por los tests automáticos (fake_xr, el simulador de
 manos), 4 validadas en el visor, 1 fallando en el visor (O18, Multiview). La suite de regresión
-(`tools/vr/regress.py`, [TESTING.es.md](TESTING.es.md)) tiene 27 casos (25 pasando en `main` para 2026.12.10.1, 2026-12-10; `colour-in-headset` y `video-settings` agregados después) y en `merge-beta1` (2026-11-29).
+(`tools/vr/regress.py`, [TESTING.es.md](TESTING.es.md)) tiene 27 casos, todos pasando para 2026.12.10.2 (2026-12-10, todos los modos).
 
 ## Dónde está el código
 
 | Dónde | Qué tiene | Publicado |
 |---|---|---|
-| tag `vr-2026.12.10.1` = `main` (149ef08, 2026-12-10) | 28.4 + el equipo al correr, sin disco en la boca, consejos de carga de VR, rueda de stamina al lado de los Elegidos, el arreglo de Actualizar (issue #2) | sí: Windows, x86_64, Steam Frame aarch64 |
-| `merge-beta1` (3df2cd8, 2026-11-29; worktree `../merge-beta1`) | el mismo trabajo (como el snapshot `wip-sessions-2026-11-29`) + Savage Wind 0.7.0-beta.1 mergeado + arreglos de VR posteriores | **no**, no está en `main`, sin builds de Windows ni Steam Frame |
+| tag `vr-2026.12.10.2` = `main` (1a9c9ed, 2026-12-10) | Savage Wind 0.7.1 / 0.7.2 debajo, el arreglo de oclusión (animales congelados, probablemente), daltonismo en el visor, AppImages firmados y actualizaciones instaladas en el lugar, turco | sí: Windows, x86_64 (firmado), Steam Frame aarch64 (firmado) |
+| tag `vr-2026.12.10.1` | 28.4 + el equipo al correr, sin disco en la boca, consejos de carga de VR, rueda de stamina al lado de los Elegidos, el arreglo de Actualizar (issue #2) | sí |
+| `merge-beta1` | la rama por la que pasaron los merges de Savage Wind; ahora igual a `main` | - |
 
 ## Hecho del 2026-11-25 al 2026-11-30
 
