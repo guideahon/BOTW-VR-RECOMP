@@ -1318,6 +1318,25 @@ static const char *builtin_src(const char *name, int *stage) {
     // VR (runtime/nvn/vulkan/exec.c vr_hud_prepare): the HUD alone, for a layer in front of the eyes: the presented
     // frame (t0) where it differs from its HUD-less copy (t1), transparent where they are the same; a.xy: the
     // difference at which it starts to show and is whole (the copy's rounding is a level or two).
+    // VR (runtime/nvn/vulkan/exec.c vr_colour_vision): Accessibility > Colour vision on the eyes' picture and the HUD's,
+    // as present_cvd.frag does for the window: the 3x3 matrix (rows r0..r2) in linear light; r0.w = 1: the picture is
+    // linear as read, else sRGB-encoded values, decoded and encoded again around it. The alpha is kept (the HUD's).
+    if (!strcmp(name, "vr_cvd.frag")) {
+        *stage = STAGE_FRAGMENT;
+        return "#version 450\n"
+               "layout(set = 0, binding = 0) uniform sampler2D t;\n"
+               "layout(push_constant) uniform P { vec4 r0; vec4 r1; vec4 r2; } pc;\n"
+               "layout(location = 0) out vec4 o;\n"
+               "vec3 enc(vec3 c) { return mix(c * 12.92, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c)); }\n"
+               "vec3 dec(vec3 c) { return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(0.04045, c)); }\n"
+               "void main() {\n"
+               "  vec4 c = texelFetch(t, ivec2(gl_FragCoord.xy), 0);\n"
+               "  bool lin = pc.r0.w > 0.5;\n"
+               "  vec3 l = lin ? c.rgb : dec(clamp(c.rgb, 0.0, 1.0));\n"
+               "  vec3 m = max(vec3(dot(pc.r0.xyz, l), dot(pc.r1.xyz, l), dot(pc.r2.xyz, l)), vec3(0.0));\n"
+               "  o = vec4(lin ? m : enc(min(m, vec3(1.0))), c.a);\n"
+               "}\n";
+    }
     if (!strcmp(name, "vr_hud.frag")) {
         *stage = STAGE_FRAGMENT;
         return "#version 450\n"

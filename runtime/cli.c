@@ -748,8 +748,16 @@ static int cmd_update(int argc, char **argv) {
         fprintf(cli_out, ",\"message\":");
         cli_json_str(cli_out, message);
         fprintf(cli_out, "}\n");
-    } else if (s == UPDATE_AVAILABLE) fprintf(cli_out, "Savage Wind %s is out. Savage Wind Configuration installs it.\n", version);
+    }
+#ifdef SW_VR
+    else if (s == UPDATE_AVAILABLE)
+        fprintf(cli_out, "BOTW VR %s is out: https://github.com/guideahon/BOTW-VR-RECOMP/releases/tag/vr-%s%s\n", version, version,
+                update_applies_here() ? " (Savage Wind Configuration's Update installs it)" : "");
+    else if (s == UPDATE_CURRENT) fprintf(cli_out, "BOTW VR is up to date.\n");
+#else
+    else if (s == UPDATE_AVAILABLE) fprintf(cli_out, "Savage Wind %s is out. Savage Wind Configuration installs it.\n", version);
     else if (s == UPDATE_CURRENT) fprintf(cli_out, "Savage Wind is up to date.\n");
+#endif
     else fprintf(cli_out, "Couldn't check for updates%s%s\n", message[0] ? ": " : ".", message);
     return checked ? 0 : 1;
 }

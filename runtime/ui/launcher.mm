@@ -3036,11 +3036,18 @@ extern "C" void launcher_run(const char *root, int mode) {
                 if (update_st == UPDATE_AVAILABLE) {  // one click: SW Update takes over and this window goes away
                     char t[160];
                     snprintf(t, sizeof t, tr("Version %s is available."), update_version);
-                    if (state_row(ICON_UPDATE, UI_BLUE, t, tr("Downloads, then sets up the new version by itself"), "Update",
+                    if (state_row(ICON_UPDATE, UI_BLUE, t,
+                                  update_opens_page() ? tr("Opens the new version's page to download it")
+                                                      : tr("Downloads, then sets up the new version by itself"), "Update",
                                   UI_BTN_PRIMARY) ||
                         (!busy && getenv("SAVAGEWIND_LAUNCHER_AUTOUPDATE"))) {  // (test: at once)
                         settings_save();
-                        if (update_applies_here()) {
+                        char page_msg[900];
+                        static bool page_opened;  // (the test variable presses it every frame: once)
+                        if (update_opens_page()) {  // (BOTW VR: the release's page, nothing installed here - issue #2)
+                            if (!page_opened && !update_open_page(page_msg, sizeof page_msg)) update_error = page_msg;
+                            page_opened = getenv("SAVAGEWIND_LAUNCHER_AUTOUPDATE") != NULL;
+                        } else if (update_applies_here()) {
                             nav = NAV_FILES, page = SETUP;
                             set_job("");
                             g_file_size.set_suspended(true);
@@ -3053,6 +3060,8 @@ extern "C" void launcher_run(const char *root, int mode) {
                         } else if (update_apply_start()) exit(0);
                         else update_error = tr("SW Update could not be started. An antivirus may have removed it.");
                     }
+                    if (update_opens_page() && !update_error.empty())  // (BOTW VR: the page didn't open; its address)
+                        state_row(ICON_INFO, UI_MUTED, update_error.c_str(), "", NULL, 0);
                 } else if (update_st == UPDATE_ERROR || !update_error.empty()) {
                     state_row(ICON_INFO, UI_MUTED, tr("Couldn't check for updates:"), update_error.empty() ? update_msg : update_error, NULL, 0);
                 }

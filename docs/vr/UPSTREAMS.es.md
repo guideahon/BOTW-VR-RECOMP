@@ -8,9 +8,9 @@ menos una vez por semana mientras publiquen seguido. Actualizar la línea "Últi
 
 | Upstream | Qué es para BOTW VR | Última revisión |
 |---|---|---|
-| [Savage Wind](https://github.com/Revivedx/SavageWindRecomp) | el recomp sobre el que está este fork (remoto git `upstream`) | **0.7.0-beta.1** (tag `v0.7.0-beta.1`, 9e6b1d6, 2026-11-28), revisado 2026-11-29, **mergeado** en la rama `merge-beta1` (2026-11-29) |
-| [BetterVR](https://github.com/Crementif/BotW-BetterVR) | el mod VR de Cemu (Wii U); la referencia del comportamiento VR ([BETTERVR-GAP.es.md](BETTERVR-GAP.es.md)) | **1.0.2** (07abe22, 2026-11-21) |
-| [SWMM+](https://github.com/Revivedx/SWMMPlus) | el gestor de mods de Savage Wind (BNP, ports Wii U a Switch y 1.6.0 a 1.9.0) | **v1.0.1** (0d55f84, 2026-11-28), sin integrar |
+| [Savage Wind](https://github.com/Revivedx/SavageWindRecomp) | el recomp sobre el que está este fork (remoto git `upstream`) | **0.7.0-beta.1** (tag `v0.7.0-beta.1`, 9e6b1d6, 2026-11-28), más `test` hasta 6a26579 (2026-11-30), revisado 2026-11-30; Beta 1 mergeada en la rama `merge-beta1`, **todavía no en `main`** |
+| [BetterVR](https://github.com/Crementif/BotW-BetterVR) | el mod VR de Cemu (Wii U); la referencia del comportamiento VR ([BETTERVR-GAP.es.md](BETTERVR-GAP.es.md)) | **1.0.2** (07abe22, 2026-11-21), verificado 2026-11-30 |
+| [SWMM+](https://github.com/Revivedx/SWMMPlus) | el gestor de mods de Savage Wind (BNP, ports Wii U a Switch y 1.6.0 a 1.9.0) | **v1.0.3** (1f9be6f, 2026-11-29), sin integrar |
 
 ## Cómo revisar
 
@@ -133,15 +133,57 @@ Pendiente de la lista C: resolución dinámica de Potato por ojo, cascadas con
 dithering en estéreo, DLAA por ojo, las segundas asignaciones con los controles de movimiento, que SWMM+ encuentre la
 carpeta de BOTW VR.
 
+## Savage Wind test después de Beta 1 (hasta 6a26579, 2026-11-30), clasificación
+
+Fuente: `git log v0.7.0-beta.1..upstream/test` (9 commits, 2026-11-29/30; el tag rodante `nightly` es 6a26579, sin
+tag de release nuevo). Beta 1 en sí está mergeada en la rama `merge-beta1` (3df2cd8, armada sobre el trabajo del
+checkout de ese momento), no en `main` ni publicada. Un merge de prueba de `upstream/test` sobre `merge-beta1`
+(worktree descartable en build/vr, 2026-11-30) dio **25 archivos con conflictos**: Makefile, README.md, main.c,
+control_settings.c, launch_flags_table.c, device.c, game_options.mm, launcher.mm, menu.mm, los 13 `i18n/*.inc`,
+tools/game_sites.py y tools/linux/appimage.sh, package.sh (estos dos por los nightly / canal de actualización).
+
+| Ítem | Clase | Nota para VR |
+|---|---|---|
+| Las cascadas de sombra del sol vuelven a ser las del juego: el dither de Beta 1 dejaba una grilla de puntos (fd3665d, #1246 #1253 #1267 #1282) | **A** | resuelve la fila C de "cascadas con dither" de Beta 1: el dither ya no está |
+| Crash de la pantalla de opciones vieja al bajar en Video > Avanzado (f82879c, #1299) | **A** | la página VR vive en la pantalla de Opciones del juego, que BOTW VR conserva; es esa pantalla |
+| Intel: memoria global de shaders por dirección pasado el límite de storage buffer (a64ddaf, #1307) | **A** | arena, molinetes y agua de cascadas rotos con el driver de Intel en Windows |
+| Los presets Savage ya no activan LOD alto fijo; actores de Savage al 1.15 de High (a64ddaf, e6c051f, #1311) | **A** | el pop-in de actores que causaba es peor en VR; resuelve la fila C de LOD alto fijo de Beta 1 (apagado) |
+| El setup registra el pipeline en que murió el driver y lo saltea la próxima vez (6a26579) | **A** | verificar que cubra también los pipelines estéreo/multiview de VR en precompile.c |
+| Nueva partida de Modo Maestro vuelve a andar (#1259); pistas de semillas Korok desde TitleBG.pack (#1248 #1292); LDC.64 molinetes Korok (#1245) | **A** | del juego, neutro para VR |
+| Logros: apagados por defecto (settings v6), premios según IsGet, esperan 10 s y a que terminen cinemáticas/cargas (#1272 #1323 #1336) | **A** | baja el riesgo de los logros; nada específico de VR |
+| Desalojo de glifos CJK (#1264), velocidad de texto Rápida/Instantánea (#1234), runas sin espera (#1225), nombres de lugares de Discord en runtime (#1328) | **A** | |
+| El log dice quién cerró el juego y el paso de arranque antes de una ventana (#1271 #1281) | **A** | útil para fallas de arranque de VR (sin runtime OpenXR) |
+| Los formularios de issues mandan los problemas solo-con-mods a SWMM+ | **A** | copiar la idea en los formularios de BOTW VR, con texto propio |
+| CI: docker/setup-qemu-action v4 (#1310) | **A** | si el CI aarch64 (Steam Frame) de BOTW VR usa qemu-user-static, tiene la misma rotura en runners nuevos |
+| Builds nightly y canal de actualización Estable / Nightly, `SAVAGEWIND_UPDATE_CHANNEL` (d6a33ae, daa08dd) | **B, dañino** | BOTW VR tiene sus releases (alpha-AAAA.MM.DD.N) y su actualizador: SW Update nunca debe ofrecer el nightly ni las claves de Savage Wind a un build de BOTW VR. Ocultar la fila del canal o apuntarla a los releases de BOTW VR; conflictos en appimage.sh, package.sh, launcher.mm |
+| Debounce del stick derecho en menús (#1235), filas de la página Controles (#1221), movimiento del Steam Controller 2026 (#1273), movimiento de Steam Deck bajo Steam Input (#1289) | **C** | hle/input.c y hle/motion.c son donde los controles VR alimentan el estado del gamepad: verificar que el movimiento de un pad por Steam Input no pelee con los controles del visor y que el debounce no coma la entrada de menús en VR |
+| Los nueve PRs de 6a26579 (parches del juego regenerados) | **C** | parches regenerados pueden mover los sitios que engancha BOTW VR (conflicto en tools/patches.py, game_sites.py): correr tools/vr/regress.py después del merge |
+| Configuración: interruptor UI vieja, secciones plegables, botones de acción (#1252) | **C** | conflictos con los cambios de BOTW VR en la pantalla de inicio y la Configuración (filas VR, versión, banner del AppImage) |
+| DLSS en Linux, HDR10 en Wayland, paquete NixOS (#1191) | **C** / **B** | DLSS en Linux: probar por ojo como DLAA; HDR10 en el escritorio es B (el visor tiene su swapchain); NixOS neutro |
+| Ray tracing en AMD: rangos de push, sets de reflejos tardíos, huecos de arena, nombre del fallo (fd3665d, 92b2c7a, 25ea15f, 6a26579, f82879c) | **B** | el ray tracing está apagado en VR (3df2cd8); viene con el merge para el modo plano |
+| Fondo duplicado de la rueda de runas en ventanas más anchas que 16:9 (#1305) | **B** | solo ultrawide plano |
+| macOS en RecompLauncher (#1265) | **B** | no hay OpenXR en macOS |
+
+**Recomendación (espera el OK):** son arreglos sobre Beta 1 que `merge-beta1` todavía no tiene, y algunos (crash de
+opciones, memoria en Intel, puntos en sombras, pop-in de LOD) importan en VR. Mergear `upstream/test` (o el próximo
+tag, si Savage Wind saca una Beta 2 pronto) en `merge-beta1` antes de que esa rama pase a `main`, para que el primer
+release de BOTW VR sobre Beta 1 no salga con bugs conocidos de Beta 1; en la misma rama, mantener el canal de
+actualización lejos del nightly de Savage Wind. Después, los pasos del plan de Beta 1 (builds en las tres
+plataformas, regress.py, una ruta en el Quest 3).
+
 ## BetterVR
 
 Última revisión: 1.0.2 (07abe22, 2026-11-21). Lo portado y lo que falta está en
 [BETTERVR-GAP.es.md](BETTERVR-GAP.es.md) y las filas BVR de [FEATURES.es.md](FEATURES.es.md); acá solo la versión.
-Nada más nuevo que 1.0.2 al 2026-11-29.
+Nada más nuevo que 1.0.2 al 2026-11-30 (último commit 07abe22); sin filas candidatas para BETTERVR-GAP.es.md.
 
 ## SWMM+
 
-Última revisión: v1.0.1 (2026-11-28). Sin integrar: desde Beta 1 la Configuración de Savage Wind lo instala. Para
+Última revisión: v1.0.3 (2026-11-29). v1.0.2: vuelven a instalarse mods de archivos sueltos del juego, abren paquetes
+de más de 4 GiB, Archivo > Instalar carpeta de mod… (Steam Deck), `swmm maphd` (mapa del mundo más nítido hecho con
+los archivos del propio jugador, por línea de comandos). v1.0.3: abren paquetes de ~20 GB en Windows (packs de texturas
+HD), el navegador de mods lista fuentes de descarga alternativas, Archivo > Instalar desde enlace…. Todo del lado de
+SWMM+: nada que cambiar en BOTW VR (**C** hasta integrarlo; `maphd` puede ayudar al mapa en el panel VR). Sin integrar: desde Beta 1 la Configuración de Savage Wind lo instala. Para
 revisar cuando se mergee Beta 1: que encuentre la carpeta y el binario de BOTW VR, que los mods que despliega carguen
 en VR, y qué mods rompen VR (cámara, HUD, modelo del jugador). Los bugs de mods van a sus issues; los de BOTW VR,
 solo bugs de VR.

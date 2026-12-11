@@ -51,6 +51,9 @@ CASES = [
     ('no-mouth-disc', True, 'the body slots\' guide put a light-blue disc in front of the face whenever the hands came '
      'near the mouth: "saques el círculo celeste que aparece al poner las manos cerca de la boca" (2026-11-29); the '
      'whistle kept', [PY, 'tools/vr/test_vr_slot_guide.py', '--exe', '{exe}', '--save', '{save}', '--out', '{out}']),
+    ('colour-in-headset', True, 'Accessibility > Colour vision was put on the window\'s picture only: the eyes take the '
+     'game\'s picture before it, so it never reached the headset (2026-12-10); Video > Colour\'s Saturation with it',
+     [PY, 'tools/vr/test_vr_colour.py', '--exe', '{exe}', '--save', '{save}', '--out', '{out}']),
     ('vr-loading-tips', True, 'the game\'s loading tips told a VR player about buttons and the gyro, not the headset\'s '
      'controls: "podríamos cambiar los mensajes ingame de carga por instrucciones específicas del juego en VR" '
      '(2026-11-29); in Spanish, the user\'s language', [PY, 'tools/vr/test_vr_tips.py', '--exe', '{exe}', '--save',

@@ -5,6 +5,86 @@
 What was done, how it was tested and what is left, newest first. Settings and tests: [../VR.md](../VR.md); reverse
 engineering: [re-notes.md](re-notes.md); the state of every feature: [FEATURES.md](FEATURES.md).
 
+## 2026-12-10 (the in-app Update installs signed BOTW VR releases)
+
+- **BOTW VR's own signing key** (ECDSA P-256, made with openssl): the public half in `runtime/vr/botwvr_update_key.h`,
+  the private one outside the repository (the maintainer's machine; it goes in as the `BOTWVR_UPDATE_KEY` secret).
+  VR builds carry only this key, not Savage Wind's: a Savage Wind release can never pass (issue #2, twice over).
+- **`vr-release.yml`** signs each AppImage with the secret (`tools/sign_update.py`, `<AppImage>.sig` uploaded with it)
+  and stops if the secret is not the built-in key; without the secret it warns and the release goes out unsigned.
+- **The AppImage:** a release with its `.sig` is downloaded, checked (size, GitHub's sha256, the signature), started
+  once (`--update-health`) and put in place of the running AppImage, as Savage Wind does; one without a `.sig` (every
+  release up to 2026.12.10.1) still opens its page (`update_opens_page`). The download address must be BOTW VR's.
+- **Tests:** `make test-update-appimage` 27 of 27 (new: `vr_signed_release_installed`,
+  `vr_signed_with_another_key_refused`); `make test-update-core` passes; the VR binary has BOTW VR's key and not Savage
+  Wind's.
+- **Left:** the secret (the maintainer adds it), then a release signed and an update from it in a real AppImage.
+  Windows: SW Update is not in the VR zip.
+
+## 2026-12-10 (Colour vision in the headset; BOTW VR's issue forms)
+
+- **Colour vision never reached the headset (S07):** Accessibility > Colour vision is applied when the picture is
+  presented to the window (`vk_present_draw`, present_cvd.frag), but the eyes take the game's picture before that (the
+  HUD-less copy and the HUD apart, `vr_hud_prepare`): a colour-blind player got nothing in VR. Now the same matrix is
+  put on each eye's picture and on the HUD's (`vr_colour_vision`, vr_cvd.frag; the HUD's alpha kept; linear or sRGB
+  as the picture's format says), into images of their own (post images 46-48). Off (the default): nothing runs.
+- **New test** `tools/vr/test_vr_colour.py` (Stereo, both eyes by fake_xr's `shot`, each shot waited for): Saturation
+  -100 makes both eyes grey (colourfulness 0.0 against 78), back to 0 restores it, tritanopia moves both eyes' colours
+  by 51 and 61 (the world alone: 3.4 and 3.7). Without the fix: 3.5 and 2.6, FAIL (the negative control). In the
+  regression suite as `colour-in-headset` (26 cases). `colour_vision` and `colour_vision_strength` can now be set live
+  through the control `set` (they were not in its table).
+- **Issue forms of BOTW VR's own** (`.github/ISSUE_TEMPLATE`): the bug report asks for the BOTW VR version, the build
+  (Windows, x86_64, Steam Frame), the headset and runtime, Options > VR > Rendering, first or third person, the
+  feature's ID, mods; flat bugs go to Savage Wind. The feature request points at FEATURES and STATUS first.
+- **Looked at and moved up a size:** O08 (spectator view) needs the window presented in play, off since presents held
+  by the system froze the headset; H10 (markers at depth) needs the markers out of the HUD's flat layer.
+- **Left:** the update installed in place needs a BOTW VR signing key (a CI secret): the user's call.
+
+## 2026-12-10 (alpha 2026.12.10.1 released)
+
+- **Released** [alpha 2026.12.10.1](https://github.com/guideahon/BOTW-VR-RECOMP/releases/tag/vr-2026.12.10.1): `BOTWVR_RELEASE` bumped (149ef08), tag
+  `vr-2026.12.10.1`, `vr-release.yml` run twice (x86_64 + Windows, aarch64): Windows zip, x86_64 and Steam Frame
+  aarch64 AppImages (with `.zsync`). Notes: the issue #2 warning for 28.4 and earlier, what's new, what to test.
+  [Issue #2](https://github.com/guideahon/BOTW-VR-RECOMP/issues/2) closed.
+- **Regression suite:** 22 of 25 at first; `pair-anchor-stereo` and `body-walk-stereo` lost captures and `eyes-stereo`
+  ran at 41 fps (min 115) while another program shared the GPU (an LLM server). Run again with the GPU free: 3 of 3,
+  so 25 of 25. Harness weakness seen: the tests' `send()` waits 5 s for the ack and goes on anyway, so a slow game
+  gets its shot request overwritten.
+- **Updater against the real feed** (the 28 real releases, served locally: GitHub's unauthenticated limit was spent):
+  28.4 installed says up to date; 26.2 offers 28.4 with the right file and page and refuses to install; 12.10.1 says
+  up to date.
+
+## 2026-12-10 (the in-app Update no longer installs Savage Wind over BOTW VR, issue #2)
+
+- **Why it happened:** the AppImage asked Savage Wind's releases (`REPO` in update_appimage.c) and compared them with
+  BOTW VR's version, `alpha-2026.11.28.4`, which is not a Savage Wind version: one that can't be read counts as older
+  than any, so every Savage Wind release looked newer, and signed with Savage Wind's key (which the build carries) it
+  passed the security check and replaced the VR AppImage. Windows VR builds ship no SW Update: never affected.
+- **Now (SW_VR builds):** the AppImage asks `guideahon/BOTW-VR-RECOMP` only, takes only `vr-*` tags, compares BOTW
+  VR's own release (`uc_vr_release_cmp`: `vr-2026.11.28.4` = `alpha-2026.11.28.4`, a missing `.N` is 0) and needs its
+  platform's file (`-x86_64.AppImage`, `-aarch64.AppImage`); UPDATE opens that release's page (`xdg-open`,
+  `update_open_page`) and `appimage_install` refuses: BOTW VR's releases are not signed, so nothing is installed by
+  itself. `savagewind update` says "BOTW VR <release> is out" with the page. Flat builds unchanged.
+- **Tests:** `make test-update-core` (BOTW VR's versions and picking; Savage Wind's releases passed over, with the old
+  picker as the negative control); `make test-update-appimage` with a VR build of the tool, 25 of 25 (new:
+  `vr_savage_wind_not_offered`, the plain build offering it as the negative control; `vr_own_release_shown_not_installed`).
+  That suite had not linked since 476b6ee (2026-11-11: `plat_exe_path`, `APPDIR`); fixed in the test. The real binary
+  compiled with VR names only BOTW VR's feed; the live check against GitHub was rate limited at the time.
+- **Left:** builds up to 28.4 still have it (the next release's notes must say so); an in-place install needs a
+  signing key of BOTW VR's own (STATUS, left to implement).
+
+## 2026-12-10 (the docs brought up to date; what is left)
+
+- **The feature table** has the work of 2026-11-26 to 11-30 as rows: B12 (moving hands in stereo), B13 (the body
+  posed once a pair), B14 (gear while running), V19 (torch light in both eyes), P16 (third person turned once), C36
+  (A on a wall), R08 (multi-shot bows), H13 (VR loading tips), O25 (own version), O26 (the AppImage without a Vulkan
+  driver); H11 (the stamina wheel), G13 (no mouth disc) and A07 (attack animation off) updated. 203 rows.
+- **STATUS** rewritten: where the code is (28.4 released, `main` ahead, `merge-beta1` apart), what was done, and two
+  lists, **left to fix** and **left to implement** (by size). **CHECKLIST**: what to test in the next build.
+- **Found while checking:** the in-app Update still downloads Savage Wind's releases (`REPO` in update_appimage.c and
+  windows_update.c, [issue #2](https://github.com/guideahon/BOTW-VR-RECOMP/issues/2)): first on the list to fix; the
+  checklist tells testers not to use it.
+
 ## 2026-11-29 (Savage Wind 0.7.0-beta.1 merged)
 
 - **Savage Wind Beta 1 merged** (branch `merge-beta1`, on top of the day's uncommitted work saved as

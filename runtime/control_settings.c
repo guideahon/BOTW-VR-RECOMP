@@ -69,6 +69,8 @@ static const Setting settings[] = {
     I(color_tint, -100, 100, NULL),
     {"color_lut", g_settings.color_lut, TEXT, 0, 0, NULL},
     I(color_lut_strength, 0, 100, NULL), B(color_lut_set), B(no_weapon_wear),
+    I(colour_vision, 0, COLOUR_VISION_COUNT - 1, "off|protanopia|deuteranopia|tritanopia"),
+    I(colour_vision_strength, 10, 100, NULL),
     I(weapon_wear, WEAPON_WEAR_MIN, WEAPON_WEAR_MAX, NULL), B(infinite_arrows),
     B(infinite_stamina), B(infinite_rupees), I(item_multiplier, 1, 8, NULL), B(free_sprint), B(improved_horse), B(collectibles_map), B(show_all_places), B(map_clear_rate), I(weather, 0, WEATHER_COUNT - 1,
                            "game|no_rain|no_storms|clear|cloudy|rain|heavy_rain|snow|heavy_snow|thunderstorm|thunder_rain|sun_shower"),

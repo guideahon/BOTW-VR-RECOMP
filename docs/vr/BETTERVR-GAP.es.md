@@ -8,7 +8,7 @@ Este mod porta sus ideas al juego de Switch 1.9.0 recompilado de forma nativa po
 
 Todas las features, incluidas las de BetterVR, con su estado y cuánto están probadas, están en la tabla:
 [FEATURES.es.md](FEATURES.es.md) (las filas de BetterVR dicen BVR). Esta página lista solo lo que BetterVR hace y este
-mod todavía no, al 2026-11-22, con lo que necesita cada cosa. "Código del juego" son funciones o campos de 1.9.0 que
+mod todavía no, al 2026-12-10 (BetterVR 1.0.2 sigue siendo su última versión), con lo que necesita cada cosa. "Código del juego" son funciones o campos de 1.9.0 que
 falta encontrar; las direcciones de Wii U de BetterVR solo dicen qué buscar ([re-notes.md](re-notes.md), en inglés,
 cuenta cómo se encontraron las demás).
 
@@ -20,13 +20,12 @@ cuenta cómo se encontraron las demás).
 | P14 | **Colisión de la cámara en tercera persona** salteada donde molesta (camera.cpp `hook_SkipCameraCollision`) | código del juego: el paso de colisión de la cámara; acá solo está la distancia |
 | P15 | **La cámara en la foca de arena** (game_state.cpp `hook_PlayerIsRidingSandSeal`) | código del juego: el estado de montar la foca |
 | H10 | **Marcadores de pantalla en el HUD flotante**: nombres y marcadores donde la línea desde los ojos cruza el panel (interface_hooks.cpp `hook_PlaceScreenMarker`) | código del juego: la proyección de cámara a pantalla que usan los marcadores |
-| H11 | **La rueda de stamina** ubicada para el panel del HUD (`hook_FixStaminaGaugeScreenPosition`) | código del juego: la posición en pantalla del medidor (los parches de diseño de UI de tools/patches.py podrían llegar) |
 | B08 | **La cabeza de Link conserva su sombra** oculta en primera persona (head_visibility.cpp: los materiales de la cabeza fuera solo de la vista principal) | código del juego: las banderas de vista de los materiales del modelo gsys en Switch. BetterVR 1.0.2 (484f85e) muestra cuáles: borra el bit 4 de las opciones de vista (los pases de cámara) y el 0x8000 del estado del material (Z pre-pass seleccionable), sin tocar los bits 0 y 1 (la sombra); en Wii U las opciones de vista están en +0x3c, los estados en +0x44 y la cantidad de vistas en +0x90. Acá la cabeza se oculta todavía achicando sus huesos, así que no da sombra |
 | O07 | **Renderizado foveado** (en el sombreado de su fork de Cemu) | el backend Vulkan: sombreado de tasa variable, o un runtime que ofrezca `XR_FB_foveation` (el VDXR de Virtual Desktop no lo ofrecía) |
 | O08 | **Vista de grabación / espectador** (Punch In, Más ancha, Más ancha sin HUD) | una cámara aparte, más ancha, para la ventana del monitor |
 | G14 | **La dirección de la guardia** tomada de la vista (camera.cpp `hook_OverrideGuardDirection`) | probablemente no haga falta: acá el juego lee la vista que dibuja, así que cubrirse mira hacia la vista; a comprobar con el visor |
 
-Hecho desde la primera versión de esta lista (2026-11-21): tirar lo levantado con la velocidad de la mano, lo cargado
+Hecho desde la primera versión de esta lista (2026-11-21): la rueda de stamina en el panel del HUD, al lado de los íconos de los Elegidos (H11, 2026-11-28); tirar lo levantado con la velocidad de la mano, lo cargado
 en las manos, la cuerda del arco a la mano, sin sacudida de cabeza, presets de confort, la zona muerta de los sticks y
 la corrección de rotación de los controles, la guía de controles, la guía de los lugares del cuerpo, los modos del arco
 de trayectoria, la cámara al escalar, y los controles de Steam Frame, Pico y Vive Cosmos; de la 1.0.2 (2026-11-22),

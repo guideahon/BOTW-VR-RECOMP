@@ -43,6 +43,10 @@ bool update_rollback_start(void);
 bool update_applies_here(void);
 void update_apply_here(char *title, size_t title_size, char *what, size_t what_size);
 float update_apply_progress(void);
+// BOTW VR: an update is not installed in place; UPDATE opens the new release's page instead. update_open_page: false
+// if it couldn't (message says what to do).
+bool update_opens_page(void);
+bool update_open_page(char *message, size_t message_size);
 
 #ifdef __cplusplus
 }

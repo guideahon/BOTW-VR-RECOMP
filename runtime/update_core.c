@@ -266,6 +266,72 @@ UcPick uc_pick_release(const char *json, const char *current, const char *suffix
     return found ? UC_PICK_UPDATE : UC_PICK_CURRENT;
 }
 
+// ------------------------------------------------------------------ BOTW VR's releases
+// "vr-2026.11.28.4", "alpha-2026.11.28.4", "2026.11.23": the part after the last '-', three or four numbers.
+static bool vr_parse(const char *v, long n[4]) {
+    if (!v) return false;
+    const char *dash = strrchr(v, '-');
+    const char *p = dash ? dash + 1 : v;
+    if (dash) {  // (only a known prefix: "vr", or a phase made of letters)
+        for (const char *q = v; q < dash; q++)
+            if (!isalpha((unsigned char)*q)) return false;
+        if (dash == v) return false;
+    }
+    n[3] = 0;
+    for (int i = 0; i < 4; i++) {
+        if (!isdigit((unsigned char)*p)) return false;
+        char *e;
+        n[i] = strtol(p, &e, 10);
+        p = e;
+        if (!*p) return i >= 2;
+        if (*p != '.' || i == 3) return false;
+        p++;
+    }
+    return false;
+}
+
+bool uc_vr_release_valid(const char *v) {
+    long n[4];
+    return vr_parse(v, n) && n[0] >= 2000 && n[1] >= 1 && n[1] <= 12 && n[2] >= 1 && n[2] <= 31;
+}
+
+int uc_vr_release_cmp(const char *a, const char *b) {
+    long x[4], y[4];
+    bool ox = uc_vr_release_valid(a) && vr_parse(a, x), oy = uc_vr_release_valid(b) && vr_parse(b, y);
+    if (!ox || !oy) return ox - oy;  // (one that can't be read is older than any that can)
+    for (int i = 0; i < 4; i++)
+        if (x[i] != y[i]) return x[i] < y[i] ? -1 : 1;
+    return 0;
+}
+
+UcPick uc_pick_vr_release(const char *json, const char *current, const char *suffix, UcRelease *out) {
+    J j = {json, false, 0};
+    j_ws(&j);
+    if (*j.p != '[') return UC_PICK_BAD_JSON;
+    j.p++;
+    j_ws(&j);
+    bool found = false;
+    if (*j.p == ']') j.p++;
+    else
+        for (;;) {
+            UcRelease r;
+            bool draft;
+            read_release(&j, &r, &draft, suffix);
+            if (j.bad) return UC_PICK_BAD_JSON;
+            if (!draft && !strncmp(r.tag, "vr-", 3) && uc_vr_release_valid(r.tag) && uc_vr_release_cmp(r.tag, current) > 0 &&
+                r.zip_url[0] && r.zip_size && (!found || uc_vr_release_cmp(r.tag, out->tag) > 0)) {
+                *out = r;
+                snprintf(out->version, sizeof out->version, "%s", r.tag + 3);
+                found = true;
+            }
+            j_ws(&j);
+            if (*j.p == ',') { j.p++; continue; }
+            if (*j.p == ']') { j.p++; break; }
+            return UC_PICK_BAD_JSON;
+        }
+    return found ? UC_PICK_UPDATE : UC_PICK_CURRENT;
+}
+
 // ------------------------------------------------------------------ paths and the manifest
 bool uc_path_safe(const char *path) {
     if (!path || !*path || strlen(path) > 400) return false;

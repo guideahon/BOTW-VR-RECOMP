@@ -7,6 +7,93 @@ en [../VR.md](../VR.md) (variables, tests) y la ingeniería inversa en [re-notes
 probar con el visor puesto, en [CHECKLIST.es.md](CHECKLIST.es.md); el estado de cada feature, en
 [FEATURES.es.md](FEATURES.es.md).
 
+## 2026-12-10 (Actualizar instala los releases firmados de BOTW VR)
+
+- **Clave de firma propia de BOTW VR** (ECDSA P-256, hecha con openssl): la mitad pública en
+  `runtime/vr/botwvr_update_key.h`, la privada fuera del repositorio (en la máquina del mantenedor; entra como el
+  secreto `BOTWVR_UPDATE_KEY`). Los builds de VR llevan sólo esta clave, no la de Savage Wind: un release de Savage
+  Wind nunca puede pasar (issue #2, por partida doble).
+- **`vr-release.yml`** firma cada AppImage con el secreto (`tools/sign_update.py`, sube `<AppImage>.sig` junto) y se
+  detiene si el secreto no es la clave del build; sin el secreto avisa y el release sale sin firmar.
+- **El AppImage:** un release con su `.sig` se descarga, se verifica (tamaño, el sha256 de GitHub, la firma), se
+  arranca una vez (`--update-health`) y reemplaza al AppImage en uso, como hace Savage Wind; uno sin `.sig` (todos
+  hasta 2026.12.10.1) sigue abriendo su página (`update_opens_page`). La dirección de descarga tiene que ser la de BOTW VR.
+- **Tests:** `make test-update-appimage` 27 de 27 (nuevos: `vr_signed_release_installed`,
+  `vr_signed_with_another_key_refused`); `make test-update-core` pasa; el binario de VR tiene la clave de BOTW VR y no
+  la de Savage Wind.
+- **Queda:** el secreto (lo carga el mantenedor), después un release firmado y una actualización desde él en un AppImage
+  real. Windows: SW Update no está en el zip de VR.
+
+## 2026-12-10 (Daltonismo en el visor; formularios de issues propios)
+
+- **Daltonismo (Colour vision) nunca llegaba al visor (S07):** Accesibilidad > Daltonismo se aplica al presentar la
+  imagen en la ventana (`vk_present_draw`, present_cvd.frag), pero los ojos toman la imagen del juego antes (la copia
+  sin HUD y el HUD aparte, `vr_hud_prepare`): un jugador daltónico no tenía nada en VR. Ahora la misma matriz se
+  aplica a la imagen de cada ojo y a la del HUD (`vr_colour_vision`, vr_cvd.frag; se conserva el alfa del HUD; lineal
+  o sRGB según el formato), en imágenes propias (post images 46-48). Apagado (lo normal): no corre nada.
+- **Test nuevo** `tools/vr/test_vr_colour.py` (Stereo, los dos ojos con el `shot` de fake_xr, esperando cada captura):
+  Saturación -100 deja los dos ojos en gris (colorido 0,0 contra 78), volver a 0 lo recupera, tritanopía mueve los
+  colores de los ojos 51 y 61 (el mundo solo: 3,4 y 3,7). Sin el arreglo: 3,5 y 2,6, FALLA (el control negativo). En
+  la suite de regresión como `colour-in-headset` (26 casos). `colour_vision` y `colour_vision_strength` ahora se pueden
+  cambiar en vivo con el `set` de control (no estaban en su tabla).
+- **Formularios de issues propios de BOTW VR** (`.github/ISSUE_TEMPLATE`): el reporte de bug pide la versión de BOTW
+  VR, el build (Windows, x86_64, Steam Frame), el visor y el runtime, Opciones > VR > Renderizado, primera o tercera
+  persona, el ID de la feature y los mods; los bugs en plano van a Savage Wind. El pedido de feature remite primero a
+  FEATURES y STATUS.
+- **Revisados y pasados a un tamaño más:** O08 (vista de espectador) necesita la ventana presentada en juego, apagada
+  porque los presents retenidos por el sistema congelaban el visor; H10 (marcadores a profundidad) necesita sacar los
+  marcadores de la capa plana del HUD.
+- **Queda:** la actualización instalada en el lugar necesita una clave de firma de BOTW VR (secreto de CI): lo decidís vos.
+
+## 2026-12-10 (publicada alpha 2026.12.10.1)
+
+- **Publicada** [alpha 2026.12.10.1](https://github.com/guideahon/BOTW-VR-RECOMP/releases/tag/vr-2026.12.10.1): `BOTWVR_RELEASE` actualizado (149ef08), tag
+  `vr-2026.12.10.1`, `vr-release.yml` corrido dos veces (x86_64 + Windows, aarch64): zip de Windows, AppImages x86_64
+  y Steam Frame aarch64 (con `.zsync`). Notas: el aviso de la issue #2 para 28.4 y anteriores, novedades, qué probar.
+  [Issue #2](https://github.com/guideahon/BOTW-VR-RECOMP/issues/2) cerrada.
+- **Suite de regresión:** 22 de 25 la primera vez; `pair-anchor-stereo` y `body-walk-stereo` perdieron capturas y
+  `eyes-stereo` corrió a 41 fps (mínimo 115) mientras otro programa usaba la GPU (un servidor de LLM). Con la GPU
+  libre: 3 de 3, o sea 25 de 25. Debilidad del arnés: el `send()` de los tests espera 5 s la confirmación y sigue
+  igual, así que con el juego lento el pedido de captura se pisa.
+- **El updater con los datos reales** (los 28 releases reales, servidos localmente: se había agotado el límite sin
+  autenticar de GitHub): con 28.4 instalada dice que está al día; con 26.2 ofrece 28.4 con el archivo y la página
+  correctos y no instala; con 12.10.1 dice que está al día.
+
+## 2026-12-10 (Actualizar dentro de la app ya no instala Savage Wind encima de BOTW VR, issue #2)
+
+- **Por qué pasaba:** el AppImage consultaba los releases de Savage Wind (`REPO` en update_appimage.c) y los comparaba
+  con la versión de BOTW VR, `alpha-2026.11.28.4`, que no es una versión de Savage Wind: una que no se puede leer cuenta
+  como más vieja que cualquiera, así que todo release de Savage Wind parecía más nuevo y, firmado con la clave de
+  Savage Wind (que el build trae), pasaba el control de seguridad y reemplazaba el AppImage de VR. Los builds de VR de
+  Windows no traen SW Update: nunca les pasó.
+- **Ahora (builds SW_VR):** el AppImage consulta sólo `guideahon/BOTW-VR-RECOMP`, toma sólo tags `vr-*`, compara el
+  release propio de BOTW VR (`uc_vr_release_cmp`: `vr-2026.11.28.4` = `alpha-2026.11.28.4`, un `.N` que falta es 0) y
+  necesita el archivo de su plataforma (`-x86_64.AppImage`, `-aarch64.AppImage`); ACTUALIZAR abre la página de ese
+  release (`xdg-open`, `update_open_page`) y `appimage_install` se niega: los releases de BOTW VR no están firmados,
+  así que no se instala nada solo. `savagewind update` dice "BOTW VR <release> is out" con la página. Los builds planos
+  no cambian.
+- **Pruebas:** `make test-update-core` (versiones y elección de BOTW VR; los releases de Savage Wind descartados, con el
+  selector viejo como control negativo); `make test-update-appimage` con un build de VR de la herramienta, 25 de 25
+  (nuevos: `vr_savage_wind_not_offered`, con el build plano ofreciéndolo como control negativo;
+  `vr_own_release_shown_not_installed`). Esa suite no linkeaba desde 476b6ee (2026-11-11: `plat_exe_path`, `APPDIR`);
+  arreglado en el test. El binario real compilado con VR sólo nombra el feed de BOTW VR; la consulta en vivo a GitHub
+  quedó limitada por cuota en ese momento.
+- **Falta:** los builds hasta 28.4 siguen con el bug (las notas del próximo release tienen que decirlo); instalar en el
+  lugar necesita una clave de firma propia de BOTW VR (STATUS, falta implementar).
+
+## 2026-12-10 (la documentación al día; lo que falta)
+
+- **La tabla de features** tiene lo hecho del 2026-11-26 al 30 como filas: B12 (manos en movimiento en estéreo), B13
+  (el cuerpo posado una vez por par), B14 (el equipo al correr), V19 (la luz de antorchas en los dos ojos), P16
+  (tercera persona girada una vez), C36 (A en una pared), R08 (arcos de disparo múltiple), H13 (consejos de carga de
+  VR), O25 (versión propia), O26 (el AppImage sin driver Vulkan); actualizadas H11 (la rueda de stamina), G13 (sin
+  disco en la boca) y A07 (animación de ataque apagada). 203 filas.
+- **STATUS** reescrito: dónde está el código (28.4 publicado, `main` adelante, `merge-beta1` aparte), lo hecho, y dos
+  listas, **falta corregir** y **falta implementar** (por tamaño). **CHECKLIST**: qué probar en el próximo build.
+- **Encontrado al revisar:** la actualización dentro de la app sigue bajando los releases de Savage Wind (`REPO` en
+  update_appimage.c y windows_update.c, [issue #2](https://github.com/guideahon/BOTW-VR-RECOMP/issues/2)): primero en
+  la lista a corregir; el checklist les dice a los testers que no la usen.
+
 ## 2026-11-29 (Savage Wind 0.7.0-beta.1 mergeado)
 
 - **Savage Wind Beta 1 mergeado** (rama `merge-beta1`, sobre el trabajo sin commitear del día guardado como

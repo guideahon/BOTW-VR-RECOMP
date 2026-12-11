@@ -208,6 +208,47 @@ static void appimage_assets(void) {
     CHECK(uc_pick_release(list, "0.5.1-alpha.5", "-windows.zip", &r, NULL) == UC_PICK_CURRENT);  // (no signature for the zip)
 }
 
+// BOTW VR (issue #2): its own versions, only its own releases, never Savage Wind's.
+static void vr_releases(void) {
+    CHECK(uc_vr_release_valid("vr-2026.11.28.4") && uc_vr_release_valid("alpha-2026.11.28.4"));
+    CHECK(uc_vr_release_valid("vr-2026.11.23") && uc_vr_release_valid("2026.11.23.1"));
+    CHECK(!uc_vr_release_valid("v0.6.0-alpha.6") && !uc_vr_release_valid("0.7.0-beta.1") && !uc_vr_release_valid("nightly"));
+    CHECK(!uc_vr_release_valid("vr-2026.13.01") && !uc_vr_release_valid("vr-2026.11") && !uc_vr_release_valid("vr-2026.11.28.4.1"));
+    CHECK(!uc_vr_release_valid("x1-2026.11.28") && !uc_vr_release_valid("-2026.11.28"));
+    CHECK(uc_vr_release_cmp("vr-2026.11.28.4", "alpha-2026.11.28.4") == 0);
+    CHECK(uc_vr_release_cmp("vr-2026.11.30", "alpha-2026.11.28.4") > 0);
+    CHECK(uc_vr_release_cmp("vr-2026.11.28.3", "alpha-2026.11.28.4") < 0);
+    CHECK(uc_vr_release_cmp("vr-2026.12.1", "beta-2026.11.30.9") > 0);
+    CHECK(uc_vr_release_cmp("vr-2027.1.1.1", "vr-2026.12.31.9") > 0);
+    UcRelease r;
+    // Savage Wind's releases (what 26.2 installed): passed over, however new and signed
+    static const char sw[] =
+        "[" RELEASE("v0.7.0-beta.1", "false",
+            ASSET("Savage_Wind-0.7.0-beta.1-aarch64.AppImage", "https://example.test/sw", 81488392) ","
+            ASSET("Savage_Wind-0.7.0-beta.1-aarch64.AppImage.sig", "https://example.test/sw.sig", 1)) ","
+        RELEASE("nightly", "false", ASSET("Savage_Wind-nightly-aarch64.AppImage", "https://example.test/n", 5)) "]";
+    CHECK(uc_pick_release(sw, "alpha-2026.11.26.2", "-aarch64.AppImage", &r, NULL) == UC_PICK_UPDATE);  // (the bug: what 26.2 did)
+    CHECK(uc_pick_vr_release(sw, "alpha-2026.11.26.2", "-aarch64.AppImage", &r) == UC_PICK_CURRENT);
+    static const char vr[] =
+        "[" RELEASE("vr-2026.11.28.4", "false",
+            ASSET("BOTW-VR-Recomp-alpha-2026.11.28.4-x86_64.AppImage", "https://example.test/x4", 7) ","
+            ASSET("BOTW-VR-Recomp-alpha-2026.11.28.4-x86_64.AppImage.zsync", "https://example.test/x4z", 1) ","
+            ASSET("BOTW-VR-Recomp-alpha-2026.11.28.4-SteamFrame-aarch64.AppImage", "https://example.test/a4", 9) ","
+            ASSET("BOTW-VR-Recomp-alpha-2026.11.28.4-Windows.zip", "https://example.test/w4", 11)) ","
+        RELEASE("vr-2026.12.10", "true", ASSET("BOTW-VR-Recomp-alpha-2026.12.10-x86_64.AppImage", "https://example.test/d", 7)) ","
+        RELEASE("vr-2026.11.30.1", "false", ASSET("BOTW-VR-Recomp-alpha-2026.11.30.1-x86_64.AppImage", "https://example.test/x5", 7)) ","
+        RELEASE("vr-2026.11.26.2", "false",
+            ASSET("BOTW-VR-alpha-2026.11.26.2-Linux-SteamFrame-aarch64.AppImage", "https://example.test/a2", 9)) "]";
+    CHECK(uc_pick_vr_release(vr, "alpha-2026.11.26.2", "-x86_64.AppImage", &r) == UC_PICK_UPDATE);
+    CHECK(!strcmp(r.version, "2026.11.30.1") && !strcmp(r.zip_url, "https://example.test/x5"));  // (not the draft)
+    CHECK(!strcmp(r.page_url, "https://example.test/vr-2026.11.30.1"));
+    CHECK(uc_pick_vr_release(vr, "alpha-2026.11.26.2", "-aarch64.AppImage", &r) == UC_PICK_UPDATE);  // (30.1 has no Steam Frame file)
+    CHECK(!strcmp(r.version, "2026.11.28.4") && !strcmp(r.zip_url, "https://example.test/a4") && r.zip_size == 9);
+    CHECK(uc_pick_vr_release(vr, "alpha-2026.11.28.4", "-aarch64.AppImage", &r) == UC_PICK_CURRENT);
+    CHECK(uc_pick_vr_release(vr, "alpha-2026.11.30.1", "-x86_64.AppImage", &r) == UC_PICK_CURRENT);
+    CHECK(uc_pick_vr_release("{\"message\":\"Not Found\"}", "alpha-2026.11.28.4", "-x86_64.AppImage", &r) == UC_PICK_BAD_JSON);
+}
+
 // The files a made-up folder has: "dir|name" entries
 static const char *g_files[8];
 static bool has_file(const char *dir, const char *name) {
@@ -264,6 +305,7 @@ int main(void) {
     inside();
     crypto();
     appimage_assets();
+    vr_releases();
     pick();
     paths();
     manifests();

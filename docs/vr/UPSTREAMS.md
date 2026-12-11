@@ -8,9 +8,9 @@ least once a week while the upstreams release often. Update the "Last reviewed" 
 
 | Upstream | What it is to BOTW VR | Last reviewed |
 |---|---|---|
-| [Savage Wind](https://github.com/Revivedx/SavageWindRecomp) | the recomp this fork is built on (git remote `upstream`) | **0.7.0-beta.1** (tag `v0.7.0-beta.1`, 9e6b1d6, 2026-11-28), reviewed 2026-11-29, **merged** on branch `merge-beta1` (2026-11-29) |
-| [BetterVR](https://github.com/Crementif/BotW-BetterVR) | Cemu's Wii U VR mod; the reference for the VR behaviour ([BETTERVR-GAP.md](BETTERVR-GAP.md)) | **1.0.2** (07abe22, 2026-11-21) |
-| [SWMM+](https://github.com/Revivedx/SWMMPlus) | Savage Wind's mod manager (BNP, Wii U to Switch and 1.6.0 to 1.9.0 ports) | **v1.0.1** (0d55f84, 2026-11-28), not integrated |
+| [Savage Wind](https://github.com/Revivedx/SavageWindRecomp) | the recomp this fork is built on (git remote `upstream`) | **0.7.0-beta.1** (tag `v0.7.0-beta.1`, 9e6b1d6, 2026-11-28), plus `test` to 6a26579 (2026-11-30), reviewed 2026-11-30; Beta 1 merged on branch `merge-beta1`, **not on `main` yet** |
+| [BetterVR](https://github.com/Crementif/BotW-BetterVR) | Cemu's Wii U VR mod; the reference for the VR behaviour ([BETTERVR-GAP.md](BETTERVR-GAP.md)) | **1.0.2** (07abe22, 2026-11-21), checked 2026-11-30 |
+| [SWMM+](https://github.com/Revivedx/SWMMPlus) | Savage Wind's mod manager (BNP, Wii U to Switch and 1.6.0 to 1.9.0 ports) | **v1.0.3** (1f9be6f, 2026-11-29), not integrated |
 
 ## How to check
 
@@ -180,15 +180,56 @@ Left for the owner: a play test in the Quest 3, and the Windows and Steam Frame 
 Still to look at from the C list: Potato's dynamic resolution per eye, dithered
 cascades in stereo, DLAA per eye, the second bindings with the motion controls, SWMM+ finding BOTW VR's folder.
 
+## Savage Wind test after Beta 1 (to 6a26579, 2026-11-30), triage
+
+Source: `git log v0.7.0-beta.1..upstream/test` (9 commits, 2026-11-29/30; the rolling `nightly` tag is 6a26579, no
+new release tag). Beta 1 itself is merged on branch `merge-beta1` (3df2cd8, built on the checkout's work at the
+time), not on `main` and not released. A trial merge of `upstream/test` into `merge-beta1` (throwaway worktree under
+build/vr, 2026-11-30) gave **25 files with conflicts**: Makefile, README.md, main.c, control_settings.c,
+launch_flags_table.c, device.c, game_options.mm, launcher.mm, menu.mm, the 13 `i18n/*.inc`, tools/game_sites.py and
+tools/linux/appimage.sh, package.sh (the last two from the nightly / update channel work).
+
+| Item | Class | Note for VR |
+|---|---|---|
+| Sun shadow cascades are the game's own again: Beta 1's dither left a grid of dots (fd3665d, #1246 #1253 #1267 #1282) | **A** | settles Beta 1's "dithered cascades" C row: the dither is gone |
+| Old options screen crash scrolling Video > Advanced (f82879c, #1299) | **A** | the VR page lives in the game's own Options screen, which BOTW VR keeps; this is that screen |
+| Intel: shader global memory by address past the storage buffer limit (a64ddaf, #1307) | **A** | sand, pinwheels and waterfalls broken on Intel's Windows driver |
+| Savage presets no longer turn on Fixed high LOD; Savage actors at High's 1.15 (a64ddaf, e6c051f, #1311) | **A** | the actor pop-in it caused is worse in VR; settles Beta 1's Fixed high LOD C row (off) |
+| Setup records the pipeline a driver died in and skips it next time (6a26579) | **A** | check it also covers the VR stereo/multiview pipelines in precompile.c |
+| Master Mode New Game starts again (#1259); Korok seed hints from TitleBG.pack (#1248 #1292); LDC.64 Korok pinwheels (#1245) | **A** | game-side, VR-neutral |
+| Achievements: off by default (settings v6), rewards follow IsGet, wait 10 s and for cutscenes/loading (#1272 #1323 #1336) | **A** | brings achievements' risk down; nothing VR-specific |
+| CJK glyph eviction (#1264), Fast/Instant text speed (#1234), runes without cooldown (#1225), Discord place names at runtime (#1328) | **A** | |
+| Log names who closed the game and the start step before a window (#1271 #1281) | **A** | useful for VR start failures (OpenXR runtime missing) |
+| Issue forms send mod-only problems to SWMM+ | **A** | copy the idea into BOTW VR's issue forms, with our own wording |
+| CI: docker/setup-qemu-action v4 (#1310) | **A** | if BOTW VR's aarch64 (Steam Frame) CI uses qemu-user-static, it has the same breakage on newer runners |
+| Nightly builds and a Stable / Nightly update channel, `SAVAGEWIND_UPDATE_CHANNEL` (d6a33ae, daa08dd) | **B, harmful** | BOTW VR has its own releases (alpha-YYYY.MM.DD.N) and its own updater: SW Update must never offer Savage Wind's nightly or keys to a BOTW VR build. Keep the channel row hidden or pointed at BOTW VR's releases; conflicts in appimage.sh, package.sh, launcher.mm |
+| Right stick menu debounce (#1235), Controls page rows (#1221), Steam Controller 2026 motion (#1273), Steam Deck motion under Steam Input (#1289) | **C** | hle/input.c and hle/motion.c are where VR's controllers feed the gamepad state: check motion from a Steam Input pad does not fight the headset's controllers, and the debounce does not eat VR menu input |
+| The nine PRs of 6a26579 (game patches regenerated) | **C** | regenerated patches can move the sites BOTW VR hooks (tools/patches.py, game_sites.py conflict): run tools/vr/regress.py after merging |
+| Configuration: Use old UI switch, folding sections, action buttons (#1252) | **C** | conflicts with BOTW VR's start screen and Configuration changes (VR rows, version, AppImage banner) |
+| Linux DLSS, Wayland HDR10, NixOS package (#1191) | **C** / **B** | Linux DLSS: test per eye like DLAA; HDR10 on the desktop is B (the headset has its own swapchain); NixOS neutral |
+| Ray tracing on AMD: push ranges, late reflections' sets, arena holes, fault naming (fd3665d, 92b2c7a, 25ea15f, 6a26579, f82879c) | **B** | ray tracing is off in VR (3df2cd8); take it along with the merge for the flat mode |
+| Doubled rune wheel background on windows wider than 16:9 (#1305) | **B** | flat ultrawide only |
+| macOS in RecompLauncher (#1265) | **B** | no OpenXR on macOS |
+
+**Recommendation (waiting for the owner's OK):** these are fixes on top of Beta 1 that `merge-beta1` does not have
+yet, and some (options crash, Intel memory, shadow dots, LOD pop-in) matter in VR. Merge `upstream/test` (or the next
+tag, if Savage Wind cuts a Beta 2 soon) into `merge-beta1` before that branch goes to `main`, so the first BOTW VR
+release on Beta 1 does not ship known Beta 1 bugs; in the same branch, keep the update channel away from Savage
+Wind's nightly. Then the steps of the Beta 1 plan (builds on three platforms, regress.py, a route in the Quest 3).
+
 ## BetterVR
 
 Last reviewed: 1.0.2 (07abe22, 2026-11-21). What is ported and what is still missing is kept in
 [BETTERVR-GAP.md](BETTERVR-GAP.md) and the BVR rows of [FEATURES.md](FEATURES.md); this page only records the version.
-Nothing newer than 1.0.2 on 2026-11-29.
+Nothing newer than 1.0.2 on 2026-11-30 (latest commit 07abe22); no candidate rows for BETTERVR-GAP.md.
 
 ## SWMM+
 
-Last reviewed: v1.0.1 (2026-11-28). Not integrated: Savage Wind's Configuration installs it from Beta 1 on. To check
+Last reviewed: v1.0.3 (2026-11-29). v1.0.2: mods of plain game files install again, packaged mods over 4 GiB open,
+File > Install mod folder… (Steam Deck), `swmm maphd` (a sharper world map from the player's own files, command line).
+v1.0.3: packages of ~20 GB open on Windows (HD texture packs), the mod browser lists alternate download sources, File >
+Install from link…. All on SWMM+'s side: nothing to change in BOTW VR (**C** until integrated; `maphd` may help the map
+on the VR panel). Not integrated: Savage Wind's Configuration installs it from Beta 1 on. To check
 once Beta 1 is merged: that it finds BOTW VR's folder and binary, that the mods it deploys load in VR, and which mods
 are known to break VR (camera, HUD and player model mods). Its issues are where mod bugs go; BOTW VR's own issues get
 VR bugs only.

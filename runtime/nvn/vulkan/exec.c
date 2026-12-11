@@ -11654,7 +11654,7 @@ static VkPipeline post_pipeline(const char *fs, VkFormat fmt) {
 // output, 3, 4: FSR EASU / RCAS of the presented image; 5, 6: FSR EASU / RCAS of the 3D scene, 7: its CAS
 // sharpening (scene_post), 32: its colour grading, 33: the map background before cursor UI, 34: its DLSS output,
 // 35: DLSS's motion vectors (dlss_scene), 36: VR's HUD apart from the 3D scene (vr_hud_prepare).
-enum { POST_IMAGES = 46 };  // (45: VR's eye picture with the HUD on it, vr_hud_prepare)  // (37-44: TAA's alternating images for the right eye in VR stereo, mvec_taa)  // (mvec: 8 the object vectors, 9 the debug view, 10 the motion vectors, 11 / 12 TAA's
+enum { POST_IMAGES = 49 };  // (46, 47: VR's eye pictures with Colour vision, 48: its HUD's, vr_colour_vision)  // (45: VR's eye picture with the HUD on it, vr_hud_prepare)  // (37-44: TAA's alternating images for the right eye in VR stereo, mvec_taa)  // (mvec: 8 the object vectors, 9 the debug view, 10 the motion vectors, 11 / 12 TAA's
                             //  history; FSR 3: 13 its output, 14 the depth, 15 the reactive mask; 16-31 TAA: mvec_taa)
 static TexBackend *post_image_ex(int i, uint32_t w, uint32_t h, VkFormat f, VkImageUsageFlags extra);
 static TexBackend *post_image(int i, uint32_t w, uint32_t h, VkFormat f) { return post_image_ex(i, w, h, f, 0); }
@@ -12552,9 +12552,48 @@ bool vk_vr_depth(VkImage *depth, VkFormat *depth_fmt, VkExtent2D *ext, float *ne
 static void vr_eyes_dump(TexBackend *eye_img);
 static void vr_hud_prepare_(TexBackend *b);
 static TexBackend *vr_img_be;   // (the image vr_img.scene is, for SAVAGEWIND_VR_DUMP_EYES)
+static TexBackend *vr_hud_be;   // (the image vr_img.hud is, for Colour vision)
+
+// Accessibility > Colour vision in the headset (S07): the window's picture gets it at the present (vk_present_draw,
+// present_cvd.frag), but the eyes take the game's picture before that (the HUD-less copy, the HUD apart): it never
+// reached the headset (tools/vr/test_vr_colour.py, 2026-12-10). The same matrix on the eyes' picture and the HUD's,
+// each into an image of its own (vr_cvd.frag, the HUD's alpha kept).
+static TexBackend *vr_colour_vision(TexBackend *src, int slot, const float cm[9]) {
+    if (!src || !src->image || src->samples != 1) return NULL;
+    VkFormat f = src->format;
+    TexBackend *o = post_image(slot, src->width, src->height, f);
+    static const VkComponentMapping id = {0};
+    VkImageView v = vk_image_view(src, VK_IMAGE_VIEW_TYPE_2D, f, 0, 1, 0, 1, id, VK_IMAGE_ASPECT_COLOR_BIT);
+    // linear already: a float picture (HDR), or an sRGB format (sampling decodes it, the write encodes it again)
+    bool lin = f == VK_FORMAT_R16G16B16A16_SFLOAT || f == VK_FORMAT_R32G32B32A32_SFLOAT ||
+               f == VK_FORMAT_B10G11R11_UFLOAT_PACK32 || f == VK_FORMAT_R8G8B8A8_SRGB || f == VK_FORMAT_B8G8R8A8_SRGB ||
+               f == VK_FORMAT_A8B8G8R8_SRGB_PACK32;
+    float pc[12];
+    for (int i = 0; i < 3; i++)
+        pc[i * 4] = cm[i * 3], pc[i * 4 + 1] = cm[i * 3 + 1], pc[i * 4 + 2] = cm[i * 3 + 2], pc[i * 4 + 3] = 0;
+    pc[3] = lin ? 1.0f : 0.0f;
+    vk_end_pass();
+    VkCommandBuffer cb = vk_cmd();
+    post_pass_pc(cb, "vr_cvd.frag", &v, 1, o, pc, sizeof pc, false);
+    vk_full_barrier(cb);
+    vk_dyn_forget();
+    return o;
+}
+
 static void vr_hud_prepare(TexBackend *b) {
-    vr_img_be = NULL;
+    vr_img_be = vr_hud_be = NULL;
     vr_hud_prepare_(b);
+    float cm[9];
+    if (vr_img.ok && vr_img_be && colour_vision_matrix(cm)) {
+        extern int vr_presenting_eye(void);
+        int eye = vk_eye_layer == 1 || vr_presenting_eye() == 1;
+        TexBackend *s = vr_colour_vision(vr_img_be, 46 + eye, cm);
+        if (s) vr_img.scene = s->image, vr_img.scene_fmt = s->format, vr_img_be = s;
+        if (vr_img.hud && vr_hud_be) {
+            TexBackend *h = vr_colour_vision(vr_hud_be, 48, cm);
+            if (h) vr_img.hud = h->image, vr_img.hud_fmt = h->format;
+        }
+    }
     if (vr_img.ok && vr_img_be) vr_eyes_dump(vr_img_be);
 }
 
@@ -12650,6 +12689,7 @@ static void vr_hud_prepare_(TexBackend *b) {
     vk_full_barrier(cb);
     vr_img = (typeof(vr_img)){true, d->image, h->image, d->format, f, {b->width, b->height}};
     vr_img_be = d;
+    vr_hud_be = h;
 }
 
 bool vk_vr_images(VkImage *scene, VkFormat *scene_fmt, VkImage *hud, VkFormat *hud_fmt, VkExtent2D *ext) {

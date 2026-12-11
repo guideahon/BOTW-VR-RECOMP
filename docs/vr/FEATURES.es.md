@@ -13,7 +13,7 @@ In English: [FEATURES.md](FEATURES.md).
   captura de la ventana del juego y el `savagewind.log` si podés.
 - **Origen**: BVR de BetterVR, Mod propio de este mod, SW de Savage Wind.
 
-Resumen: 193 features; implementadas 173, validadas por IA 145, validadas por humano 4, fallando en el visor 1.
+Resumen: 203 features; implementadas 183, validadas por IA 157, validadas por humano 4, fallando en el visor 1.
 
 ## V. Visor e imagen
 
@@ -37,6 +37,7 @@ Resumen: 193 features; implementadas 173, validadas por IA 145, validadas por hu
 | V16 | Si se pierde la sesión sigue en plano | Mod | ✅ | ✅ | ⬜ | Cerrar Virtual Desktop jugando: el juego sigue en el monitor |
 | V17 | Upscaler Snapdragon GSR (una pasada, sin historia) | Mod | ✅ | ⬜ | ⬜ | Video avanzado > Upscaler: Snapdragon GSR y una escala de render menor: bordes nítidos, sin fantasmas |
 | V18 | Filas de rendimiento en la página VR (overlay de FPS, escala de render, upscaler, su modo o Dinámico, anti-aliasing) | Mod | ✅ | 🟡 | ⬜ | Opciones > VR: cambiarlas jugando con el overlay de FPS y ver cómo se mueven los fps |
+| V19 | Estéreo: la luz de antorchas y fuego en el mismo lugar en los dos ojos (el campo descentrado de cada ojo dado a las luces locales; SAVAGEWIND_VR_RAY_FIX=0: como el juego) | Mod | ✅ | ✅ | ⬜ | Kakariko de noche: los faroles iluminan el mismo lado en cada ojo |
 
 ## P. Vista y cámara
 
@@ -57,6 +58,7 @@ Resumen: 193 features; implementadas 173, validadas por IA 145, validadas por hu
 | P13 | Puertas de santuario y actores LinkTag en estéreo | BVR | ✅ | ✅ | ⬜ | Entrar a un santuario: la puerta se abre normal |
 | P14 | Cámara en tercera persona sin colisión donde molesta | BVR | 🟡 | ⬜ | ⬜ | Solo la distancia; las paredes todavía empujan la cámara |
 | P15 | La cámara montando una foca de arena | BVR | ❌ | ⬜ | ⬜ | No hecho |
+| P16 | Tercera persona con la cabeza girada: la vista girada una vez, no dos (nuestra cámara reconocida por ojo y dirección) | Mod | ✅ | ✅ | ⬜ | Tercera persona, mirar a un costado y girar con el stick derecho: los dos ojos se juntan, la vista no se bambolea |
 
 ## B. Cuerpo y manos
 
@@ -73,6 +75,9 @@ Resumen: 193 features; implementadas 173, validadas por IA 145, validadas por hu
 | B09 | Link y su arma no se vuelven transparentes con la cámara cerca | BVR | ➖ | ✅ | ⬜ | No hace falta: en las capturas de primera persona manos y armas se ven sólidas |
 | B10 | Poses naturales de los brazos al mover y girar las manos (codo, hombro, giro del antebrazo) | Mod | ✅ | ✅ | ⬜ | Mover las manos, subirlas sobre la cabeza, girar las palmas arriba y abajo: codos y hombros naturales, nada salta (SAVAGEWIND_VR_ARM_RIG=0: el rig anterior, para comparar) |
 | B11 | Las manos y brazos de Link a la profundidad correcta en los dos ojos al girar (el esqueleto del cuadro derecho con el ancla del par) | Mod | ✅ | ✅ | ⬜ | Con las manos adelante, girar con el stick: las manos se ven de a una, ni cruzadas ni dobles |
+| B12 | Estéreo: las manos en movimiento en el mismo lugar en los dos ojos (los controles leídos una vez por par; test_vr_hands_moving.py) | Mod | ✅ | ✅ | ⬜ | Mover las manos rápido adelante: nunca cruzadas ni dobles |
+| B13 | Estéreo: el cuerpo de Link y su equipo posados una vez por par, caminar sin parpadeo (SAVAGEWIND_VR_PAIR_POSE=0: apagado; test_vr_body_walk.py) | Mod | ✅ | ✅ | ⬜ | Caminar mirando abajo: piernas, cinturón y torso quietos en los dos ojos |
+| B14 | Las armas y el escudo que lleva puestos siguen el giro del cuerpo al correr (sin parpadeo; SAVAGEWIND_VR_BODY_OTHER_GATE=0: lo anterior; test_vr_body_run.py) | Mod | ✅ | ✅ | ⬜ | Correr y esprintar en diagonal con un mandoble y un escudo en la espalda: nada aparece y desaparece |
 
 ## C. Controles (esquema Quest)
 
@@ -113,6 +118,7 @@ Resumen: 193 features; implementadas 173, validadas por IA 145, validadas por hu
 | C33 | Sin sacudida de cabeza cuando no hay nada para sacar | BVR | ✅ | ✅ | ⬜ | Sin arco, el grip derecho o el gatillo no hacen que Link sacuda la cabeza |
 | C34 | Escaleras con manejo especial (subir y bajar mire donde mire) | BVR | ✅ | 🟡 | ⬜ | En una escalera, mirar a un costado y empujar adelante: Link sube (el giro probado en llano, todavía no en una escalera) |
 | C35 | Un menú rápido no gira la vista (el stick derecho elige en él) | Mod | ✅ | 🟡 | ✅ | Mantener el menú de runas o armas, mover el stick derecho a los costados, soltar: la vista mira adonde miraba |
+| C36 | Escalando (esquema Quest): A sigue siendo A (tomar una manzana), B suelta | Mod | ✅ | ✅ | ⬜ | Colgado de un árbol con una manzana cerca: A la toma, Link no se cae |
 
 ## G. Gestos y lugares del cuerpo
 
@@ -130,7 +136,7 @@ Resumen: 193 features; implementadas 173, validadas por IA 145, validadas por hu
 | G10 | Parry físico: un empuje rápido de la mano izquierda cubriéndote | BVR | ✅ | ✅ | ⬜ | Escudo arriba, empujar la mano izquierda adelante: parry |
 | G11 | Cubrirse levantando la mano del escudo | BVR | ✅ | ✅ | ⬜ | Opciones > VR > Levantar la mano izquierda para cubrirse; mano frente al pecho: se cubre |
 | G12 | Vibración al tocar cada lugar del cuerpo | BVR | ✅ | ✅ | ⬜ | Pasar la mano por el hombro: vibra |
-| G13 | Guía de los lugares del cuerpo | BVR | ✅ | ✅ | ⬜ | Opciones > VR > Guía de los lugares del cuerpo: discos celestes en hombros, caderas y boca al acercar la mano |
+| G13 | Guía de los lugares del cuerpo | BVR | ✅ | ✅ | ⬜ | Opciones > VR > Guía de los lugares del cuerpo: discos celestes en hombros y caderas al acercar la mano (en la boca ya no, desde el 2026-11-29; el silbido sigue andando) |
 | G14 | El escudo apuntado con la mano (la guardia mira hacia la vista) | BVR | ➖ | ⬜ | ⬜ | No haría falta si la guardia sigue la vista (BetterVR la toma de hacia dónde mira Link; acá Link gira a la vista al cubrirse): cubierto, ¿bloquea golpes del lado al que mirás? |
 
 ## A. Combate
@@ -143,7 +149,7 @@ Resumen: 193 features; implementadas 173, validadas por IA 145, validadas por hu
 | A04 | Pega cuando la movés, más fuerte cuanto más rápido | BVR | ✅ | ✅ | ⬜ | Golpe suave y golpe fuerte: distinto daño |
 | A05 | Un golpe por tajo | BVR | ✅ | ✅ | ⬜ | Opciones > VR > Un golpe por tajo: no le pega dos veces al mismo |
 | A06 | Cortar árboles | BVR | ✅ | ✅ | ⬜ | Hachazo a un árbol: cae |
-| A07 | El tajo también hace el ataque de Link | Mod | ✅ | ✅ | ⬜ | Opciones > VR > Los tajos hacen el ataque de Link (apagado por defecto desde 2026-11-27: su animación movía el cuerpo de Link bajo las manos, "cuatro brazos"): apagado, pega sin la animación |
+| A07 | El tajo también hace el ataque de Link | Mod | ✅ | ✅ | ⬜ | Opciones > VR > Los tajos hacen el ataque de Link (apagado por defecto desde el 2026-11-27: su animación movía el cuerpo de Link bajo las manos, "cuatro brazos"): apagado, pega sin la animación |
 | A08 | Perfil de tajos fáciles | BVR | ✅ | ✅ | ⬜ | Opciones > VR > Tajos fáciles |
 | A09 | Armas a dos manos con las dos manos | BVR | ✅ | ✅ | ⬜ | Opciones > VR > Agarre a dos manos; mandoble afuera, grip izquierdo en el mango: la hoja apunta a la otra mano |
 | A10 | Prender fuego, cortar cuerdas con movimiento | BVR | ✅ | ⬜ | ⬜ | Antorcha al pasto; cortar una cuerda |
@@ -159,6 +165,7 @@ Resumen: 193 features; implementadas 173, validadas por IA 145, validadas por hu
 | R05 | Cámara lenta saltando con el arco | SW | ✅ | ⬜ | ⬜ | Saltar desde alto y tensar: cámara lenta |
 | R06 | Apuntar con la cabeza | Mod | ✅ | ✅ | ⬜ | Opciones > VR > Apuntar el arco con las manos: apagado, sale hacia donde mirás |
 | R07 | La cuerda sigue a la mano que tensa | BVR | ✅ | ✅ | ⬜ | Tensar: la cuerda va a tu mano |
+| R08 | Arcos de disparo múltiple (de centaleón): todas las flechas siguen la puntería de las manos, la dispersión alrededor del arco (test_vr_bow.py --others 2) | Mod | ✅ | ✅ | ⬜ | Disparar un arco de centaleón salvaje con la cabeza girada: todas las flechas van por el arco |
 
 ## U. Runas
 
@@ -215,8 +222,9 @@ Resumen: 193 features; implementadas 173, validadas por IA 145, validadas por hu
 | H08 | Página de guía de controles | BVR | ✅ | ✅ | ⬜ | Opciones > VR > Guía de controles: cada botón y gesto |
 | H09 | Diálogos y textos legibles | SW | ✅ | ⬜ | ⬜ | Hablar con alguien: se lee bien en la pantalla |
 | H10 | Marcadores de pantalla sobre el HUD flotante (nombres, objetivos) | BVR | ✅ | 🟡 | ⬜ | Fijar un enemigo, poner un pin en el mapa: el marcador queda sobre la cosa, no más al centro (HUD que sigue la mirada) |
-| H11 | La rueda de stamina ubicada para el HUD flotante (primera persona: bajo los corazones) | BVR | ✅ | 🟡 | ⬜ | Correr o escalar en primera persona: la rueda bajo los corazones |
+| H11 | La rueda de stamina ubicada para el HUD flotante (primera persona: arriba a la izquierda, a la derecha de las habilidades de los Elegidos; test_vr_stamina.py) | BVR | ✅ | ✅ | ⬜ | Correr o escalar en primera persona con una partida pasadas las Bestias Divinas: la rueda al lado de los íconos de los Elegidos, no sobre la Gracia de Mipha |
 | H12 | Arreglos de transparencias de la interfaz | BVR | ➖ | ✅ | ⬜ | No hace falta: el HUD se separa de otra forma; las capturas se ven bien |
+| H13 | Consejos de carga de VR: 16 consejos de los controles y gestos del visor en el idioma de texto del juego (SAVAGEWIND_VR_TIPS=0: los del juego; test_vr_tips.py) | Mod | ✅ | ✅ | ⬜ | Cargar una partida o viajar: la pantalla de carga muestra un consejo de controles de VR en tu idioma |
 
 ## E. Eventos y cinemáticas
 
@@ -256,6 +264,8 @@ Resumen: 193 features; implementadas 173, validadas por IA 145, validadas por hu
 | O22 | Opciones > VR > Funciones experimentales (apagado por defecto; SAVAGEWIND_VR_EXPERIMENTAL=1): lo experimental sólo corre encendido - hoy Renderizado: Multiview; apagado, Multiview elegido corre en Estéreo y la fila dice que lo necesita | Mod | ✅ | ✅ | ⬜ | Renderizado: Multiview con esto apagado: la fila dice "(requiere Funciones experimentales)" y se juega en Estéreo; encenderlo y reiniciar: Multiview |
 | O23 | La ventana del juego en el monitor oculta mientras corre la sesión del visor (Opciones > VR > Ocultar la ventana en el monitor, encendido; vuelve al terminar la sesión; SAVAGEWIND_VR_HIDE_WINDOW=0 la deja) | Mod | ✅ | ✅ | ⬜ | Jugar en el visor: sin ventana del juego en el escritorio; Savage Wind Configuration sigue abierta al lado; desconectar el visor: la ventana vuelve |
 | O24 | Rendimiento en VR (Opciones > VR > Rendimiento, encendido por defecto): Distancia de dibujado Potato y SMAA en lugar de TAA solo en el visor, lo elegido en Video se mantiene para el juego en plano; +25% fps del visor en Stereo, +24% en Multiview, +31% en Mono (fake_xr, RTX 3090; SAVAGEWIND_VR_PERFORMANCE=0 lo apaga) | Mod | ✅ | ✅ | ⬜ | Jugar un rato con y sin (no hace falta reiniciar): comparar los fps y a qué distancia aparecen árboles y edificios; el log dice `[vr] performance: on` |
+| O25 | Versión propia de BOTW VR (alpha-AAAA.MM.DD.N) en la pantalla de inicio y en los archivos | Mod | ✅ | ✅ | ⬜ | La pantalla de inicio dice "Versión alpha ..."; citarla al reportar |
+| O26 | AppImage x86_64: sin driver arranca con Vulkan por software (lavapipe) y lo avisa; AppImageUpdate (.zsync) baja sólo lo cambiado | Mod | ✅ | ✅ | ⬜ | Abrir el AppImage en una PC sin driver Vulkan: la pantalla de inicio con un aviso; AppImageUpdate sobre un AppImage anterior |
 
 ## S. Savage Wind (el recomp de PC) en VR
 
@@ -267,7 +277,7 @@ Resumen: 193 features; implementadas 173, validadas por IA 145, validadas por hu
 | S04 | DLSS / FSR 3 / FSR 4 / XeSS | SW | ✅ | ⬜ | ⬜ | Video > Upscaler: ¿se ve bien en los dos ojos? (recomendado apagado) |
 | S05 | Generación de frames FSR 3 | SW | ✅ | ⬜ | ⬜ | Probablemente no sirve en VR |
 | S06 | HDR | SW | ➖ | ➖ | ➖ | En VR la ventana queda SDR |
-| S07 | Gradación de color, filtros de daltonismo | SW | ✅ | ⬜ | ⬜ | Opciones > Color: ¿se aplica en el visor? |
+| S07 | Gradación de color y daltonismo en el visor (Colour vision no llegaba a los ojos hasta el 2026-12-10; test_vr_colour.py) | SW | ✅ | ✅ | ⬜ | Video > Color > Saturación, Accesibilidad > Daltonismo: los dos cambian la imagen en los dos ojos y el HUD |
 | S08 | Teclado y mouse | SW | ➖ | ➖ | ➖ | No aplica en VR |
 | S09 | Giroscopio, Steam Input | SW | ➖ | ➖ | ➖ | No aplica en VR |
 | S10 | Perfiles de guardado, backups, importar Wii U / Cemu | SW | ✅ | ⬜ | ⬜ | Cargar una partida importada |

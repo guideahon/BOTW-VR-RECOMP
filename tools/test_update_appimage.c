@@ -3,6 +3,15 @@
 #include "../runtime/update_appimage.h"
 #include <stdio.h>
 #include <string.h>
+#include <unistd.h>
+
+// (runtime/platform/linux.c's, which this tool doesn't link: the AppImage check compares this program with $APPDIR)
+bool plat_exe_path(char *out, size_t n) {
+    ssize_t l = readlink("/proc/self/exe", out, n - 1);
+    if (l <= 0) return false;
+    out[l] = 0;
+    return true;
+}
 
 int main(int argc, char **argv) {
     if (argc < 4) return 2;

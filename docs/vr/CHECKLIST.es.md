@@ -8,26 +8,25 @@ columna humana se completa solo con lo que reporta el jugador.
 
 ## Este build: qué probar y qué ignorar
 
-Las notas de cada release dicen lo mismo (pedido de un tester, 2026-11-25). Se actualiza con cada release;
-vr-2026.11.26.2 (BOTW VR alpha 2026.11.26.2):
+Las notas de cada release dicen lo mismo (pedido de un tester, 2026-11-25). Se actualiza con cada release; ahora
+[alpha 2026.12.10.1](https://github.com/guideahon/BOTW-VR-RECOMP/releases/tag/vr-2026.12.10.1) (publicado el 2026-12-10). Lo de 28.1-28.4 que no
+probaste también vale:
 
-- **Versión propia de BOTW VR:** la pantalla de inicio dice "Versión alpha 2026.11.26.2" (decía la de Savage Wind, 0.6.0-alpha.6) y los archivos se llaman `BOTW-VR-alpha-2026.11.26.2-...`. Citá esa versión cuando reportes.
-- **Opciones > VR > Rendimiento (nuevo, encendido por defecto):** en el visor la Distancia de dibujado es Potato y el
-  Antialiasing SMAA, diga lo que diga Video (el juego en plano mantiene lo de Video). Cerca de 25-30% más de cuadros
-  por segundo en todos los modos de Renderizado. De cerca la imagen debería verse igual; a lo lejos hay menos árboles y
-  edificios, y los bordes algo menos suaves. Apagalo para comparar y decí si la velocidad lo vale. La línea
-  `[vr] performance:` del log dice cuál corrió.
-- **Windows: Savage Wind Configuration se abre primero**, como en Linux (en las builds VR de Windows se salteaba).
-  Configurá VR ahí, apretá JUGAR y queda abierta al lado del juego.
-- **Tercera persona en Estéreo (desde 25.10):** girando la cámara con el stick derecho, los dos ojos deberían juntarse.
-  Si todavía se ve mal, decí qué modo de Renderizado y mandá el log.
-- **Parpadeo al cerrar el inventario o un menú:** no lo reproducimos en ningún modo. Si lo seguís viendo, decí qué modo
-  de Renderizado, si estabas cerca de fuego (antorchas, faroles: en Estéreo su luz titila distinto en cada ojo porque
-  cada ojo es un cuadro distinto del juego; Multiview no) y mandá `savagewind.log`.
-- **Tamaño de las manos:** decí si se ven muy grandes o muy chicas y a qué distancia, y qué Escala del mundo y
-  Separación de ojos usás.
-- **Multiview (Funciones experimentales):** en nuestras pruebas los dos ojos coinciden en siete lugares (humo, nieve,
-  noche y lluvia, el mar, el suelo) y es ~30% más rápido que Estéreo. Reportá lo que todavía difiera entre ojos.
+- **Correr con armas y escudo puestos (B14):** ya no deberían aparecer y desaparecer, ni el cuerpo de Link. Probá
+  correr y esprintar en diagonal con un mandoble y un escudo en la espalda. Si sigue, mandá el log y la frecuencia del visor.
+- **Silbido sin disco celeste (G13):** con las dos manos en la boca ya no aparece el círculo celeste; el silbido sigue
+  andando. Los discos de hombros y caderas siguen.
+- **Consejos de carga de VR (H13):** las pantallas de carga muestran consejos de los controles y gestos del visor en
+  tu idioma. `SAVAGEWIND_VR_TIPS=0` vuelve a los del juego. Decí si algún texto se corta o está mal traducido.
+- **Rueda de stamina (H11):** en primera persona, arriba a la izquierda y a la derecha de los íconos de los Elegidos
+  (antes tapaba la Gracia de Mipha).
+- **De 28.x, si no los probaste:** manos que se mueven rápido no se cruzan (B12), caminar sin parpadeo del cuerpo
+  (B13), la luz de antorchas igual en los dos ojos (V19), tercera persona con la cabeza girada (P16), escalar: A toma,
+  B suelta (C36), arcos de centaleón: todas las flechas por el arco (R08), los tajos sin la animación de ataque (A07).
+- **Actualizar dentro de la app (Linux y Steam Frame)** ahora abre la página del release nuevo de BOTW VR en vez de instalar algo; antes
+  instalaba Savage Wind sin VR encima de BOTW VR ([issue #2](https://github.com/guideahon/BOTW-VR-RECOMP/issues/2)).
+  **En 28.4 y anteriores no lo toques:** bajá la versión nueva de Releases, o usá AppImageUpdate.
+- **Multiview (Funciones experimentales):** reportá lo que todavía difiera entre ojos (O18).
 - **Ignorar por ahora:** los marcadores sobre enemigos están en el panel del HUD, no a la profundidad del enemigo
   (conocido).
 

@@ -44,13 +44,15 @@ def build():
     header = os.path.join(TMP, 'key.h')
     with open(header, 'w') as f:
         f.write(f'#define SW_UPDATE_TEST_PUBKEY "{pub}"\n')
-    exe = os.path.join(TMP, 'tool')
-    run(['clang', '-O1', '-Wall', '-DSW_UPDATE_TEST', '-include', header, '-Iruntime', '-o', exe, 'tools/test_update_appimage.c',
-         'runtime/update_appimage.c', 'runtime/update_core.c', 'runtime/update_crypto.c'], cwd=ROOT)
-    return key, other, exe
+    exe, vr_exe = os.path.join(TMP, 'tool'), os.path.join(TMP, 'vrtool')
+    for out, flags in ((exe, []), (vr_exe, ['-DSW_VR'])):  # (BOTW VR's build: its own releases, nothing installed)
+        run(['clang', '-O1', '-Wall', '-DSW_UPDATE_TEST', *flags, '-include', header, '-Iruntime', '-o', out,
+             'tools/test_update_appimage.c', 'runtime/update_appimage.c', 'runtime/update_core.c', 'runtime/update_crypto.c'],
+            cwd=ROOT)
+    return key, other, exe, vr_exe
 
 
-KEY, OTHER, TOOL = build()
+KEY, OTHER, TOOL, VR_TOOL = build()
 
 
 def script(tag, health=73):
@@ -137,10 +139,11 @@ class App:
         self.work = os.path.join(TMP, name + '-work')
         os.makedirs(self.work, exist_ok=True)
 
-    def run(self, cmd, env=None, feed=None):
-        e = dict(os.environ, APPIMAGE=self.path, SW_UPDATE_TEST_FEED=feed or S.url('/feed'))
+    def run(self, cmd, env=None, feed=None, tool=TOOL, current=OLD):
+        # (APPDIR: the mount the tool runs from, as the AppImage runtime sets it; without it $APPIMAGE is another program's)
+        e = dict(os.environ, APPIMAGE=self.path, APPDIR=os.path.dirname(TOOL), SW_UPDATE_TEST_FEED=feed or S.url('/feed'))
         e.update(env or {})
-        p = subprocess.run([TOOL, cmd, self.work, OLD], env=e, capture_output=True, timeout=120)
+        p = subprocess.run([tool, cmd, self.work, current], env=e, capture_output=True, timeout=120)
         self.result = dict(line.split('=', 1) for line in p.stdout.decode().splitlines() if '=' in line)
         return self.result
 
@@ -373,6 +376,71 @@ def not_an_appimage():
     a = App('notai')
     S.publish(NEW_FILE)
     expect(a.run('apply', env={'APPIMAGE': ''}), 'not_appimage')
+
+
+VR_CURRENT = 'alpha-2026.11.28.4'  # (runtime/vr/botwvr_version.h's form)
+
+
+@scenario
+def vr_savage_wind_not_offered():
+    # issue #2: BOTW VR's version is not a Savage Wind version, so every Savage Wind release looked newer and,
+    # signed with Savage Wind's key, was installed over the VR build
+    a = App('vrsw')
+    S.publish(NEW_FILE)
+    r = a.run('check', current=VR_CURRENT)
+    assert r.get('status') == 'available', f'negative control: the plain build offers it ({r})'
+    r = a.run('apply', tool=VR_TOOL, current=VR_CURRENT)
+    assert r.get('status') == 'current', r
+    assert a.read() == a.old and not a.has('.part') and not a.has('.old')
+
+
+@scenario
+def vr_own_release_shown_not_installed():
+    a = App('vrown')
+    tag, name = 'vr-2026.12.11', f'BOTW-VR-Recomp-alpha-2026.12.11-{ARCH}.AppImage'
+    assets = [{'name': name, 'browser_download_url': S.url('/d/' + name), 'size': len(NEW_FILE), 'digest': None},
+              {'name': name + '.zsync', 'browser_download_url': S.url('/d/z'), 'size': 1, 'digest': None}]
+    S.routes['/feed'] = (200, json.dumps([
+        {'tag_name': 'vr-2026.11.28.4', 'draft': False, 'html_url': 'p0', 'assets': assets},
+        {'tag_name': tag, 'draft': False, 'html_url': 'p1', 'assets': assets}]).encode(), {})
+    S.routes['/d/' + name] = (200, NEW_FILE, {})
+    r = a.run('check', tool=VR_TOOL, current=VR_CURRENT)
+    assert r.get('status') == 'available' and r.get('version') == '2026.12.11', r
+    assert a.run('check', tool=VR_TOOL, current='alpha-2026.12.11').get('status') == 'current'
+    expect(a.run('apply', tool=VR_TOOL, current=VR_CURRENT), 'manual')
+    assert a.read() == a.old and not a.has('.part') and not a.has('.old'), 'BOTW VR must not replace itself'
+    assert not any(h[0] == '/d/' + name for h in S.hits), 'nothing downloaded'
+
+
+def vr_feed(sig=None):   # a BOTW VR release of this platform; sig: its AppImage's .sig (None: unsigned)
+    tag, name = 'vr-2026.12.11', f'BOTW-VR-Recomp-alpha-2026.12.11-{ARCH}.AppImage'
+    assets = [{'name': name, 'browser_download_url': S.url('/d/' + name), 'size': len(NEW_FILE),
+               'digest': 'sha256:' + hashlib.sha256(NEW_FILE).hexdigest()},
+              {'name': name + '.zsync', 'browser_download_url': S.url('/d/z'), 'size': 1, 'digest': None}]
+    if sig is not None:
+        assets.append({'name': name + '.sig', 'browser_download_url': S.url('/d/vr.sig'), 'size': 128, 'digest': None})
+        S.routes['/d/vr.sig'] = (200, sig, {})
+    S.routes['/feed'] = (200, json.dumps([{'tag_name': tag, 'draft': False, 'html_url': 'p1', 'assets': assets}]).encode(), {})
+    S.routes['/d/' + name] = (200, NEW_FILE, {})
+
+
+@scenario
+def vr_signed_release_installed():
+    # (2026-12-10: BOTW VR signs its AppImages with its own key; a signed release is installed in place)
+    a = App('vrsigned')
+    vr_feed(sign(NEW_FILE))
+    r = a.run('apply', tool=VR_TOOL, current=VR_CURRENT)
+    assert r.get('status') == 'installed', r
+    assert a.read() == NEW_FILE and a.has('.old')
+
+
+@scenario
+def vr_signed_with_another_key_refused():
+    a = App('vrother')
+    vr_feed(sign(NEW_FILE, OTHER))
+    expect(a.run('apply', tool=VR_TOOL, current=VR_CURRENT), 'bad_signature')
+    a.assert_old()
+    assert not a.has('.part')
 
 
 def main():

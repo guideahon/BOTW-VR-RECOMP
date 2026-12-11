@@ -458,6 +458,30 @@ UpdateState update_check_state(char *version, size_t vn, char *message, size_t m
     return s;
 }
 
+#if defined(SW_VR) && !defined(_WIN32)
+// BOTW VR: a release with a signed AppImage is installed here (update_applies_here); one without (before 2026-12-11)
+// opens its page instead
+bool update_opens_page(void) {
+    pthread_mutex_lock(&g_check_lock);
+    bool signed_ = g_release.sig_url[0] != 0;
+    pthread_mutex_unlock(&g_check_lock);
+    return !signed_;
+}
+bool update_open_page(char *message, size_t mn) {
+    UcRelease r;
+    pthread_mutex_lock(&g_check_lock);
+    r = g_release;
+    pthread_mutex_unlock(&g_check_lock);
+    UpdateProblem pb = {{0}};
+    bool ok = appimage_open_page(&r, &pb);
+    snprintf(message, mn, "%s", ok ? "" : pb.what);
+    return ok;
+}
+#else
+bool update_opens_page(void) { return false; }
+bool update_open_page(char *message, size_t mn) { snprintf(message, mn, "%s", ""); return false; }
+#endif
+
 #ifdef _WIN32
 bool update_applies_here(void) { return false; }
 void update_apply_here(char *title, size_t tn, char *what, size_t wn) { (void)title, (void)tn, (void)what, (void)wn; }
@@ -475,7 +499,11 @@ bool update_rollback_start(void) {
     return start_tool(a, NULL, 0);
 }
 #else
+#ifdef SW_VR
+bool update_applies_here(void) { return !update_opens_page(); }  // (BOTW VR: a signed release; else update_open_page)
+#else
 bool update_applies_here(void) { return true; }
+#endif
 float update_apply_progress(void) { return g_install_progress; }
 
 void update_apply_here(char *title, size_t tn, char *what, size_t wn) {
@@ -527,5 +555,7 @@ bool update_rollback_start(void) { return false; }
 bool update_applies_here(void) { return false; }
 void update_apply_here(char *title, size_t tn, char *what, size_t wn) { (void)title, (void)tn, (void)what, (void)wn; }
 float update_apply_progress(void) { return -1; }
+bool update_opens_page(void) { return false; }
+bool update_open_page(char *message, size_t mn) { if (mn) message[0] = 0; return false; }
 
 #endif

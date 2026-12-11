@@ -1,27 +1,29 @@
-name: Feature request
-description: An idea for something Savage Wind doesn't do yet.
+name: VR feature request
+description: Something BOTW VR doesn't do yet in VR.
 labels: ["enhancement"]
 body:
   - type: markdown
     attributes:
       value: |
-        **Read the [FAQ](https://github.com/Revivedx/SavageWindRecomp/blob/main/docs/FAQ.md) first.** Requests it has already answered, such as other platforms, other versions of
-        the game or multiplayer, are closed right away with the reason.
-  - type: markdown
-    attributes:
-      value: |
-        Please check the [roadmap in the README](https://github.com/Revivedx/SavageWindRecomp#status) and the
-        [existing issues](https://github.com/Revivedx/SavageWindRecomp/issues?q=is%3Aissue) first: many ideas are
-        already planned or in progress. Requests for game files, keys, firmware or how to get them are closed.
+        Check the [feature table](https://github.com/guideahon/BOTW-VR-RECOMP/blob/main/docs/vr/FEATURES.md) and [where it stands](https://github.com/guideahon/BOTW-VR-RECOMP/blob/main/docs/vr/STATUS.md)
+        first ("Left to implement"): many ideas are already planned. Ideas for the game outside VR go to
+        [Savage Wind](https://github.com/Revivedx/SavageWindRecomp/issues). Requests for game files, keys, firmware or
+        how to get them are closed.
   - type: textarea
     id: idea
     attributes:
       label: The idea
-      description: What you'd like Savage Wind to do, and why it would help.
+      description: What you'd like BOTW VR to do in VR, and why it would help.
     validations:
       required: true
+  - type: input
+    id: headset
+    attributes:
+      label: Headset and controllers
+      description: What you play on, if the idea depends on it.
+      placeholder: Quest 3 with Touch Plus, Index with Knuckles
   - type: textarea
     id: more
     attributes:
       label: Anything else
-      description: How other ports or emulators do it, screenshots, links.
+      description: How other VR mods do it (BetterVR, other ports), screenshots, videos, links.
