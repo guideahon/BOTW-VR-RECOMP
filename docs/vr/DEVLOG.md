@@ -5,6 +5,21 @@
 What was done, how it was tested and what is left, newest first. Settings and tests: [../VR.md](../VR.md); reverse
 engineering: [re-notes.md](re-notes.md); the state of every feature: [FEATURES.md](FEATURES.md).
 
+## 2026-12-10 (Video settings in the headset: an automated check)
+
+- **`tools/vr/test_vr_video.py`** (Stereo, fake_xr, each setting changed live through `set`): Render scale 150 draws
+  the scene at 1.5 times the eye's image (V09), Snapdragon GSR at 75% draws it smaller and brings it up with
+  `sgsr1` with both eyes as far apart in brightness as without it (V17), and the Potato and Savage presets take (render
+  scale, upscaler, anti-aliasing) with the scene at half and 1.5 times (S02). Both eyes captured and lit at each step,
+  ~250 world frames a second. In the regression suite as `video-settings` (27 cases).
+- **What the test needed:** `vr` now says `scene_per_mille` (the 3D scene's size against the final image's: render
+  scale divided by the upscaler's mode); `set graphics_preset <name>` applies a preset as the Options page does.
+- **Found while writing it:** with an upscaler on, Render scale multiplies the upscaler's own mode (GSR at 75% with
+  Quality: 50%); with it off, Render scale only changes the 3D scene (the HUD stays sharp). The pictures' "sharpness"
+  is no measure of Render scale: supersampling lowers it (less aliasing), Potato's sharpening raises it.
+- **Shots helper** `tools/vr/vr_shots.py` (both eyes by fake_xr's `shot`, each line acked and each file read only once
+  complete): the colour and video tests use it; it waits for the whole picture, a file read half-written failed a run.
+
 ## 2026-12-10 (the in-app Update installs signed BOTW VR releases)
 
 - **BOTW VR's own signing key** (ECDSA P-256, made with openssl): the public half in `runtime/vr/botwvr_update_key.h`,

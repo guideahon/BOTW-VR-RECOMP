@@ -54,6 +54,9 @@ CASES = [
     ('colour-in-headset', True, 'Accessibility > Colour vision was put on the window\'s picture only: the eyes take the '
      'game\'s picture before it, so it never reached the headset (2026-12-10); Video > Colour\'s Saturation with it',
      [PY, 'tools/vr/test_vr_colour.py', '--exe', '{exe}', '--save', '{save}', '--out', '{out}']),
+    ('video-settings', True, 'Video settings in the headset: Render scale, Snapdragon GSR and the graphics presets '
+     'taken live in both eyes (V09, V17, S02; no bug yet, the rows had no automated check)',
+     [PY, 'tools/vr/test_vr_video.py', '--exe', '{exe}', '--save', '{save}', '--out', '{out}']),
     ('vr-loading-tips', True, 'the game\'s loading tips told a VR player about buttons and the gyro, not the headset\'s '
      'controls: "podríamos cambiar los mensajes ingame de carga por instrucciones específicas del juego en VR" '
      '(2026-11-29); in Spanish, the user\'s language', [PY, 'tools/vr/test_vr_tips.py', '--exe', '{exe}', '--save',

@@ -92,6 +92,13 @@ static void cmd_vr(int argc, char **argv, ControlReply *r) {
     control_field_int(r, "world_frames", (int64_t)vr_world_frames());
     control_field_int(r, "camera_updates", (int64_t)vr_camera_updates());
     control_field_bool(r, "world_view", vr_world_view());
+    {   // the 3D scene's size against the final image's (Video > Render scale, the upscaler's mode): tools/vr/test_vr_video.py
+        extern void renderer_get_scale(float *sx, float *sy), renderer_get_scene_scale(float *sx, float *sy);
+        float ox, oy, sx, sy;
+        renderer_get_scale(&ox, &oy);
+        renderer_get_scene_scale(&sx, &sy);
+        control_field_int(r, "scene_per_mille", oy > 0 ? (int64_t)(1000.0f * sy / oy * (900.0f / 1080.0f) + 0.5f) : 0);
+    }
     {   // events (cutscenes): the one playing and whether the last camera was set in first person
         extern const char *framepace_event_name(void);
         extern bool vr_first_person_now(void);

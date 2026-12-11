@@ -14,7 +14,6 @@ the file), so a slow frame does not lose one. The pictures are kept in <out>/cap
 """
 import argparse
 import os
-import re
 import sys
 import time
 
@@ -22,29 +21,9 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import re_run  # noqa: E402
 import perf_routes  # noqa: E402
 import test_vr_game as T  # noqa: E402
+from vr_shots import Shots  # noqa: E402
 
 HEAD = 'head 0 1.7 0 0 0 0'
-
-
-def stats(path):
-    """(mean r, g, b; mean colourfulness) over a sample of a binary PPM."""
-    data = open(path, 'rb').read()
-    head = data.split(b'\n', 3)
-    w, h = map(int, head[1].split())
-    px = head[3]
-    n = w * h
-    step = max(1, n // 40000) * 3
-    s = [0, 0, 0]
-    c = 0
-    k = 0
-    for i in range(0, n * 3 - 2, step):
-        r, g, b = px[i], px[i + 1], px[i + 2]
-        s[0] += r
-        s[1] += g
-        s[2] += b
-        c += max(r, g, b) - min(r, g, b)
-        k += 1
-    return [v / k for v in s], c / k
 
 
 def main():
@@ -55,52 +34,14 @@ def main():
     a = ap.parse_args()
     T.EXE = os.path.abspath(a.exe)
     out = os.path.abspath(a.out)
-    live = os.path.join(out, 'fake_xr_live.txt')
-    os.makedirs(out, exist_ok=True)
-    for p in (live, live + '.ack'):
-        if os.path.exists(p):
-            os.unlink(p)
-    env = {'SAVAGEWIND_VR_STEREO': '1', 'SAVAGEWIND_VR_RENDER': 'stereo', 'SAVAGEWIND_VR_ROOMSCALE': '0',
-           'FAKE_XR_LIVE': live, 'FAKE_XR_CAPTURE_EVERY': '0'}
+    sh = Shots(out)
+    env = dict(sh.env(), SAVAGEWIND_VR_STEREO='1', SAVAGEWIND_VR_RENDER='stereo', SAVAGEWIND_VR_ROOMSCALE='0')
     game, proc, log = re_run.boot(a.save, out, env, ['0 ' + HEAD])
-    cap = os.path.join(out, 'cap')
-    seq = [0]
+    send = sh.send
 
-    def send(*lines):   # (waits for fake_xr's ack; sent again if none came)
-        for _ in range(4):
-            seq[0] += 1
-            with open(live, 'w') as f:
-                f.write('seq {}\n{}\n'.format(seq[0], '\n'.join(lines)))
-            until = time.monotonic() + 8
-            while time.monotonic() < until:
-                try:
-                    with open(live + '.ack') as f:
-                        if int(f.read().split()[0]) >= seq[0]:
-                            return True
-                except (OSError, ValueError, IndexError):
-                    pass
-                time.sleep(0.05)
-        return False
-
-    def shot(tag):   # both eyes' pictures of the projection layer, or None
-        if os.path.isdir(cap):
-            for f in os.listdir(cap):
-                if f.startswith(tag + '_'):
-                    os.unlink(os.path.join(cap, f))
-        send(HEAD, 'shot ' + tag)
-        until = time.monotonic() + 20
-        while time.monotonic() < until:
-            names = os.listdir(cap) if os.path.isdir(cap) else []
-            for f in sorted(names):
-                m = re.fullmatch(re.escape(tag) + r'_layer(\d+)_view1\.ppm', f)
-                if m:
-                    left = os.path.join(cap, f.replace('_view1', '_view0'))
-                    right = os.path.join(cap, f)
-                    time.sleep(0.5)   # (the file written whole)
-                    if os.path.exists(left):
-                        return stats(left), stats(right)
-            time.sleep(0.2)
-        return None
+    def shot(tag):
+        r = sh.shot(tag, HEAD)
+        return r and ((r[0]['rgb'], r[0]['colour']), (r[1]['rgb'], r[1]['colour']))
 
     res = {}
     try:

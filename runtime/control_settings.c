@@ -11,6 +11,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <strings.h>
 
 void menu_request_window_apply(void);
 
@@ -173,6 +174,20 @@ static void cmd_set(int argc, char **argv, ControlReply *r) {
         g_settings.window_w = w; g_settings.window_h = h;
         menu_request_window_apply();
         window_size_reply(r);
+        control_field_str(r, "applied", "live");
+        return;
+    }
+    if (!strcmp(argv[1], "graphics_preset")) {  // (Video > Graphics preset: its name or number; as the Options page applies it)
+        int n = graphics_preset_count(), k = -1;
+        for (int i = 0; i < n; i++)
+            if (!strcasecmp(argv[2], g_gpreset_names[i])) k = i;
+        if (k < 0 && argv[2][0] >= '0' && argv[2][0] <= '9' && !argv[2][1]) k = argv[2][0] - '0';
+        if (k < 0 || k >= n) { control_fail(r, "graphics_preset must be one of the presets offered here (Potato, Original, High, Savage)"); return; }
+        graphics_preset_apply(k);
+        control_field_str(r, "graphics_preset", g_gpreset_names[k]);
+        control_field_int(r, "render_scale", g_settings.render_scale);
+        control_field_int(r, "upscaler", g_settings.upscaler);
+        control_field_int(r, "antialias", g_settings.antialias);
         control_field_str(r, "applied", "live");
         return;
     }

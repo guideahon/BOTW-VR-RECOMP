@@ -13,7 +13,7 @@ En español: [FEATURES.es.md](FEATURES.es.md).
   the game window and `savagewind.log` if you can.
 - **Origin**: BVR from BetterVR, Mod this mod's own, SW Savage Wind's.
 
-Summary: 203 features; implemented 183, AI validated 157, human validated 4, failing in the headset 1.
+Summary: 203 features; implemented 183, AI validated 160, human validated 4, failing in the headset 1.
 
 ## V. Headset and picture
 
@@ -27,7 +27,7 @@ Summary: 203 features; implemented 183, AI validated 157, human validated 4, fai
 | V06 | Each eye's own field of view (asymmetric) | Mod | ✅ | ✅ | ⬜ | The picture sharp to its edges, not stretched looking sideways |
 | V07 | The world at normal speed in stereo | Mod | ✅ | ✅ | ⬜ | Grass, water and people move at normal speed |
 | V08 | Eye resolution (1080 to 2160; 1440 by default), applied live | Mod | ✅ | ✅ | ⬜ | Options > VR > Eye resolution in play: sharper or faster at once, no restart |
-| V09 | Render scale (Video > Advanced) sharpens the picture | SW | ✅ | ⬜ | ⬜ | Set it to 150%: sharper, fewer fps |
+| V09 | Render scale (Video > Advanced) sharpens the picture (the scene at 1.5x with 150%: test_vr_video.py) | SW | ✅ | ✅ | ⬜ | Set it to 150%: sharper, fewer fps |
 | V10 | TAA in stereo (a history per eye) | Mod | ✅ | ✅ | ⬜ | Anti-aliasing TAA: no ghost of one eye in the other, smooth edges |
 | V11 | No depth of field or lens flare in VR (the flare's glare, ghost discs and streak skipped: test_vr_eye_match.py at Kakariko at noon) | BVR | ✅ | ✅ | ⬜ | Look at the sun and far away: no flares (no coloured discs), no blur, both eyes alike |
 | V12 | The monitor window shows the left eye only | Mod | ✅ | ✅ | ⬜ | Look at the monitor: it does not flicker between eyes |
@@ -35,7 +35,7 @@ Summary: 203 features; implemented 183, AI validated 157, human validated 4, fai
 | V14 | Video rows that do nothing in VR hidden | Mod | ✅ | ✅ | ⬜ | Options > Video: no fullscreen, monitor, field of view, frame rate, VSync |
 | V15 | Depth for reprojection (SAVAGEWIND_VR_DEPTH=1) | BVR | 🟡 | ✅ | ⬜ | Off by default: with Virtual Desktop the GPU device was lost |
 | V16 | The session lost (headset off, Virtual Desktop closed): goes on flat | Mod | ✅ | ✅ | ⬜ | Close Virtual Desktop while playing: the game goes on on the monitor |
-| V17 | Snapdragon GSR upscaler (single pass, no history) | Mod | ✅ | ⬜ | ⬜ | Video > Advanced > Upscaler: Snapdragon GSR, a smaller Render scale: sharp edges, no ghosting |
+| V17 | Snapdragon GSR upscaler (single pass, no history; test_vr_video.py) | Mod | ✅ | ✅ | ⬜ | Video > Advanced > Upscaler: Snapdragon GSR, a smaller Render scale: sharp edges, no ghosting |
 | V18 | Performance rows on the VR page (FPS overlay, render scale, upscaler, its mode or Dynamic, anti-aliasing) | Mod | ✅ | 🟡 | ⬜ | Options > VR: change them in play with the FPS overlay on and watch the frame rate move |
 | V19 | Stereo: torch and fire light at the same place in both eyes (each eye's off-centre field given to the local lights; SAVAGEWIND_VR_RAY_FIX=0: as the game has it) | Mod | ✅ | ✅ | ⬜ | Kakariko at night: the lanterns light the same side in each eye |
 
@@ -272,7 +272,7 @@ Summary: 203 features; implemented 183, AI validated 157, human validated 4, fai
 | ID | Feature | Origin | Implemented | AI validated | Human validated | How to test |
 |---|---|---|---|---|---|---|
 | S01 | The whole game and both DLC (1.9.0) | SW | ✅ | ⬜ | ⬜ | Use something of the DLC (Majora's Mask, the Trial of the Sword) |
-| S02 | Graphics presets (Potato to Savage) | SW | ✅ | ⬜ | ⬜ | Video > Preset: the picture changes in the headset |
+| S02 | Graphics presets (Potato to Savage; test_vr_video.py) | SW | ✅ | ✅ | ⬜ | Video > Preset: the picture changes in the headset |
 | S03 | Draw distance, shadows, quality | SW | ✅ | ✅ | ⬜ | Video > Advanced: it shows in the headset |
 | S04 | DLSS / FSR 3 / FSR 4 / XeSS | SW | ✅ | ⬜ | ⬜ | Video > Upscaler: does it look right in both eyes? (off recommended) |
 | S05 | FSR 3 frame generation | SW | ✅ | ⬜ | ⬜ | Probably no use in VR |
