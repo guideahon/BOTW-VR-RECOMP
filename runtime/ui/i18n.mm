@@ -67,20 +67,23 @@ const Entry th[] = {
 const Entry he[] = {
 #include "i18n/he.inc"
     {nullptr, nullptr}};
+const Entry tr_table[] = {
+#include "i18n/tr.inc"
+    {nullptr, nullptr}};
 #undef T
 
 struct Table { const char *lang; const Entry *entries; };
 const Table tables[] = {{"es", es}, {"fr", fr}, {"de", de}, {"it", it}, {"nl", nl}, {"ru", ru}, {"pt", pt},
-                        {"ja", ja}, {"ko", ko}, {"zh-Hans", zh_hans}, {"zh-Hant", zh_hant}, {"th", th}, {"he", he}};
+                        {"ja", ja}, {"ko", ko}, {"zh-Hans", zh_hans}, {"zh-Hant", zh_hant}, {"th", th}, {"he", he}, {"tr", tr_table}};
 
 struct Lang {
-    const char *code;  // LanguageCode prefix (language_text_code)
+    const char *code;  // LanguageCode prefix (language_menu_code)
     const char *ui;    // menu language
 };
-// (most specific first. "he": the game has no Hebrew, so only SAVAGEWIND_MENU_LANG=he picks it)
+// (most specific first. "he" and "tr": picked automatically from the host display language when Text is Auto, or via SAVAGEWIND_MENU_LANG)
 const Lang langs[] = {{"es", "es"}, {"fr", "fr"}, {"de", "de"}, {"it", "it"}, {"nl", "nl"}, {"ru", "ru"},
                       {"pt", "pt"}, {"ja", "ja"}, {"ko", "ko"}, {"zh-Hant", "zh-Hant"}, {"zh-Hans", "zh-Hans"},
-                      {"zh", "zh-Hans"}, {"th", "th"}, {"he", "he"}};
+                      {"zh", "zh-Hans"}, {"th", "th"}, {"he", "he"}, {"tr", "tr"}};
 
 std::mutex lock;
 const char *cur_ui = "en";
@@ -185,7 +188,7 @@ void visual_line(const char *b, const char *e, char *out);  // (right to left, b
 void refresh(void) {  // (lock held)
     // SAVAGEWIND_MENU_LANG=<LanguageCode> (testing): the menus in that language, whatever the settings say
     static const char *forced = getenv("SAVAGEWIND_MENU_LANG");
-    const char *ui = menu_lang_for(forced && *forced ? forced : language_text_code());
+    const char *ui = menu_lang_for(forced && *forced ? forced : language_menu_code());
     if (ui == cur_ui && generation) return;  // (the first time English too: its pack, if any)
     cur_ui = ui;
     generation++;

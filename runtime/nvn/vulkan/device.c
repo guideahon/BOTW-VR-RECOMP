@@ -9,6 +9,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 #include <sys/stat.h>
 #include <unistd.h>
 #ifdef _WIN32
@@ -50,6 +51,7 @@
 #define vr_frame_after_submit() ((void)0)
 #define vr_present_begin() ((void)0)
 #endif
+#include "hdr_session.h"
 
 // SAVAGEWIND_VK_API12=1: the driver used as a Vulkan 1.2 one (api12_usable below)
 static int api12_forced(void) {  // (0: no, 1: yes, 2: and without dynamic rendering)
@@ -73,6 +75,18 @@ uint64_t renderer_present_count(void);
 static bool g_m5;     // maintenance5 enabled (the pipeline cache's header: pc_header)
 static bool g_cs_ext;  // VK_EXT_swapchain_colorspace: HDR10 swapchains can be made (the HDR section below)
 static bool g_portability;  // VK_KHR_portability_enumeration: the instance lists portability drivers (MoltenVK)
+static char g_video_driver[32];  // SDL's video driver for this window: "wayland", "x11", ...
+static char g_driver_name[128];  // Vulkan driver, for the HDR10 log
+static char g_driver_info[256];
+static float g_hdr_headroom;  // SDL_PROP_WINDOW_HDR_HEADROOM_FLOAT, 0 until the compositor says
+static bool g_hdr_display;    // the display's own HDR flag, before Video > HDR overrides it
+static float sc_hdr_headroom = -1.f;  // the headroom the current swapchain was made with
+static int sc_hdr_display = -1;
+#ifdef __linux__
+static bool g_gamescope_session;  // GAMESCOPE_WAYLAND_DISPLAY or XDG_CURRENT_DESKTOP=gamescope
+static int g_gamescope_wsi_status = HDR_GS_WSI_UNSET;
+static atomic_int g_gamescope_hdr = -1;  // -1: unprobed, 0: no HDR10 ST2084 format, 1: HDR10 ST2084 exposed
+#endif
 
 // ================================================================== instance / device
 static VKAPI_ATTR VkBool32 VKAPI_CALL debug_cb(VkDebugUtilsMessageSeverityFlagBitsEXT sev, VkDebugUtilsMessageTypeFlagsEXT type,
@@ -608,6 +622,10 @@ cleanup:
     if (buffer) vkDestroyBuffer(g_vk.dev, buffer, NULL);
 }
 
+// The graphics card the game draws with (Savage Wind Configuration's shader precompilation box: which GPU builds them,
+// on a laptop with two, #1502); NULL before the device is chosen
+const char *renderer_gpu_name(void) { return g_vk.phys && g_vk.props.deviceName[0] ? g_vk.props.deviceName : NULL; }
+
 // Video > Upscaler: NVIDIA DLSS needs an NVIDIA RTX GPU (tensor cores: GeForce / Quadro RTX, the RTX A / Ada
 // workstation cards; not the GTX 16 series)
 bool renderer_gpu_rtx(void) {
@@ -638,6 +656,11 @@ void vk_device_fault_report(void) {
     for (uint32_t i = 0; i < c.addressInfoCount; i++)
         LOG("[vk]   address %s %#llx (precision %#llx)\n", addr[i].addressType < 7 ? kind[addr[i].addressType] : "?",
             (unsigned long long)addr[i].reportedAddress, (unsigned long long)addr[i].addressPrecision);
+    extern void rtr_name_address(uint64_t a);
+    for (uint32_t i = 0; i < c.addressInfoCount; i++)
+        if (addr[i].addressType == VK_DEVICE_FAULT_ADDRESS_TYPE_READ_INVALID_EXT ||
+            addr[i].addressType == VK_DEVICE_FAULT_ADDRESS_TYPE_WRITE_INVALID_EXT)
+            rtr_name_address(addr[i].reportedAddress);
     for (uint32_t i = 0; i < c.vendorInfoCount; i++)
         LOG("[vk]   vendor: %s (code %#llx data %#llx)\n", vend[i].description, (unsigned long long)vend[i].vendorFaultCode,
             (unsigned long long)vend[i].vendorFaultData);
@@ -837,6 +860,26 @@ static void create_device(void) {
     g_vk.turnip = drv.driverID == VK_DRIVER_ID_MESA_TURNIP;
     g_vk.amd_proprietary = drv.driverID == VK_DRIVER_ID_AMD_PROPRIETARY;
     g_vk.moltenvk = drv.driverID == VK_DRIVER_ID_MOLTENVK;
+    // Intel's Windows driver (integrated GPUs, and Arc per Intel's KB 000103625) faults in vkGetPipelineCacheData
+    // (igvk64.dll, reading 0x170) when another thread is making a pipeline with the same cache: the crashes in the
+    // precompilation, the pre-warm and play of #1502, #1579 and #1587, whichever compile was in flight. Making them one
+    // at a time, at most 4 at once or without pipeline libraries only ordered the makes among themselves: the cache's
+    // copy kept overlapping them. There every make with a cache holds cache_use shared and the copy holds it alone
+    // (pc_write), as TotK PC recomp does (runtime/vk_pipeline.c, MIT). SAVAGEWIND_VK_CACHE_LOCK=0 / 1 forces it.
+    // SAVAGEWIND_VK_SERIAL_PIPELINES=N: at most N makes at once (1: one at a time, 0: no limit, the default).
+    {
+        const char *e = getenv("SAVAGEWIND_VK_CACHE_LOCK");
+        g_vk.cache_lock = e && *e ? atoi(e) != 0 : drv.driverID == VK_DRIVER_ID_INTEL_PROPRIETARY_WINDOWS;
+        if (g_vk.cache_lock) LOG("[vk] pipeline cache copies wait for the pipelines being made (Intel, #1587)\n");
+        // (testing, #1554: Intel's legacy driver, API 1.3.215, faults in vkCmdBeginRendering on the terrain's 192x192 R16
+        //  pass; SAVAGEWIND_VK_RENDER_LOCK=1: no pipeline is being made on another thread while a pass begins)
+        g_vk.render_lock = getenv("SAVAGEWIND_VK_RENDER_LOCK") && atoi(getenv("SAVAGEWIND_VK_RENDER_LOCK"));
+        if (g_vk.render_lock) LOG("[vk] passes begin with no pipeline being made (SAVAGEWIND_VK_RENDER_LOCK)\n");
+        e = getenv("SAVAGEWIND_VK_SERIAL_PIPELINES");
+        g_vk.pipeline_limit = e && *e ? atoi(e) : 0;
+        if (g_vk.pipeline_limit < 0) g_vk.pipeline_limit = 0;
+        if (g_vk.pipeline_limit) LOG("[vk] pipelines made at most %d at a time\n", g_vk.pipeline_limit);
+    }
     {   // AMD's own shader compiler (its driver without "LLPC" in driverInfo: RDNA 2 and older on Windows) draws the sky
         // wrong from unoptimized SPIR-V (#359): its fragment shaders go through spirv-opt (spirv.c).
         // SAVAGEWIND_VK_OPT_FS=0 / 1 forces it off or on.
@@ -850,6 +893,8 @@ static void create_device(void) {
     {   // (for bug reports: the driver's version, and whether ASTC textures reach the GPU as they are or decoded)
         VkFormatProperties ap;
         vkGetPhysicalDeviceFormatProperties(g_vk.phys, VK_FORMAT_ASTC_4x4_UNORM_BLOCK, &ap);
+        snprintf(g_driver_name, sizeof g_driver_name, "%s", drv.driverName);
+        snprintf(g_driver_info, sizeof g_driver_info, "%s", drv.driverInfo);
         LOG("[vk] driver: %s %s (id %d), ASTC %s\n", drv.driverName, drv.driverInfo, (int)drv.driverID,
             ap.optimalTilingFeatures & VK_FORMAT_FEATURE_SAMPLED_IMAGE_BIT ? "sampled by the GPU" : "decoded on the CPU");
     }
@@ -887,11 +932,13 @@ static void create_device(void) {
     // copies; SAVAGEWIND_VK_FEEDBACK_LOOP=1 turns the loops on there anyway.
     // Intel integrated GPUs (Iris Plus on Mesa ANV, UHD / Iris Xe on Intel's Windows driver) drew them wrong as well:
     // flickering text and UI edges, white slivers in the sky, shredded menu labels (#342, #352, #399); with the copies
-    // all of it went away, and 0.3.1 (copies) never had it. They take the copies too.
-    bool intel_igpu = g_vk.props.vendorID == 0x8086 && g_vk.props.deviceType == VK_PHYSICAL_DEVICE_TYPE_INTEGRATED_GPU;
+    // all of it went away, and 0.3.1 (copies) never had it. They take the copies too. So does Intel Arc: an A770 on
+    // the Windows driver (101.9175) drew orange seams along triangle edges in the world and none on the title screen,
+    // where no pass loops (#1421).
+    bool intel_gpu = g_vk.props.vendorID == 0x8086;
     // Vega (Renoir, Raven) draws the loops right: with the pipeline libraries off (below) the picture was correct at 45 to
     // 60 fps with the loops on and 8 to 12 fps with the copies (#291).
-    bool gcn_off = ((radv_gcn() && !radv_vega()) || win_legacy || intel_igpu) && !getenv("SAVAGEWIND_VK_FEEDBACK_LOOP");
+    bool gcn_off = ((radv_gcn() && !radv_vega()) || win_legacy || intel_gpu) && !getenv("SAVAGEWIND_VK_FEEDBACK_LOOP");
     bool fbl = !getenv("SAVAGEWIND_VK_NO_FEEDBACK_LOOP") && !gcn_off &&
                has_ext(ep, ne, VK_EXT_ATTACHMENT_FEEDBACK_LOOP_LAYOUT_EXTENSION_NAME) &&
                has_ext(ep, ne, VK_KHR_DYNAMIC_RENDERING_LOCAL_READ_EXTENSION_NAME);
@@ -907,12 +954,24 @@ static void create_device(void) {
     // RADV from a Mesa before 26.2: the world came out white with them, correct without, whatever the chip (#291, #332:
     // Vega 8 / Renoir and RX 580 on Mesa 25.2.8, an RX 580 on 26.0.8, a Legion Go S on SteamOS). On 26.2 they draw right
     // (RX 560, Renoir, the Steam Deck, RX 7900 XTX, 890M); SAVAGEWIND_VK_GPL=1 turns them on anyway.
-    bool gpl_off = (win_legacy || radv_gfx12() || radv_before_mesa_26_2()) && !getenv("SAVAGEWIND_VK_GPL");
+    // Intel's Windows driver on its integrated GPUs crashed inside igvk64.dll with them, making pipelines in the
+    // precompilation, the pre-warm or the game's start (UHD on driver 101.7080, Iris Xe on 101.7088); without them it
+    // didn't, for both reporters, every time (#1502). SAVAGEWIND_VK_GPL=1 turns them on there anyway.
+    bool intel_igpu_win = drv.driverID == VK_DRIVER_ID_INTEL_PROPRIETARY_WINDOWS &&
+                          g_vk.props.deviceType == VK_PHYSICAL_DEVICE_TYPE_INTEGRATED_GPU;
+    bool gpl_off = (win_legacy || radv_gfx12() || radv_before_mesa_26_2() || intel_igpu_win) && !getenv("SAVAGEWIND_VK_GPL");
     bool gpl = !getenv("SAVAGEWIND_VK_NO_GPL") && !gpl_off && has_ext(ep, ne, VK_EXT_GRAPHICS_PIPELINE_LIBRARY_EXTENSION_NAME) &&
                has_ext(ep, ne, VK_KHR_PIPELINE_LIBRARY_EXTENSION_NAME);
     // when each frame reached the display (SAVAGEWIND_LOG_PRESENT, tests: "present timing" below)
     bool pwait = getenv("SAVAGEWIND_LOG_PRESENT") && has_ext(ep, ne, VK_KHR_PRESENT_ID_EXTENSION_NAME) &&
                  has_ext(ep, ne, VK_KHR_PRESENT_WAIT_EXTENSION_NAME);
+    // NVIDIA Reflex (reflex.c, Video > NVIDIA Reflex): enabled wherever the driver has it (unused it does nothing), so
+    // the setting can be switched in game; it names frames by their present ids
+#ifdef VK_NV_low_latency2
+    bool ll2 = has_ext(ep, ne, VK_NV_LOW_LATENCY_2_EXTENSION_NAME) && has_ext(ep, ne, VK_KHR_PRESENT_ID_EXTENSION_NAME);
+#else
+    bool ll2 = false;
+#endif
 
     // features the backend relies on (all present on current desktop drivers)
     VkPhysicalDeviceAttachmentFeedbackLoopLayoutFeaturesEXT fbl_have = {
@@ -956,6 +1015,7 @@ static void create_device(void) {
     }
     LOG("[vk] graphics pipeline libraries %s\n", g_vk.gpl ? "on (shaders compiled apart from the fixed state)"
                                                  : gpl_off && radv_before_mesa_26_2() ? "off (RADV before Mesa 26.2)"
+                                                 : gpl_off && intel_igpu_win ? "off (Intel integrated GPU on Windows, #1502)"
                                                                                       : "off");
     g_vk.feedback_loop = fbl && fbl_have.attachmentFeedbackLoopLayout && lr_have.dynamicRenderingLocalRead;
 #ifdef VK_KHR_unified_image_layouts
@@ -969,7 +1029,7 @@ static void create_device(void) {
         if (uil) ext[n_ext++] = VK_KHR_UNIFIED_IMAGE_LAYOUTS_EXTENSION_NAME;
 #endif
     }
-    LOG("[vk] attachment feedback loops %s\n", gcn_off ? win_legacy ? "off (target copies)" : intel_igpu ? "off on this Intel integrated GPU (target copies)" : "off on this GCN chip (target copies)"
+    LOG("[vk] attachment feedback loops %s\n", gcn_off ? win_legacy ? "off (target copies)" : intel_gpu ? "off on Intel GPUs (target copies)" : "off on this GCN chip (target copies)"
                                                : !g_vk.feedback_loop ? "off (target copies)"
                                                : g_vk.feedback_layout ? "on (feedback loop layout)" : "on");
     // What the driver has of the features asked for below: only those are asked for (a driver refuses the device for
@@ -1201,21 +1261,28 @@ static void create_device(void) {
         .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PRESENT_WAIT_FEATURES_KHR};
     VkPhysicalDevicePresentIdFeaturesKHR pid_have = {.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PRESENT_ID_FEATURES_KHR,
                                                      .pNext = &pw_have};
-    if (pwait) {
+    if (pwait || ll2) {
         VkPhysicalDeviceFeatures2 q = {.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2, .pNext = &pid_have};
         vkGetPhysicalDeviceFeatures2(g_vk.phys, &q);
-        pwait = pid_have.presentId && pw_have.presentWait;
+        pwait = pwait && pid_have.presentId && pw_have.presentWait;
+        ll2 = ll2 && pid_have.presentId;
     }
     VkPhysicalDevicePresentWaitFeaturesKHR pw_on = {
         .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PRESENT_WAIT_FEATURES_KHR, .presentWait = VK_TRUE, .pNext = f.pNext};
     VkPhysicalDevicePresentIdFeaturesKHR pid_on = {.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PRESENT_ID_FEATURES_KHR,
-                                                   .presentId = VK_TRUE, .pNext = &pw_on};
-    if (pwait) {
+                                                   .presentId = VK_TRUE, .pNext = pwait ? (void *)&pw_on : f.pNext};
+    if (pwait || ll2) {
         f.pNext = &pid_on;
         ext[n_ext++] = VK_KHR_PRESENT_ID_EXTENSION_NAME;
-        ext[n_ext++] = VK_KHR_PRESENT_WAIT_EXTENSION_NAME;
     }
+    if (pwait) ext[n_ext++] = VK_KHR_PRESENT_WAIT_EXTENSION_NAME;
+#ifdef VK_NV_low_latency2
+    if (ll2) ext[n_ext++] = VK_NV_LOW_LATENCY_2_EXTENSION_NAME;
+#endif
     g_vk.present_wait = pwait;
+    g_vk.present_id = pwait || ll2;
+    g_vk.low_latency = ll2;
+    LOG("[reflex] NVIDIA Reflex (VK_NV_low_latency2) %s\n", ll2 ? "available" : "not offered by this driver");
     // The draws' depth test enable is dynamic state (Vulkan 1.3 core). Mesa 26.3+ RADV (ccb8eb5c) then gives fragment
     // shaders that write depth a PS epilog, but only sets up its epilog cache when the EXT extendedDynamicState feature
     // is on: without it a draw crashed in radv_shader_part_cache_get (RX 9060 XT, Mesa 27.0-devel). Asked for wherever
@@ -1249,8 +1316,12 @@ static void create_device(void) {
     VkPhysicalDeviceComputeShaderDerivativesFeaturesKHR deriv_on = {
         .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_COMPUTE_SHADER_DERIVATIVES_FEATURES_KHR};
 #endif
+#ifndef _WIN32
+    VkPhysicalDeviceDescriptorBufferFeaturesEXT db_on = {.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DESCRIPTOR_BUFFER_FEATURES_EXT,
+                                                         .descriptorBuffer = VK_TRUE};
+#endif
     if (g_vk.props.vendorID == 0x1002 && fsr_api_present()) {
-        const char *got[4];
+        const char *got[5];
         int n_got = 0;
         bool coop = has_ext(ep, ne, VK_KHR_COOPERATIVE_MATRIX_EXTENSION_NAME);
         if (coop) {
@@ -1293,6 +1364,22 @@ static void create_device(void) {
             ext[n_ext++] = VK_KHR_COMPUTE_SHADER_DERIVATIVES_EXTENSION_NAME;
             deriv_on.pNext = f.pNext, f.pNext = &deriv_on;
             got[n_got++] = "compute derivatives";
+        }
+#endif
+#ifndef _WIN32
+        // (fsr4-vk binds its descriptors from buffers, by address; it refuses a device without the extension)
+        bool db = has_ext(ep, ne, VK_EXT_DESCRIPTOR_BUFFER_EXTENSION_NAME) && f12_have.bufferDeviceAddress;
+        if (db) {
+            VkPhysicalDeviceDescriptorBufferFeaturesEXT q = {.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DESCRIPTOR_BUFFER_FEATURES_EXT};
+            VkPhysicalDeviceFeatures2 q2 = {.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2, .pNext = &q};
+            vkGetPhysicalDeviceFeatures2(g_vk.phys, &q2);
+            db = q.descriptorBuffer;
+        }
+        if (db) {
+            ext[n_ext++] = VK_EXT_DESCRIPTOR_BUFFER_EXTENSION_NAME;
+            db_on.pNext = f.pNext, f.pNext = &db_on;
+            f12.bufferDeviceAddress = VK_TRUE;
+            got[n_got++] = "descriptor buffer";
         }
 #endif
         // (Vulkan 1.3 core, in the f13 above)
@@ -1385,6 +1472,7 @@ static void create_device(void) {
 #endif
     VK_CHECK(vmaCreateAllocator(&ai, &g_vk.vma));
     vram_start();
+    vk_reflex_init();
 
     VkSemaphoreTypeCreateInfo st = {.sType = VK_STRUCTURE_TYPE_SEMAPHORE_TYPE_CREATE_INFO,
                                     .semaphoreType = VK_SEMAPHORE_TYPE_TIMELINE, .initialValue = 0};
@@ -1635,13 +1723,35 @@ void vk_pipeline_cache_note(bool hit) {
     atomic_store(&pc_new_at, SDL_GetTicks());
 }
 
-// The cache's data into the file name in the cache folder, through a temporary file
-static bool pc_write(VkPipelineCache c, const char *name, size_t *size) {
+// g_vk.cache_lock: pipelines made with a cache hold it shared, the cache's copy alone (above, Intel)
+static pthread_rwlock_t cache_use = PTHREAD_RWLOCK_INITIALIZER;
+static _Atomic int pc_postponed;
+// (testing) SAVAGEWIND_VK_CACHE_SAVE_MS=<n>: the saves along the way every n ms, the lock's test without Intel
+static int save_every_ms(void) {
+    static int v = -1;
+    if (v < 0) v = getenv("SAVAGEWIND_VK_CACHE_SAVE_MS") ? atoi(getenv("SAVAGEWIND_VK_CACHE_SAVE_MS")) : 0;
+    return v;
+}
+
+// The cache's data into the file name in the cache folder, through a temporary file. wait = false (the saves along
+// the way): with the lock it is tried for about 2 s, and otherwise the save waits for its next round rather than
+// hold the pipelines being made back behind it (false, *size 0).
+static bool pc_write(VkPipelineCache c, const char *name, size_t *size, bool wait) {
     PcHeader h;
     pc_header(&h);
     size_t sz = 0;
     uint8_t *buf = NULL;
     VkResult r = VK_INCOMPLETE;
+    *size = 0;
+    if (g_vk.cache_lock) {
+        if (wait) pthread_rwlock_wrlock(&cache_use);
+        else {
+            for (int tries = 0; pthread_rwlock_trywrlock(&cache_use) != 0; tries++) {
+                if (tries == 1000) { atomic_fetch_add(&pc_postponed, 1); return false; }
+                SDL_Delay(2);
+            }
+        }
+    }
     for (int tries = 0; tries < 4 && r == VK_INCOMPLETE; tries++) {  // (pipelines made meanwhile make it grow)
         if (vkGetPipelineCacheData(g_vk.dev, c, &sz, NULL) != VK_SUCCESS || !sz) break;
         sz += sz / 16;
@@ -1650,6 +1760,7 @@ static bool pc_write(VkPipelineCache c, const char *name, size_t *size) {
         if (!buf) break;
         r = vkGetPipelineCacheData(g_vk.dev, c, &sz, buf + sizeof h);
     }
+    if (g_vk.cache_lock) pthread_rwlock_unlock(&cache_use);
     char path[512], tmp[540];
     vk_cache_path(path, sizeof path, name);
     snprintf(tmp, sizeof tmp, "%s.%d.tmp", path, (int)getpid());
@@ -1668,21 +1779,28 @@ static bool pc_write(VkPipelineCache c, const char *name, size_t *size) {
     return ok;
 }
 
-void vk_pipeline_cache_save(void) {
+static void pipeline_cache_save(bool wait) {
     vk_pipeline_cache_wait();  // (at exit: not the device torn down under the load)
     if (pc_off || !g_vk.pcache) return;
     pthread_mutex_lock(&pc_save_lock);
     int news = atomic_exchange(&pc_new, 0);
     if (!news) { pthread_mutex_unlock(&pc_save_lock); return; }
     uint64_t t0 = SDL_GetTicksNS();
+    int postponed = atomic_load(&pc_postponed);
     size_t sz;
-    bool ok = pc_write(g_vk.pcache, "vk_pipelines.bin", &sz);
+    bool ok = pc_write(g_vk.pcache, "vk_pipelines.bin", &sz, wait);
     if (!ok) atomic_fetch_add(&pc_new, news);  // (try again later)
     pc_saved_at = SDL_GetTicks();
-    LOG("[vk] pipeline cache %s: %.1f MB, %d new pipelines, %.0f ms\n", ok ? "saved" : "NOT saved", sz / 1048576.0, news,
-        (SDL_GetTicksNS() - t0) / 1e6);
+    if (!ok && atomic_load(&pc_postponed) != postponed) {
+        static int n;
+        if (n++ < 5) LOG("[vk] pipeline cache save postponed: pipelines are being made (%d so far)\n", atomic_load(&pc_postponed));
+    } else if (!save_every_ms() || !ok)
+        LOG("[vk] pipeline cache %s: %.1f MB, %d new pipelines, %.0f ms\n", ok ? "saved" : "NOT saved", sz / 1048576.0, news,
+            (SDL_GetTicksNS() - t0) / 1e6);
     pthread_mutex_unlock(&pc_save_lock);
 }
+void vk_pipeline_cache_save(void) { pipeline_cache_save(true); }
+void vk_pipeline_cache_save_try(void) { pipeline_cache_save(false); }  // (the saves along the way)
 
 // exec.c, after each library made in the precompiled shaders' cache: hit = it had it
 static _Atomic int pre_new;
@@ -1690,18 +1808,25 @@ void vk_precompiled_cache_note(bool hit) {
     if (!hit) atomic_fetch_add(&pre_new, 1);
 }
 
-// precompile.c, at its end (not written again when nothing in it is new)
-bool vk_precompiled_cache_save(void) {
+// precompile.c, at its end (not written again when nothing in it is new); _try: along the way (pc_write's wait)
+static bool precompiled_cache_save(bool wait) {
     if (pc_off || !g_vk.pcache_pre) return false;
-    if (!atomic_exchange(&pre_new, 0) && vk_precompiled_cache_ok()) return true;
+    int news = atomic_exchange(&pre_new, 0);
+    if (!news && vk_precompiled_cache_ok()) return true;
     pthread_mutex_lock(&pc_save_lock);
     uint64_t t0 = SDL_GetTicksNS();
+    int postponed = atomic_load(&pc_postponed);
     size_t sz;
-    bool ok = pc_write(g_vk.pcache_pre, "vk_precompiled.bin", &sz);
-    LOG("[vk] precompiled shaders %s: %.1f MB, %.0f ms\n", ok ? "saved" : "NOT saved", sz / 1048576.0, (SDL_GetTicksNS() - t0) / 1e6);
+    bool ok = pc_write(g_vk.pcache_pre, "vk_precompiled.bin", &sz, wait);
+    if (!ok && atomic_load(&pc_postponed) != postponed) atomic_fetch_add(&pre_new, news ? news : 1);  // (its next round)
+    else if (!save_every_ms() || !ok)
+        LOG("[vk] precompiled shaders %s: %.1f MB, %.0f ms\n", ok ? "saved" : "NOT saved", sz / 1048576.0, (SDL_GetTicksNS() - t0) / 1e6);
     pthread_mutex_unlock(&pc_save_lock);
     return ok;
 }
+bool vk_precompiled_cache_save(void) { return precompiled_cache_save(true); }
+bool vk_precompiled_cache_save_try(void) { return precompiled_cache_save(false); }
+int vk_cache_save_every_ms(void) { return save_every_ms(); }
 
 static void *pc_saver(void *arg) {
     (void)arg;
@@ -1713,7 +1838,7 @@ static void *pc_saver(void *arg) {
         vk_keylog_flush();  // (shaders.c: the shader key log's)
         if (!atomic_load(&pc_new)) continue;
         uint64_t now = SDL_GetTicks(), quiet = now - atomic_load(&pc_new_at), since = now - pc_saved_at;
-        if ((quiet >= 3000 && since >= 30000) || since >= 120000) vk_pipeline_cache_save();
+        if ((quiet >= 3000 && since >= 30000) || since >= 120000) vk_pipeline_cache_save_try();
     }
     return NULL;
 }
@@ -1724,7 +1849,7 @@ static void *pc_saver(void *arg) {
 // runtime paces the frames itself (runtime/hle/framepace.c), and with FIFO a compositor that slows down (window
 // captured, covered, busy) slows the game with it (4-21 fps with the GPU mostly idle, before the present thread).
 // With G-SYNC / FreeSync, On is the one that lets the display follow the game without tearing (framepace.c keeps the
-// frame rate a little under the refresh rate then).
+// frame rate at most the refresh rate; SAVAGEWIND_VSYNC_MARGIN=1 a little under it).
 static VkPresentModeKHR wanted_present_mode(void) {
     static const VkPresentModeKHR by_vsync[VSYNC_COUNT] = {
         VK_PRESENT_MODE_FIFO_KHR, VK_PRESENT_MODE_MAILBOX_KHR, VK_PRESENT_MODE_FIFO_RELAXED_KHR,
@@ -1744,6 +1869,12 @@ static const char *present_mode_name(VkPresentModeKHR m) {
          : m == VK_PRESENT_MODE_FIFO_RELAXED_KHR ? "fifo relaxed" : m == VK_PRESENT_MODE_IMMEDIATE_KHR ? "immediate"
          : "other";
 }
+
+// The swapchain's present mode is IMMEDIATE: pictures go out at once, not at a refresh. VSync Off where the surface
+// has no IMMEDIATE (Gamescope on a Steam Deck: mailbox, fifo) still shows each picture at a refresh, and the frame
+// rate is paced to the refresh rate as for Fast (framepace.c on_refresh, #1588).
+static bool g_present_tears;
+bool vk_present_tears(void) { return g_present_tears; }
 
 // The wanted mode, or what comes closest on this surface: Adaptive -> On, Off -> Fast (no waiting either), Fast -> On
 // or Immediate (surfaces without mailbox — Intel's have fifo and immediate — must not land on FIFO: it would queue
@@ -1787,7 +1918,8 @@ static VkPresentModeKHR present_mode(char *have, size_t cap) {
 }
 
 // ================================================================== HDR (Video > HDR)
-// While Windows HDR is on, the desktop is composed in HDR and an SDR swapchain is shown as SDR content: dim, with dull
+// While the display is in HDR (Windows HDR, or the Wayland compositor's HDR), the desktop is composed in HDR and an
+// SDR swapchain is shown as SDR content: dim, with dull
 // colours, on many displays (issue #95). So while it is on for the window's display (SDL's HDR state of the window) or
 // Video > HDR is On, the swapchain is HDR10 (BT.2020 primaries, PQ): everything is still drawn into 8-bit images as
 // before (g_vk.sc_images are those then), and vk_frame_end writes the frame into the swapchain image in one pass:
@@ -1820,6 +1952,34 @@ static VkPipeline hdr_pipe;
 static VkDescriptorPool hdr_pool;
 static VkDescriptorSet hdr_sets[8];
 
+static VkSurfaceFormatKHR *query_surface_formats(uint32_t *out_n) {
+    *out_n = 0;
+    if (!g_vk.phys || !g_vk.surface) return NULL;
+    uint32_t nf = 0;
+    if (vkGetPhysicalDeviceSurfaceFormatsKHR(g_vk.phys, g_vk.surface, &nf, NULL) != VK_SUCCESS || !nf) return NULL;
+    VkSurfaceFormatKHR *fmts = calloc(nf, sizeof *fmts);
+    if (!fmts) return NULL;
+    VkResult r = vkGetPhysicalDeviceSurfaceFormatsKHR(g_vk.phys, g_vk.surface, &nf, fmts);
+    if (r != VK_SUCCESS && r != VK_INCOMPLETE) {
+        free(fmts);
+        return NULL;
+    }
+    *out_n = nf;
+    return fmts;
+}
+
+#ifdef __linux__
+static bool surface_has_hdr10_format(void) {
+    uint32_t nf = 0;
+    VkSurfaceFormatKHR *fmts = query_surface_formats(&nf);
+    if (!fmts) return false;
+    VkSurfaceFormatKHR cands[2];
+    bool found = hdr_collect_swapchain_formats(fmts, nf, cands) > 0;
+    free(fmts);
+    return found;
+}
+#endif
+
 // The Windows HDR calibration profile read at startup, for the peak setting's description.
 #ifdef _WIN32
 static char g_hdr_icc_profile[256];
@@ -1837,15 +1997,45 @@ const char *vk_hdr_icc_description(void) {
     else
         snprintf(desc, sizeof desc, "No Windows HDR calibration profile found; peak defaults to 1000 nits.");
     return desc;
+#elif defined(__linux__)
+    static char desc[512];
+    if (g_hdr_display && g_hdr_headroom > 1.0f) {
+        int peak = (int)lroundf(g_hdr_headroom * 203.0f);
+        snprintf(desc, sizeof desc,
+                 "Display HDR headroom %.2f: %d nits (headroom times 203, the HDR10 reference white). A saved peak is kept.",
+                 g_hdr_headroom, peak);
+    } else if (g_gamescope_session) {
+        if (!g_hdr && g_gamescope_wsi_status == HDR_GS_WSI_UNSET)
+            snprintf(desc, sizeof desc,
+                     "Gamescope session: set ENABLE_GAMESCOPE_WSI=1 to enable HDR10. 1000 nits is used until the peak is set.");
+        else if (!g_hdr && (g_gamescope_wsi_status == HDR_GS_WSI_DISABLED ||
+                            g_gamescope_wsi_status == HDR_GS_WSI_DISABLED_BY_FLAG))
+            snprintf(desc, sizeof desc,
+                     "Gamescope session: Gamescope WSI is disabled (ENABLE_GAMESCOPE_WSI=1 is needed for HDR10). 1000 nits is used until the peak is set.");
+        else
+            snprintf(desc, sizeof desc,
+                     "Gamescope session: display peak is not reported here. 1000 nits is used until you set the peak manually.");
+    } else if (g_video_driver[0] && strcmp(g_video_driver, "wayland") != 0) {
+        snprintf(desc, sizeof desc,
+                 "HDR10 needs a Wayland or Gamescope session (%s has none). 1000 nits is used until the peak is set.",
+                 g_video_driver);
+    } else {
+        snprintf(desc, sizeof desc,
+                 "No display HDR headroom yet. 1000 nits is used until the compositor reports it, or set the peak manually.");
+    }
+    return desc;
 #else
-    return "No Windows HDR calibration profile on this platform; set the peak manually.";
+    return "No display HDR information on this platform; set the peak manually.";
 #endif
 }
 
 // Video > HDR as it stands now: whether the swapchain should be HDR10, and SDR white's nits
 static bool hdr_wanted(float *white) {
     SDL_PropertiesID p = SDL_GetWindowProperties(window);
-    bool on = SDL_GetBooleanProperty(p, SDL_PROP_WINDOW_HDR_ENABLED_BOOLEAN, false);
+    bool display_hdr = SDL_GetBooleanProperty(p, SDL_PROP_WINDOW_HDR_ENABLED_BOOLEAN, false);
+    g_hdr_display = display_hdr;
+    g_hdr_headroom = SDL_GetFloatProperty(p, SDL_PROP_WINDOW_HDR_HEADROOM_FLOAT, 0);
+    bool on = display_hdr;
     float w = SDL_GetFloatProperty(p, SDL_PROP_WINDOW_SDR_WHITE_LEVEL_FLOAT, 0) * 80;  // (scRGB: 1.0 is 80 nits)
 #ifdef __APPLE__
     // macOS: SDL calls a window HDR whenever its display has EDR headroom, which SDR panels have too below full
@@ -1866,6 +2056,60 @@ static bool hdr_wanted(float *white) {
     // reference): that is "unknown", not an SDR white of 80 nits, which came out dim and washed out (KWin, #369). On
     // Windows 1.0 is the real lowest setting of the SDR content brightness slider.
     if (w <= 80) w = 0;
+    bool sdl_hdr_known = SDL_HasProperty(p, SDL_PROP_WINDOW_HDR_ENABLED_BOOLEAN) || g_hdr_headroom > 0.0f;
+    bool surface_hdr10 = false;
+    if (hdr_linux_should_probe_surface(g_video_driver, g_gamescope_session, display_hdr, sdl_hdr_known, g_cs_ext)) {
+        int cached = atomic_load_explicit(&g_gamescope_hdr, memory_order_acquire);
+        if (cached < 0 && g_vk.phys && g_vk.surface) {
+            cached = surface_has_hdr10_format() ? 1 : 0;
+            atomic_store_explicit(&g_gamescope_hdr, cached, memory_order_release);
+        }
+        surface_hdr10 = cached > 0;
+    }
+    HdrLinuxDecision dec = hdr_linux_session_decide(g_settings.hdr, HDR_AUTO, HDR_ON, HDR_OFF, g_video_driver,
+                                                    g_gamescope_session, display_hdr, surface_hdr10, g_cs_ext);
+    display_hdr = dec.display_hdr;
+    g_hdr_display = dec.display_hdr;
+    on = dec.want_hdr;
+    {
+        static int logged;
+        if (!logged++) {
+            SDL_DisplayID display = SDL_GetDisplayForWindow(window);
+            bool display_level = false;
+            if (display) {
+                SDL_PropertiesID dp = SDL_GetDisplayProperties(display);
+                display_level = SDL_GetBooleanProperty(dp, SDL_PROP_DISPLAY_HDR_ENABLED_BOOLEAN, false);
+            }
+            if (g_gamescope_session) {
+                LOG("[hdr] session %s (gamescope), window HDR %s, display HDR %s, headroom %.2f, colorspace extension %s, "
+                    "gamescope HDR10 format %s, ENABLE_GAMESCOPE_WSI %s\n",
+                    g_video_driver[0] ? g_video_driver : "unknown", display_hdr ? "on" : "off", display_level ? "on" : "off",
+                    g_hdr_headroom, g_cs_ext ? "yes" : "no", surface_hdr10 ? "yes" : "no",
+                    hdr_linux_gamescope_wsi_name(g_gamescope_wsi_status));
+                if (!surface_hdr10 && g_settings.hdr != HDR_OFF && g_gamescope_wsi_status == HDR_GS_WSI_UNSET)
+                    LOG("[hdr] gamescope session: ENABLE_GAMESCOPE_WSI is not set (set ENABLE_GAMESCOPE_WSI=1 so "
+                        "Gamescope's WSI layer can expose HDR10)\n");
+            } else {
+                LOG("[hdr] session %s, window HDR %s, display HDR %s, headroom %.2f, colorspace extension %s\n",
+                    g_video_driver[0] ? g_video_driver : "unknown", display_hdr ? "on" : "off", display_level ? "on" : "off",
+                    g_hdr_headroom, g_cs_ext ? "yes" : "no");
+            }
+        }
+    }
+    // HDR10 requires either a Wayland session or Gamescope's WSI layer. Plain X11 has no HDR10 swapchain.
+    if (dec.blocked_x11) {
+        static int logged;
+        if (!logged++) LOG("[hdr] %s session: HDR10 is not available (Wayland or Gamescope only), SDR\n", g_video_driver);
+    } else if (g_settings.hdr_peak_nits <= 0 && display_hdr && g_hdr_headroom > 1.0f) {
+        // A saved peak is left alone. 0 is "not set yet", including a headroom that arrives after the first frame.
+        int peak = (int)lroundf(g_hdr_headroom * 203.0f);
+        if (peak < 80) peak = 80;
+        if (peak > 10000) peak = 10000;
+        g_settings.hdr_peak_nits = peak;
+        settings_save();
+        hdr_look_init_peak();
+        LOG("[hdr] peak brightness set to %d nits (display headroom %.2f x 203)\n", peak, g_hdr_headroom);
+    }
 #endif
 #ifdef _WIN32
     // Read the display's ICC peak once at startup. It is the first-run value of the peak setting (or 1000 nits if
@@ -1904,6 +2148,7 @@ static int fg_mode(void);
 // tonemap stays SDR's and the 8-bit image is presented in HDR10, its frames and the generated ones alike)
 bool vk_hdr_game_enabled(void) { return g_hdr && !fg_mode(); }
 bool vk_hdr_output(void) { return g_hdr; }  // (the swapchain is HDR10, frame generation or not)
+const char *vk_hdr_output_name(void) { return g_hdr ? "HDR10" : "SDR"; }
 bool vk_hdr_targets_wanted(void) {  // (hdr.c: the final linear 10-bit image as RGBA16F)
     static int off = -1;
     if (off < 0) off = getenv("SAVAGEWIND_HDR_RT8") ? atoi(getenv("SAVAGEWIND_HDR_RT8")) != 0 : 0;  // (testing: the old 10-bit targets)
@@ -1929,12 +2174,13 @@ static void hdr_metadata_send(VkSwapchainKHR sc) {
 // Presets and the peak/game sliders are live, so the HDR metadata has to follow them: re-send it when the values
 // change (a display or compositor that honors MaxCLL would otherwise tone-map against the old peak).
 static void hdr_metadata_tick(VkSwapchainKHR sc) {
-    if (!g_vk.hdr_metadata || !sc) return;
+    if (!g_hdr || !g_vk.hdr_metadata || !sc) return;
+    static VkSwapchainKHR last_sc = VK_NULL_HANDLE;
     static float last_peak = -1.0f, last_game = -1.0f;
     float peak, game, ui;
     vk_hdr_nits(&peak, &game, &ui);
-    if (peak == last_peak && game == last_game) return;
-    last_peak = peak, last_game = game;
+    if (sc == last_sc && peak == last_peak && game == last_game) return;
+    last_sc = sc, last_peak = peak, last_game = game;
     hdr_metadata_send(sc);
 }
 
@@ -2061,23 +2307,20 @@ static void create_swapchain(void) {
     VkExtent2D ext = caps.currentExtent.width != UINT32_MAX ? caps.currentExtent : (VkExtent2D){(uint32_t)w, (uint32_t)h};
     if (!ext.width || !ext.height) return;  // minimised
     uint32_t nf = 0;
-    vkGetPhysicalDeviceSurfaceFormatsKHR(g_vk.phys, g_vk.surface, &nf, NULL);
-    VkSurfaceFormatKHR fmts[64];
-    if (nf > 64) nf = 64;
-    vkGetPhysicalDeviceSurfaceFormatsKHR(g_vk.phys, g_vk.surface, &nf, fmts);
+    VkSurfaceFormatKHR *fmts = query_surface_formats(&nf);
+    if (!fmts || !nf) FATAL("vkGetPhysicalDeviceSurfaceFormatsKHR: no surface formats\n");
     // scanout shows the bytes the game wrote (see the raw views in the present pass): a UNORM swapchain like Metal's
-    VkSurfaceFormatKHR sf = fmts[0];
+    VkSurfaceFormatKHR sdr_sf = fmts[0];
     for (uint32_t i = 0; i < nf; i++)
-        if (fmts[i].format == VK_FORMAT_B8G8R8A8_UNORM && fmts[i].colorSpace == VK_COLOR_SPACE_SRGB_NONLINEAR_KHR) { sf = fmts[i]; break; }
-    VkSurfaceFormatKHR draw = sf;  // what the frame is drawn into (the swapchain's format, or the 8-bit images' in HDR)
+        if (fmts[i].format == VK_FORMAT_B8G8R8A8_UNORM && fmts[i].colorSpace == VK_COLOR_SPACE_SRGB_NONLINEAR_KHR) {
+            sdr_sf = fmts[i];
+            break;
+        }
+    VkSurfaceFormatKHR draw = sdr_sf;  // what the frame is drawn into (the swapchain's format, or the 8-bit images' in HDR)
     bool hdr = hdr_wanted(&g_hdr_white), hdr_found = false;
-    for (uint32_t i = 0; hdr && i < nf && !hdr_found; i++)
-        if ((fmts[i].format == VK_FORMAT_A2B10G10R10_UNORM_PACK32 || fmts[i].format == VK_FORMAT_A2R10G10B10_UNORM_PACK32) &&
-            fmts[i].colorSpace == VK_COLOR_SPACE_HDR10_ST2084_EXT && hdr_pipeline(fmts[i].format))
-            sf = fmts[i], hdr_found = true;
-    hdr_failed = hdr && !hdr_found;
-    if (hdr && !hdr_found) LOG("[vk] HDR wanted, but this display offers no HDR10 swapchain format: SDR\n");
-    if (hdr_found) draw.format = VK_FORMAT_B8G8R8A8_UNORM;
+    VkSurfaceFormatKHR hdr_cands[2];
+    uint32_t n_hdr_cands = hdr ? hdr_collect_swapchain_formats(fmts, nf, hdr_cands) : 0;
+    free(fmts);
     // (+1, and one for each of frame generation's queued frames: present_wait_room; DLSS makes up to 3)
     uint32_t count = caps.minImageCount + 1 + (uint32_t)(vk_dlssg_max_mult() - 1);
     if (caps.maxImageCount && count > caps.maxImageCount) count = caps.maxImageCount;
@@ -2085,17 +2328,23 @@ static void create_swapchain(void) {
     VkSwapchainKHR old = g_vk.swapchain;
     char modes[128];
     VkPresentModeKHR mode = present_mode(modes, sizeof modes);
+    g_present_tears = mode == VK_PRESENT_MODE_IMMEDIATE_KHR;
     // (MoltenVK, Fast as FIFO: the surface's fewest images - less input delay - unless frame generation queues a pair)
     if (g_vk.moltenvk && mode == VK_PRESENT_MODE_FIFO_KHR && g_settings.vsync == VSYNC_FAST && !g_settings.frame_gen &&
         !getenv("SAVAGEWIND_VK_PRESENT"))
         count = caps.minImageCount;
+    VkImageUsageFlags opt_usage = (VK_IMAGE_USAGE_TRANSFER_SRC_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT) & caps.supportedUsageFlags;
+    VkImageUsageFlags usage = VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | opt_usage;
+    VkCompositeAlphaFlagBitsKHR alpha =
+        (caps.supportedCompositeAlpha & VK_COMPOSITE_ALPHA_OPAQUE_BIT_KHR)         ? VK_COMPOSITE_ALPHA_OPAQUE_BIT_KHR
+      : (caps.supportedCompositeAlpha & VK_COMPOSITE_ALPHA_INHERIT_BIT_KHR)        ? VK_COMPOSITE_ALPHA_INHERIT_BIT_KHR
+      : (caps.supportedCompositeAlpha & VK_COMPOSITE_ALPHA_PRE_MULTIPLIED_BIT_KHR) ? VK_COMPOSITE_ALPHA_PRE_MULTIPLIED_BIT_KHR
+                                                                                   : VK_COMPOSITE_ALPHA_POST_MULTIPLIED_BIT_KHR;
     VkSwapchainCreateInfoKHR ci = {
         .sType = VK_STRUCTURE_TYPE_SWAPCHAIN_CREATE_INFO_KHR, .surface = g_vk.surface, .minImageCount = count,
-        .imageFormat = sf.format, .imageColorSpace = sf.colorSpace, .imageExtent = ext, .imageArrayLayers = 1,
-        .imageUsage = VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT,
-        .imageSharingMode = VK_SHARING_MODE_EXCLUSIVE, .preTransform = caps.currentTransform,
-        .compositeAlpha = VK_COMPOSITE_ALPHA_OPAQUE_BIT_KHR, .presentMode = mode, .clipped = VK_TRUE,
-        .oldSwapchain = old};
+        .imageFormat = sdr_sf.format, .imageColorSpace = sdr_sf.colorSpace, .imageExtent = ext, .imageArrayLayers = 1,
+        .imageUsage = usage, .imageSharingMode = VK_SHARING_MODE_EXCLUSIVE, .preTransform = caps.currentTransform,
+        .compositeAlpha = alpha, .presentMode = mode, .clipped = VK_TRUE, .oldSwapchain = old};
     // (what decides whether the display can follow the game: the window, the mode, the display's refresh rate)
     SDL_WindowFlags wf = SDL_GetWindowFlags(window);
     const char *kind = !(wf & SDL_WINDOW_FULLSCREEN)   ? "window"
@@ -2104,10 +2353,75 @@ static void create_swapchain(void) {
     LOG("[vk] swapchain %ux%u, %u images, present mode %s (VSync %s; surface has %s), %s, display %.2f Hz\n",
         ext.width, ext.height, count, present_mode_name(mode), present_mode_name(wanted_present_mode()), modes, kind,
         winsize_refresh_rate());
-    VK_CHECK(vkCreateSwapchainKHR(g_vk.dev, &ci, NULL, &g_vk.swapchain));
+    // NVIDIA Reflex, or its reports (reflex.c): the swapchain made for them; Off chains nothing
+    bool latency = vk_reflex_latency_wanted();
+#ifdef VK_NV_low_latency2
+    VkSwapchainLatencyCreateInfoNV lci = {.sType = VK_STRUCTURE_TYPE_SWAPCHAIN_LATENCY_CREATE_INFO_NV, .latencyModeEnable = VK_TRUE};
+    if (latency) ci.pNext = &lci;
+#endif
+    vk_reflex_swapchain(VK_NULL_HANDLE, false);
+    VkSwapchainKHR new_sc = VK_NULL_HANDLE;
+    bool hdr_refused = false;
+    for (uint32_t i = 0; i < n_hdr_cands; i++) {
+        if (!hdr_pipeline(hdr_cands[i].format)) continue;
+        ci.imageFormat = hdr_cands[i].format;
+        ci.imageColorSpace = hdr_cands[i].colorSpace;
+        ci.oldSwapchain = old;
+        VkResult r = vkCreateSwapchainKHR(g_vk.dev, &ci, NULL, &new_sc);
+        if (r == VK_SUCCESS) {
+            hdr_found = true;
+            break;
+        }
+        hdr_refused = true;
+        LOG("[hdr] HDR10 swapchain format %d refused (%d); trying fallback\n", (int)hdr_cands[i].format, (int)r);
+        // Vulkan retires oldSwapchain even when vkCreateSwapchainKHR fails (VUID-VkSwapchainCreateInfoKHR-oldSwapchain-01933).
+        if (old) {
+            for (uint32_t k = 0; k < g_vk.sc_count; k++) vkDestroyImageView(g_vk.dev, g_vk.sc_views[k], NULL);
+            g_vk.sc_count = 0;
+            hdr_release();
+            vkDestroySwapchainKHR(g_vk.dev, old, NULL);
+            old = VK_NULL_HANDLE;
+            g_vk.swapchain = VK_NULL_HANDLE;
+        }
+    }
+    if (!hdr_found) {
+        ci.imageFormat = sdr_sf.format;
+        ci.imageColorSpace = sdr_sf.colorSpace;
+        ci.oldSwapchain = old;
+        VK_CHECK(vkCreateSwapchainKHR(g_vk.dev, &ci, NULL, &new_sc));
+    }
+    hdr_failed = hdr && !hdr_found;
+    if (hdr && !hdr_found && !hdr_refused) {
+#ifdef __linux__
+        if (g_gamescope_session) {
+            if (g_gamescope_wsi_status == HDR_GS_WSI_UNSET)
+                LOG("[hdr] Gamescope session, HDR wanted, but ENABLE_GAMESCOPE_WSI is not set. Launch with "
+                    "ENABLE_GAMESCOPE_WSI=1 so Gamescope's WSI layer (VK_LAYER_FROG_gamescope_wsi) can expose HDR10. SDR\n");
+            else if (g_gamescope_wsi_status == HDR_GS_WSI_DISABLED || g_gamescope_wsi_status == HDR_GS_WSI_DISABLED_BY_FLAG)
+                LOG("[hdr] Gamescope session, HDR wanted, but Gamescope WSI is disabled (%s). Set ENABLE_GAMESCOPE_WSI=1 "
+                    "(and unset DISABLE_GAMESCOPE_WSI) for HDR10. SDR\n",
+                    hdr_linux_gamescope_wsi_name(g_gamescope_wsi_status));
+            else if (!strcmp(g_video_driver, "wayland"))
+                LOG("[hdr] Gamescope (wayland) session, HDR wanted, but no HDR10 ST2084 format was offered. Gamescope's WSI "
+                    "layer currently exposes HDR10 over XWayland (SDL_VIDEO_DRIVER=x11 with ENABLE_GAMESCOPE_WSI=1); check "
+                    "that HDR is enabled in Gamescope. SDR\n");
+            else
+                LOG("[hdr] Gamescope session, HDR wanted, but no HDR10 ST2084 format was offered. Check that HDR is enabled "
+                    "in Gamescope (--hdr-enabled) and that VK_LAYER_FROG_gamescope_wsi is installed and loaded. SDR\n");
+        } else if (!strcmp(g_video_driver, "wayland")) {
+            LOG("[hdr] Wayland session, HDR wanted, but %s %s offers no HDR10 ST2084 format. Mesa 25.1+ and NVIDIA "
+                "595.58.03+ advertise it; an older NVIDIA driver needs ENABLE_HDR_WSI=1 and the WSI layer. SDR\n",
+                g_driver_name[0] ? g_driver_name : "the Vulkan driver", g_driver_info);
+        } else
+#endif
+            LOG("[vk] HDR wanted, but this display offers no HDR10 swapchain format: SDR\n");
+    }
+    if (hdr_found) draw.format = VK_FORMAT_B8G8R8A8_UNORM;
     for (uint32_t i = 0; i < g_vk.sc_count; i++) vkDestroyImageView(g_vk.dev, g_vk.sc_views[i], NULL);
     hdr_release();
     if (old) vkDestroySwapchainKHR(g_vk.dev, old, NULL);
+    g_vk.swapchain = new_sc;
+    vk_reflex_swapchain(g_vk.swapchain, latency);
     g_vk.sc_format = draw.format;
     g_vk.sc_extent = ext;
     g_vk.sc_mode = wanted_present_mode();  // (what was asked: a change of Video > VSync makes it again)
@@ -2127,8 +2441,19 @@ static void create_swapchain(void) {
                                   .pImageInfo = &ii};
         rec_UpdateDescriptorSets(1, &w);
     }
-    if (g_hdr) LOG("[vk] HDR10 output (%s), SDR white at %.0f nits\n",
-                   g_settings.hdr == HDR_ON ? "Video > HDR is On" : "Windows HDR is on for this display", g_hdr_white);
+    sc_hdr_headroom = g_hdr_headroom;
+    sc_hdr_display = g_hdr_display ? 1 : 0;
+    if (g_hdr) {
+        const char *why = "display HDR is on";
+        if (g_settings.hdr == HDR_ON) why = "Video > HDR is On";
+#ifdef _WIN32
+        else why = "Windows HDR is on for this display";
+#elif defined(__linux__)
+        else if (g_gamescope_session) why = "Gamescope HDR is on for this display";
+        else if (!strcmp(g_video_driver, "wayland")) why = "Wayland compositor HDR is on for this display";
+#endif
+        LOG("[vk] HDR10 output (%s), SDR white at %.0f nits\n", why, g_hdr_white);
+    }
 }
 
 // While the swapchain is HDR10: the frame drawn into image i (8-bit, sRGB-encoded) written into the swapchain's image
@@ -2141,12 +2466,12 @@ static void hdr_write(VkCommandBuffer cb, uint32_t i);
 // the 99th percentile of how far one is from the median, and the share 2 ms or more off; and present to shown.
 // SAVAGEWIND_PRESENT_CSV=<file> also writes every present there (pt_report).
 #define PT_RING 2048
-static struct { uint64_t call, shown; } pt[PT_RING];
+static struct { uint64_t call, shown, id; } pt[PT_RING];  // (by the presents' count; id: the present id it was given)
 static pthread_mutex_t pt_m = PTHREAD_MUTEX_INITIALIZER;
 static pthread_cond_t pt_cv = PTHREAD_COND_INITIALIZER;
-static uint64_t pt_id;           // the last present's id (1, 2, ...; one sequence across swapchains)
-static uint64_t pt_next;         // the next id the waiter waits for
-static uint64_t pt_from;         // the first id of the current report
+static uint64_t pt_n;            // the presents timed (1, 2, ...; one count across swapchains)
+static uint64_t pt_next;         // the next one the waiter waits for
+static uint64_t pt_from;         // the first one of the current report
 static VkSwapchainKHR pt_sc;     // the swapchain those presents went to (NULL while it is being made again)
 static bool pt_waiting;          // the waiter is inside vkWaitForPresentKHR
 static int pt_every = -1;
@@ -2182,8 +2507,8 @@ static void pt_report(uint64_t last) {
     int n = 0;
     double lat = 0, lat2 = 0;
     int nl = 0;
-    for (uint64_t id = pt_from; id <= last && n < PT_RING; id++, n++) {
-        call[n] = pt[id % PT_RING].call, shown[n] = pt[id % PT_RING].shown;
+    for (uint64_t k = pt_from; k <= last && n < PT_RING; k++, n++) {
+        call[n] = pt[k % PT_RING].call, shown[n] = pt[k % PT_RING].shown;
         if (shown[n] && call[n] && shown[n] >= call[n]) {
             double l = (shown[n] - call[n]) / 1e6;
             lat += l, lat2 += l * l, nl++;
@@ -2211,8 +2536,8 @@ static void *pt_waiter(void *arg) {
     int timeouts = 0;
     pthread_mutex_lock(&pt_m);
     for (;;) {
-        while (!pt_sc || pt_next > pt_id) pthread_cond_wait(&pt_cv, &pt_m);
-        uint64_t id = pt_next;
+        while (!pt_sc || pt_next > pt_n) pthread_cond_wait(&pt_cv, &pt_m);
+        uint64_t k = pt_next, id = pt[k % PT_RING].id;
         VkSwapchainKHR sc = pt_sc;
         pt_waiting = true;
         pthread_mutex_unlock(&pt_m);
@@ -2221,11 +2546,11 @@ static void *pt_waiter(void *arg) {
         pthread_mutex_lock(&pt_m);
         pt_waiting = false;
         pthread_cond_broadcast(&pt_cv);
-        if (sc != pt_sc || id != pt_next) continue;  // (the swapchain was made again meanwhile)
+        if (sc != pt_sc || k != pt_next) continue;  // (the swapchain was made again meanwhile)
         if (r == VK_SUCCESS) {
-            pt[id % PT_RING].shown = now;
+            pt[k % PT_RING].shown = now;
             pt_next++, timeouts = 0;
-            if (id - pt_from + 1 >= (uint64_t)pt_every) pt_report(id);
+            if (k - pt_from + 1 >= (uint64_t)pt_every) pt_report(k);
         } else if (r == VK_TIMEOUT && ++timeouts < 3) {
         } else {  // (a hidden window is never shown: from here on, the presents alone)
             LOG("[present] waiting for present %llu: %d; reporting the presents alone\n", (unsigned long long)id, r);
@@ -2253,8 +2578,17 @@ static void external_limiter(void) {
     next = next && now - next < (uint64_t)iv ? next + (uint64_t)iv : now + (uint64_t)iv;
 }
 
-// vkQueuePresentKHR, timed and given a present id for the waiter when SAVAGEWIND_LOG_PRESENT asks
-static VkResult queue_present(VkQueue q, const VkPresentInfoKHR *info) {
+// (exit) set before teardown: no present reaches the driver after it (the surface is gone; a present hook would fault)
+static _Atomic bool g_closing;
+
+// vkQueuePresentKHR, timed and given a present id for the waiter when SAVAGEWIND_LOG_PRESENT asks. rid: NVIDIA Reflex's
+// id of the game's frame presented (reflex.c; 0: none, as frame generation's frames). Present ids: Reflex's, and with
+// the present timing one for every present, for the waiter; one increasing sequence (each must be above the last the
+// swapchain had). A Reflex id not above the last one given (more presents in between than its gap of 8) goes without.
+static uint64_t present_id_last;  // (g_vk_queue_lock: every present is made under it)
+static VkResult queue_present(VkQueue q, const VkPresentInfoKHR *info, uint64_t rid) {
+    if (atomic_load_explicit(&g_closing, memory_order_acquire))
+        return VK_ERROR_OUT_OF_DATE_KHR;  // (exit) stale, as a closed window is
     external_limiter();
     if (info->swapchainCount > 0 && info->pSwapchains) hdr_metadata_tick(info->pSwapchains[0]);
     if (pt_every < 0) {
@@ -2267,21 +2601,31 @@ static VkResult queue_present(VkQueue q, const VkPresentInfoKHR *info) {
             if (g_vk.present_wait) { pthread_t t; pthread_create(&t, NULL, pt_waiter, NULL); }
         }
     }
-    if (pt_every <= 0) return vkQueuePresentKHR(q, info);
-    pthread_mutex_lock(&pt_m);
-    uint64_t id = ++pt_id;
-    if (!pt_from) pt_from = id;
-    pthread_mutex_unlock(&pt_m);
+    bool timed = pt_every > 0;
+    uint64_t id = rid > present_id_last ? rid : timed && g_vk.present_wait ? present_id_last + 1 : 0;
+    if (id) present_id_last = id;
     VkPresentIdKHR pid = {.sType = VK_STRUCTURE_TYPE_PRESENT_ID_KHR, .swapchainCount = 1, .pPresentIds = &id};
     VkPresentInfoKHR pi = *info;
-    if (g_vk.present_wait) pi.pNext = &pid;
+    if (id) pi.pNext = &pid;
+    bool mark = id && id == rid;
+    if (mark) vk_reflex_present_marker(info->pSwapchains[0], id, false);
+    if (!timed) {
+        VkResult r = vkQueuePresentKHR(q, &pi);
+        if (mark) vk_reflex_present_marker(info->pSwapchains[0], id, true);
+        return r;
+    }
+    pthread_mutex_lock(&pt_m);
+    uint64_t k = ++pt_n;
+    if (!pt_from) pt_from = k;
+    pthread_mutex_unlock(&pt_m);
     uint64_t t = SDL_GetTicksNS();
     VkResult r = vkQueuePresentKHR(q, &pi);
+    if (mark) vk_reflex_present_marker(info->pSwapchains[0], id, true);
     pthread_mutex_lock(&pt_m);
-    pt[id % PT_RING].call = t, pt[id % PT_RING].shown = 0;
+    pt[k % PT_RING].call = t, pt[k % PT_RING].shown = 0, pt[k % PT_RING].id = id;
     pt_sc = info->pSwapchains[0];
     if (g_vk.present_wait) pthread_cond_broadcast(&pt_cv);
-    else if (id - pt_from + 1 >= (uint64_t)pt_every) pt_report(id);
+    else if (k - pt_from + 1 >= (uint64_t)pt_every) pt_report(k);
     pthread_mutex_unlock(&pt_m);
     return r;
 }
@@ -2292,15 +2636,19 @@ static void pt_retire(void) {
     pthread_mutex_lock(&pt_m);
     pt_sc = VK_NULL_HANDLE;
     while (pt_waiting) pthread_cond_wait(&pt_cv, &pt_m);
-    pt_next = pt_id + 1;
+    pt_next = pt_n + 1;
     pthread_mutex_unlock(&pt_m);
 }
 
 static void recreate_swapchain(void) {
+    if (atomic_load_explicit(&g_closing, memory_order_acquire)) return;  // (exit) no surface left to make again
     vk_present_idle();
     pt_retire();
     rec_drain();
     vkDeviceWaitIdle(g_vk.dev);
+#ifdef __linux__
+    if (g_gamescope_session) atomic_store_explicit(&g_gamescope_hdr, -1, memory_order_release);
+#endif
     create_swapchain();
 }
 
@@ -2320,8 +2668,11 @@ pthread_mutex_t g_vk_queue_lock = PTHREAD_MUTEX_INITIALIZER;  // (vk.h)
 static pthread_mutex_t pres_m = PTHREAD_MUTEX_INITIALIZER;
 static pthread_cond_t pres_cv = PTHREAD_COND_INITIALIZER;
 static pthread_mutex_t sc_lock = PTHREAD_MUTEX_INITIALIZER;
+// (reflex.c) NVIDIA Reflex's calls name the swapchain from the game's threads while acquires and presents have it
+void vk_swapchain_lock(void) { pthread_mutex_lock(&sc_lock); }
+void vk_swapchain_unlock(void) { pthread_mutex_unlock(&sc_lock); }
 enum { PRES_Q = 8 };
-static struct { VkSwapchainKHR sc; VkSemaphore sem; uint32_t img; int kind, pos, n; uint64_t seq; } presq[PRES_Q];
+static struct { VkSwapchainKHR sc; VkSemaphore sem; uint32_t img; int kind, pos, n; uint64_t seq, rid; } presq[PRES_Q];
 static int presq_head, presq_n;  // (pres_m) queued or being presented
 static _Atomic int pres_stale;   // that present said the swapchain is out of date or suboptimal
 // Frame generation (exec.c vk_fg_generate) presents two frames for each the game draws, the generated one, then the
@@ -2352,12 +2703,20 @@ static void present_wait_turn(int kind, uint64_t seq, int pos, int n) {
     if (gen_iv > 0 && now < at) SDL_DelayPrecise(at - now);
 }
 
+static _Atomic int pres_threads;    // present threads running: present_threaded and fg_pacer each make one
+static _Atomic bool pres_stopping;  // (exit) present_thread_stop(): leave the loop
+
 static void *present_thread(void *arg) {
     (void)arg;
     prof_thread_name("present");
     pthread_mutex_lock(&pres_m);
     for (;;) {
-        while (!presq_n) pthread_cond_wait(&pres_cv, &pres_m);
+        while (!presq_n && !atomic_load_explicit(&pres_stopping, memory_order_acquire)) pthread_cond_wait(&pres_cv, &pres_m);
+        if (atomic_load_explicit(&pres_stopping, memory_order_acquire)) {  // (exit) window gone; nothing to present
+            presq_head = 0, presq_n = 0;  // (vk_present_idle and present_wait_room wait on these)
+            pthread_cond_broadcast(&pres_cv);
+            break;
+        }
         __typeof__(presq[0]) q = presq[presq_head];
         pthread_mutex_unlock(&pres_m);
         rec_wait_submitted(q.seq);  // (its semaphore's signal must be submitted first: record.c may not have yet)
@@ -2380,7 +2739,7 @@ static void *present_thread(void *arg) {
         // through a present the system keeps for seconds held every submission back with it)
         bool shared_q = g_vk.present_queue == g_vk.queue;
         if (shared_q) pthread_mutex_lock(&g_vk_queue_lock);
-        VkResult r = queue_present(g_vk.present_queue, &pi);
+        VkResult r = queue_present(g_vk.present_queue, &pi, q.rid);
         if (shared_q) pthread_mutex_unlock(&g_vk_queue_lock);
         tq = SDL_GetTicksNS() - tq;
         pthread_mutex_unlock(&sc_lock);
@@ -2388,13 +2747,17 @@ static void *present_thread(void *arg) {
             static int slow;
             if (slow++ < 20) LOG("[vk] present took %llu ms (result %d)\n", (unsigned long long)(tq / 1000000), r);
         }
-        if (r == VK_ERROR_OUT_OF_DATE_KHR || r == VK_SUBOPTIMAL_KHR) atomic_store(&pres_stale, 1);
-        else if (r != VK_SUCCESS) { static int n; if (n++ < 5) LOG("[vk] present failed: %d\n", r); }
+        bool stale = r == VK_ERROR_OUT_OF_DATE_KHR || r == VK_SUBOPTIMAL_KHR;
+        // (exit) the gate's OUT_OF_DATE is not a stale swapchain: frame_begin would make one on a dead surface
+        if (stale && !atomic_load_explicit(&g_closing, memory_order_acquire)) atomic_store(&pres_stale, 1);
+        else if (!stale && r != VK_SUCCESS) { static int n; if (n++ < 5) LOG("[vk] present failed: %d\n", r); }
         pthread_mutex_lock(&pres_m);
         presq_head = (presq_head + 1) % PRES_Q;
         presq_n--;
         pthread_cond_broadcast(&pres_cv);
     }
+    pthread_mutex_unlock(&pres_m);
+    atomic_fetch_sub_explicit(&pres_threads, 1, memory_order_release);  // (exit) present_thread_stop waits on this count
     return NULL;
 }
 
@@ -2406,13 +2769,19 @@ bool vk_window_present_busy(void) {
     pthread_mutex_unlock(&pres_m);
     return busy;
 }
+// The present thread, made by whichever of present_threaded and fg_pacer wants one (each its own).
+static void present_thread_start(void) {
+    atomic_fetch_add_explicit(&pres_threads, 1, memory_order_relaxed);  // before the create: the stopper must not miss it
+    pthread_t t;
+    if (pthread_create(&t, NULL, present_thread, NULL)) atomic_fetch_sub_explicit(&pres_threads, 1, memory_order_relaxed);
+}
 
 static bool present_threaded(void) {
     static int on = -1;
     if (on < 0) {
         const char *e = getenv("SAVAGEWIND_VK_PRESENT_THREAD");
         on = g_vk.present_queue != g_vk.queue && !(e && !strcmp(e, "0"));
-        if (on) { pthread_t t; pthread_create(&t, NULL, present_thread, NULL); }
+        if (on) present_thread_start();
         LOG("[vk] presents on %s\n", on ? "a thread of their own (second queue)" : "the calling thread");
     }
     return on;
@@ -2431,15 +2800,46 @@ static bool fg_pacer(void) {
     if (on < 0) {
         const char *e = getenv("SAVAGEWIND_VK_FG_PACER");
         on = !(e && !strcmp(e, "0"));
-        if (on) { pthread_t t; pthread_create(&t, NULL, present_thread, NULL); }
+        if (on) present_thread_start();
         LOG("[vk] frame generation's presents made by %s\n", on ? "the present thread, on the game's queue" : "the calling thread");
     }
     return on;
 }
 
+// (exit) stop the present thread (both present_threaded and fg_pacer make it). Takes no GPU lock, so the exit handler can wait under one; bounded (detached).
+static void present_thread_stop(void) {
+    if (!atomic_load_explicit(&pres_threads, memory_order_acquire)) return;
+    atomic_store_explicit(&pres_stopping, true, memory_order_release);
+    pthread_mutex_lock(&pres_m);
+    pthread_cond_broadcast(&pres_cv);  // (it may be asleep with an empty queue)
+    pthread_mutex_unlock(&pres_m);
+    uint64_t t0 = SDL_GetTicksNS();
+    while (atomic_load_explicit(&pres_threads, memory_order_acquire) > 0) {
+        if (SDL_GetTicksNS() - t0 > 2000000000ull) { LOG("[vk] present thread stop timed out\n"); break; }
+        SDL_Delay(1);
+    }
+}
+
+static void pres_timedwait(uint64_t ns) {  // (pres_m held)
+    struct timespec ts;
+    clock_gettime(CLOCK_REALTIME, &ts);
+    ts.tv_nsec += (long)(ns % 1000000000ull);
+    ts.tv_sec += (time_t)(ns / 1000000000ull);
+    if (ts.tv_nsec >= 1000000000) { ts.tv_sec++; ts.tv_nsec -= 1000000000; }
+    pthread_cond_timedwait(&pres_cv, &pres_m, &ts);
+}
+
 void vk_present_idle(void) {
     pthread_mutex_lock(&pres_m);
-    while (presq_n) pthread_cond_wait(&pres_cv, &pres_m);
+    // (exit) bounded only while stopping: after a timed-out present_thread_stop nothing drains the queue, so
+    // don't hang; non-exit callers (recreate, backend_reset) still wait for the queue to empty as before.
+    uint64_t t0 = SDL_GetTicksNS();
+    while (presq_n) {
+        if (atomic_load_explicit(&pres_stopping, memory_order_acquire)) {
+            if (SDL_GetTicksNS() - t0 > 2000000000ull) { LOG("[vk] present idle timed out\n"); break; }
+        }
+        pres_timedwait(2000000);
+    }
     pthread_mutex_unlock(&pres_m);
 }
 
@@ -2455,6 +2855,7 @@ static void present_wait_room(void) {
             if (presq[(presq_head + i) % PRES_Q].n > n) n = presq[(presq_head + i) % PRES_Q].n;
         }
         if (!plain && presq_n <= n + 1) break;
+        if (atomic_load_explicit(&pres_stopping, memory_order_acquire)) break;  // (exit) no thread left to drain the queue
         pthread_cond_wait(&pres_cv, &pres_m);
     }
     pthread_mutex_unlock(&pres_m);
@@ -2489,8 +2890,11 @@ static VkResult acquire_image(VkSemaphore sem, uint32_t *img) {
         uint64_t tc = SDL_GetTicksNS();
         VkResult r;
         if (acquire_test_timeout()) r = VK_TIMEOUT;
-        else if (!threaded) r = vkAcquireNextImageKHR(g_vk.dev, g_vk.swapchain, ACQUIRE_GIVE_UP_NS, sem, VK_NULL_HANDLE, img);
-        else {
+        else if (!threaded) {  // (sc_lock: Reflex's calls, reflex.c; nobody else presents meanwhile)
+            pthread_mutex_lock(&sc_lock);
+            r = vkAcquireNextImageKHR(g_vk.dev, g_vk.swapchain, ACQUIRE_GIVE_UP_NS, sem, VK_NULL_HANDLE, img);
+            pthread_mutex_unlock(&sc_lock);
+        } else {
             pthread_mutex_lock(&sc_lock);
             r = vkAcquireNextImageKHR(g_vk.dev, g_vk.swapchain, 2000000, sem, VK_NULL_HANDLE, img);
             pthread_mutex_unlock(&sc_lock);
@@ -2509,10 +2913,11 @@ static VkResult acquire_image(VkSemaphore sem, uint32_t *img) {
 // of date or suboptimal is seen at the next one (rec_present_stale), which makes the swapchain again.
 // SAVAGEWIND_VK_PRESENT_RECORDER=0: presents on the calling thread after its submission, as before.
 #define RECP_N 64
-static struct { VkSwapchainKHR sc; VkSemaphore sem; uint32_t img; } recp[RECP_N];
+static struct { VkSwapchainKHR sc; VkSemaphore sem; uint32_t img; uint64_t rid; } recp[RECP_N];
 static unsigned recp_n;
 static _Atomic int rec_present_stale;
 static void rec_present_run(void *arg) {
+    if (atomic_load_explicit(&g_closing, memory_order_acquire)) return;  // (exit) queued before the close, dropped
     const __typeof__(recp[0]) *q = arg;
     VkPresentInfoKHR pi = {.sType = VK_STRUCTURE_TYPE_PRESENT_INFO_KHR, .waitSemaphoreCount = 1, .pWaitSemaphores = &q->sem,
                            .swapchainCount = 1, .pSwapchains = &q->sc, .pImageIndices = &q->img};
@@ -2520,7 +2925,7 @@ static void rec_present_run(void *arg) {
     pthread_mutex_lock(&sc_lock);
     uint64_t t1 = SDL_GetTicksNS();
     pthread_mutex_lock(&g_vk_queue_lock);
-    VkResult r = queue_present(g_vk.queue, &pi);
+    VkResult r = queue_present(g_vk.queue, &pi, q->rid);
     pthread_mutex_unlock(&g_vk_queue_lock);
     pthread_mutex_unlock(&sc_lock);
     uint64_t t2 = SDL_GetTicksNS();
@@ -2542,8 +2947,10 @@ static bool present_on_recorder(void) {
 }
 
 // Present window image img once sem is signalled (kind, seq, pos, n: frame generation's group and the frame's
-// submission, see present_wait_turn). Returns false when the swapchain must be made again.
-static bool present_image(uint32_t img, VkSemaphore sem, int kind, uint64_t seq, int pos, int n) {
+// submission, see present_wait_turn; rid: NVIDIA Reflex's id of the game's frame, queue_present). Returns false when
+// the swapchain must be made again.
+static bool present_image(uint32_t img, VkSemaphore sem, int kind, uint64_t seq, int pos, int n, uint64_t rid) {
+    if (atomic_load_explicit(&g_closing, memory_order_acquire)) return true;  // (exit) no present after the close
     bool threaded = present_threaded();
     if (!threaded) {
         pthread_mutex_lock(&pres_m);
@@ -2553,7 +2960,7 @@ static bool present_image(uint32_t img, VkSemaphore sem, int kind, uint64_t seq,
     }
     if (!threaded && kind == PRES_PLAIN && present_on_recorder()) {
         __typeof__(recp[0]) *q = &recp[recp_n++ % RECP_N];
-        *q = (__typeof__(recp[0])){g_vk.swapchain, sem, img};
+        *q = (__typeof__(recp[0])){g_vk.swapchain, sem, img, rid};
         rec_custom(rec_present_run, q);
         return !atomic_exchange(&rec_present_stale, 0);
     }
@@ -2562,14 +2969,20 @@ static bool present_image(uint32_t img, VkSemaphore sem, int kind, uint64_t seq,
                                .swapchainCount = 1, .pSwapchains = &g_vk.swapchain, .pImageIndices = &img};
         rec_wait_submitted(seq);  // (as present_thread)
         present_wait_turn(kind, seq, pos, n);
+        pthread_mutex_lock(&sc_lock);  // (Reflex's calls, reflex.c)
         pthread_mutex_lock(&g_vk_queue_lock);
-        VkResult r = queue_present(g_vk.queue, &pi);
+        VkResult r = queue_present(g_vk.queue, &pi, rid);
         pthread_mutex_unlock(&g_vk_queue_lock);
+        pthread_mutex_unlock(&sc_lock);
+        if (atomic_load_explicit(&g_closing, memory_order_acquire)) return true;  // (exit) the gate's OUT_OF_DATE is not a stale swapchain
         return !(r == VK_ERROR_OUT_OF_DATE_KHR || r == VK_SUBOPTIMAL_KHR);
     }
     pthread_mutex_lock(&pres_m);
-    while (presq_n == PRES_Q) pthread_cond_wait(&pres_cv, &pres_m);
-    presq[(presq_head + presq_n) % PRES_Q] = (__typeof__(presq[0])){g_vk.swapchain, sem, img, kind, pos, n, seq};
+    while (presq_n == PRES_Q && !atomic_load_explicit(&pres_stopping, memory_order_acquire)) pthread_cond_wait(&pres_cv, &pres_m);
+    // (exit) the thread has left, or the gate landed since the check above: nothing would consume it
+    if (presq_n == PRES_Q || atomic_load_explicit(&pres_stopping, memory_order_acquire) ||
+        atomic_load_explicit(&g_closing, memory_order_acquire)) { pthread_mutex_unlock(&pres_m); return true; }
+    presq[(presq_head + presq_n) % PRES_Q] = (__typeof__(presq[0])){g_vk.swapchain, sem, img, kind, pos, n, seq, rid};
     presq_n++;
     pthread_cond_broadcast(&pres_cv);
     pthread_mutex_unlock(&pres_m);
@@ -2873,11 +3286,15 @@ static bool frame_begin(const float clear[4], bool hdr_game) {
     uint64_t tp = SDL_GetTicksNS();
     { SW_ZONE("present/wait_room"); present_wait_room(); }
     g_present_split[4] += SDL_GetTicksNS() - tp;
-    float white;  // (Windows HDR turned on or off, the window moved to another display, Video > HDR changed)
+    float white;  // (HDR turned on or off, the window moved to another display, Video > HDR changed)
     bool hdr = hdr_wanted(&white);
     if (g_hdr) g_hdr_white = white;
+    // hdr_failed is not final: a Wayland color description can arrive a moment later, and Plasma can turn HDR on
+    // with the game open. Either changes the headroom or SDL's HDR flag.
+    bool hdr_signal = fabsf(g_hdr_headroom - sc_hdr_headroom) > 0.01f || (g_hdr_display ? 1 : 0) != sc_hdr_display;
     if (!g_vk.swapchain || (uint32_t)w != g_vk.sc_extent.width || (uint32_t)h != g_vk.sc_extent.height ||
-        atomic_exchange(&pres_stale, 0) || g_vk.sc_mode != wanted_present_mode() || hdr != (g_hdr || hdr_failed))
+        atomic_exchange(&pres_stale, 0) || g_vk.sc_mode != wanted_present_mode() || hdr != (g_hdr || hdr_failed) ||
+        (hdr && hdr_signal) || vk_reflex_swapchain_stale())
         recreate_swapchain();
     if (!g_vk.swapchain) return false;
     static int trace = -1;
@@ -3016,6 +3433,7 @@ static void save_hdr_game_image(VkCommandBuffer cb, VkSpan *out) {
 // End rendering into the window image and present it. shot_path: also save the window image as PNG.
 static int frame_kind;  // (frame generation: PRES_GEN / PRES_AFTER_GEN for the next vk_frame_end's present,
 static int frame_pos = 1, frame_n = 1;  // its place in the group: present_wait_turn)
+static uint64_t frame_rid;  // (NVIDIA Reflex: the game's frame the next vk_frame_end presents, reflex.c; 0: none)
 void vk_frame_end(const char *shot_path) {
     if (!cur_frame.ok) return;
     VkCommandBuffer cb = vk_cmd();
@@ -3036,12 +3454,14 @@ void vk_frame_end(const char *shot_path) {
     uint64_t ts = SDL_GetTicksNS();
     { SW_ZONE("present/submit"); vk_submit_extra(cur_frame.acquired, done_sem[img], VK_NULL_HANDLE); }
     vr_frame_after_submit();  // (VR: hand the copied image back and end the OpenXR frame, after this submission)
+    if (frame_rid) vk_reflex_submit_end(frame_rid);
     g_present_split[3] += SDL_GetTicksNS() - ts;
     ts = SDL_GetTicksNS();
     bool presented_ok;
-    { SW_ZONE("present/queue_present"); presented_ok = present_image(img, done_sem[img], frame_kind, seq, frame_pos, frame_n); }
+    { SW_ZONE("present/queue_present"); presented_ok = present_image(img, done_sem[img], frame_kind, seq, frame_pos, frame_n, frame_rid); }
     if (!presented_ok) recreate_swapchain();
     frame_kind = PRES_PLAIN, frame_pos = frame_n = 1;
+    frame_rid = 0;
     g_present_split[4] += SDL_GetTicksNS() - ts;
     cur_frame.ok = false;
     cur_frame.menu = false;
@@ -3215,6 +3635,11 @@ static int fg_mode(void) {
     // (Video > Advanced > Dynamic resolution measured no net gain from frame generation on this machine: leave it off
     // for the rest of the run. The setting is untouched - a reboot gives it a fresh measurement.)
     if (dynamic_fg_disabled()) return FG_OFF;
+    if (g_vk.moltenvk) {  // (MoltenVK can't keep up with it: about 2 fps, #1432)
+        static int warned;
+        if (!warned++) LOG("[fg] frame generation is off on macOS (MoltenVK)\n");
+        return FG_OFF;
+    }
     if (mode == FG_DLSS && !frame_gen_available(FG_DLSS)) {
         static int warned;
         if (!warned++) LOG("[fg] NVIDIA DLSS Frame Generation can't run here: AMD FSR 3 instead\n");
@@ -3309,7 +3734,12 @@ static int boot_splash_thread(void *arg) {
 
 static bool window_hidden;  // (made hidden: ui_window_init_hidden) until ui_window_show
 void ui_window_show(void) {
-    if (window && window_hidden && !getenv("SAVAGEWIND_HIDDEN")) SDL_ShowWindow(window);
+    if (window && window_hidden && !getenv("SAVAGEWIND_HIDDEN")) {
+        SDL_ShowWindow(window);
+#ifdef __linux__
+        if (g_gamescope_session) atomic_store_explicit(&g_gamescope_hdr, -1, memory_order_release);
+#endif
+    }
     window_hidden = false;
 }
 
@@ -3319,6 +3749,14 @@ void boot_splash_start(void) {
     if (!getenv("SAVAGEWIND_HIDDEN") && !getenv("SAVAGEWIND_NO_BOOT_SPLASH") && g_settings.boot_picture) {
         gpu_lock();
         boot_splash_open();
+#ifdef __linux__
+        if (!strcmp(g_video_driver, "wayland") || g_gamescope_session) {
+#else
+        if (!strcmp(g_video_driver, "wayland")) {
+#endif
+            ui_window_show();
+            SDL_PumpEvents();
+        }
         boot_hold = true, boot_alpha = 1, boot_hold_since = SDL_GetTicksNS();
         boot_title_at = boot_settled_at = boot_fade_at = boot_draws_prev = 0;
         boot_draws_last = vk_draw_total();
@@ -3474,7 +3912,7 @@ static void collect_ground_copy(TexBackend *b) {
     seq = vk_pending_seq(), pending = true;
 }
 
-static void present_locked(NvnTexture *t) {
+static void present_locked(NvnTexture *t, uint64_t rid) {
     g_last_presented = t;
     TexBackend *b = vk_tex(t, true);
     ctl_present_tex = b;
@@ -3613,9 +4051,11 @@ static void present_locked(NvnTexture *t) {
 #endif
         if (winsize_virtual(&iw, &ih) && (iw != (int)dw || ih != (int)dh)) {
             output_scale(iw, ih, wide, &os);
+            output_scale_fit_source(iw, ih, src->width, src->height, &os);
             output_scale_screen(dw, dh, iw, ih, &os);
         } else {
             output_scale(dw, dh, wide, &os);
+            output_scale_fit_source(dw, dh, src->width, src->height, &os);
         }
         double sx = os.sx, sy = os.sy, vx = os.vx, vy = os.vy, vw = os.vw, vh = os.vh;
 #ifdef SW_VR
@@ -3672,6 +4112,7 @@ static void present_locked(NvnTexture *t) {
             cb = vk_cmd();
         }
         { SW_ZONE("present/draw"); vk_present_draw(cb, src, (float)vx, (float)vy, (float)vw, (float)vh, pv); }
+        frame_rid = rid;  // (this vk_frame_end presents the game's frame: Reflex's id, reflex.c)
         if (held)  // (fading into the game's title screen: the boot picture over it, less each frame)
             boot_splash_draw(vk_frame_cmd(), g_vk.sc_extent.width, g_vk.sc_extent.height, boot_alpha);
         static long menu_at = -1;
@@ -3883,8 +4324,8 @@ presented:
             g_window_shot_request[0] = 0;
         }
     }
-    {   // F12 (runtime/hle/input.c): every other game image -> build/frames/rec_N.png until F12 again (catches flicker
-        // too short to see; the saves slow the game down meanwhile)
+    {   // Ctrl+F12 (runtime/hle/input.c): every other game image -> build/frames/rec_N.png until Ctrl+F12 again
+        // (catches flicker too short to see; the saves slow the game down meanwhile)
         extern volatile int g_record_frames;
         static int recording;
         if (g_record_frames != recording) {
@@ -3947,21 +4388,44 @@ void vk_shaders_init(void);
 
 // exit() from any thread: let the GPU finish, keep the pipeline cache, then end the process without the DLL
 // teardown (driver / validation-layer threads can stall it for minutes while the game's threads still run).
+// (exit) earliest gate, from the quit path before exit(0) and again in quick_exit_handler: the producers that take no
+// GPU lock stop here, so the recorder cannot present a surface the window manager has already destroyed.
+static void vk_close_gate(void) {
+    if (atomic_exchange_explicit(&g_closing, true, memory_order_acq_rel)) return;  // idempotent
+    gpu_lock();  // boot_hold is the GPU lock's (boot_held); let go before the waits below
+    atomic_store(&boot_drawing, false);
+    boot_hold = false;
+    gpu_unlock();
+    rec_stop_request();
+    { extern void nvn_queue_stop(void); nvn_queue_stop(); }
+    present_thread_stop();
+}
+
 static void quick_exit_handler(void) {
     static int trace = -1;
     if (trace < 0) trace = getenv("SAVAGEWIND_VK_TRACE") != NULL;
+    // (exit) producers that take no GPU lock stop first (vk_close_gate); the NVN queue thread takes the lock per op, so it can't be waited on under it.
+    vk_close_gate();
     if (trace) LOG("[vk] exit: waiting for the GPU\n");
     if (g_vk.dev) {
+        gpu_lock();  // the translator owns the recorder ring; rec_drain publishes from here
         vk_present_idle();
         rec_drain();
+        rec_stop();  // recorder gone before the device-wide wait
         vkDeviceWaitIdle(g_vk.dev);
+#ifndef __linux__
+        // (Linux: not at exit. NVIDIA's NGX library is torn down by then, its own exit handlers having run first, and
+        //  releasing the DLSS feature read a null pointer in NVSDK_NGX_VULKAN_ReleaseFeature: a crash at every quit to
+        //  desktop with DLSS on, #1589. The process ends anyway; the driver frees it.)
         vk_dlss_shutdown();
+#endif
         if (trace) LOG("[vk] exit: saving the pipeline cache\n");
         vk_pipeline_cache_save();
         extern void vk_pso_flush(void);
         vk_pso_flush();
         extern void vk_keylog_flush(void);
         vk_keylog_flush();
+        gpu_unlock();
     }
     if (trace) LOG("[vk] exit: terminating\n");
     fflush(stdout);
@@ -3971,13 +4435,63 @@ static void quick_exit_handler(void) {
 #endif
 }
 
+#ifndef _WIN32
+// Who closed the game (#1271): SDL turns SIGINT and SIGTERM into a quit event, so a game ended by another program
+// (a memory watchdog such as earlyoom, a launcher) logged the same "window closed" as the close button. The signal and
+// its sender are kept here, then SDL's own handler runs.
+#include <signal.h>
+static struct sigaction quit_sig_prev[NSIG];
+static volatile sig_atomic_t quit_sig, quit_sig_pid;
+static void quit_sig_note(int sig, siginfo_t *si, void *ctx) {
+    quit_sig = sig, quit_sig_pid = si ? si->si_pid : 0;
+    const struct sigaction *p = &quit_sig_prev[sig];
+    if (p->sa_flags & SA_SIGINFO) { if (p->sa_sigaction) p->sa_sigaction(sig, si, ctx); }
+    else if (p->sa_handler != SIG_DFL && p->sa_handler != SIG_IGN) p->sa_handler(sig);
+    else if (p->sa_handler == SIG_DFL) { signal(sig, SIG_DFL); raise(sig); }
+}
+static void quit_sig_hook(void) {  // (after SDL_Init: SDL's handlers are in place)
+    int sigs[] = {SIGINT, SIGTERM, SIGHUP};
+    for (int i = 0; i < 3; i++) {
+        struct sigaction sa = {0};
+        sa.sa_sigaction = quit_sig_note;
+        sa.sa_flags = SA_SIGINFO | SA_RESTART;
+        sigemptyset(&sa.sa_mask);
+        sigaction(sigs[i], &sa, &quit_sig_prev[sigs[i]]);
+    }
+}
+#endif
+
+// The quit's source for the log line
+static void quit_log(void) {
+#ifndef _WIN32
+    if (quit_sig) {
+        char comm[64] = "", path[64];
+        snprintf(path, sizeof path, "/proc/%d/comm", (int)quit_sig_pid);
+        FILE *f = quit_sig_pid > 0 ? fopen(path, "r") : NULL;
+        if (f) { if (fgets(comm, sizeof comm, f)) comm[strcspn(comm, "\n")] = 0; fclose(f); }
+        LOG("window closed (signal %d from process %d%s%s%s)\n", (int)quit_sig, (int)quit_sig_pid, comm[0] ? " " : "", comm,
+            quit_sig == SIGTERM ? ": another program ended the game, a memory watchdog or a launcher" : "");
+        return;
+    }
+#endif
+    LOG("window closed\n");
+}
+
 void ui_window_init(void) {
     if (window) return;
     atexit(quick_exit_handler);
     SDL_SetHint(SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS, "1");
     settings_load();
+#ifdef __linux__
+    g_gamescope_session = hdr_env_is_gamescope(getenv("GAMESCOPE_WAYLAND_DISPLAY"), getenv("XDG_CURRENT_DESKTOP"));
+    g_gamescope_wsi_status = hdr_linux_gamescope_wsi_status(getenv("ENABLE_GAMESCOPE_WSI"),
+                                                            getenv("DISABLE_GAMESCOPE_WSI"));
+#endif
     { extern void motion_before_sdl_init(void); motion_before_sdl_init(); }  // (hle/motion.c: Steam Input's hidden pads)
     if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_GAMEPAD)) FATAL("SDL_Init: %s\n", SDL_GetError());
+#ifndef _WIN32
+    quit_sig_hook();
+#endif
     // Video > Window size (runtime/window_size.c: pixels; SDL's window size is pixels / the display's pixel density)
     winsize_refresh(NULL);
     WinSize ws = winsize_effective(false);
@@ -4009,6 +4523,11 @@ void ui_window_init(void) {
         software_vulkan_retry(err);
         FATAL("SDL_CreateWindow: %s\n", err);
     }
+    {
+        const char *vd = SDL_GetCurrentVideoDriver();
+        snprintf(g_video_driver, sizeof g_video_driver, "%s", vd && *vd ? vd : "unknown");
+        LOG("[window] video driver %s\n", g_video_driver);
+    }
     rt_window_icon(window);
     // the Fullscreen setting applies from the start screen on (not only once the game runs); test windows stay windows
     winsize_apply(window);
@@ -4031,6 +4550,16 @@ SDL_Window *ui_window(void) { return window; }
 void ui_window_init_hidden(void) {
     if (!window) window_hidden = true;
     ui_window_init();
+}
+
+// (savagewind setup and savagewind shaders, which have no window of their own) the device, made hidden, when there is
+// a display to make it on. The precompile translates for it (exec.c vk_translator_setup: the global memory switches)
+// and builds its pipelines on it, and its status is read against it. false: no display (the device stays unmade).
+bool ui_window_init_cli(void) {
+    if (window) return true;
+    if (!SDL_Init(SDL_INIT_VIDEO)) return false;
+    ui_window_init_hidden();
+    return true;
 }
 
 void vk_wait_ready(void) {  // (a guest thread: the window and device are the main thread's, ui_run)
@@ -4078,6 +4607,7 @@ static void window_event_log(const SDL_Event *e) {
     case SDL_EVENT_WINDOW_OCCLUDED: what = "occluded"; break;
     case SDL_EVENT_WINDOW_ENTER_FULLSCREEN: what = "entered fullscreen"; break;
     case SDL_EVENT_WINDOW_LEAVE_FULLSCREEN: what = "left fullscreen"; break;
+    case SDL_EVENT_WINDOW_CLOSE_REQUESTED: what = "close requested (its close button, Alt+F4 or the desktop)"; break;
     default: return;
     }
     static unsigned n;  // (a few hundred: a window that flickers between states doesn't fill the log)
@@ -4098,7 +4628,8 @@ int ui_run(void) {
         uint64_t t0 = SDL_GetTicks();
         while (SDL_GetTicks() - t0 < 16 && SDL_WaitEventTimeout(&e, 16)) {
             if (e.type == SDL_EVENT_QUIT) {
-                LOG("window closed\n");
+                quit_log();
+                vk_close_gate();  // stop producers before exit(0)
                 exit(0);
             }
             window_event_log(&e);
@@ -4152,7 +4683,9 @@ int ui_run(void) {
 }
 
 // (game threads present while others submit; the window loop re-presents)
-void backend_present(NvnTexture *t) {
+void backend_present(NvnTexture *t) { backend_present_frame(t, 0); }
+// (frame: NVIDIA Reflex's id of the game's frame, reflex.c; 0: none)
+void backend_present_frame(NvnTexture *t, uint64_t frame) {
     vr_present_begin();  // (VR: what this frame was drawn as, in the order the game presented them)
     gpu_lock();
 #ifdef SW_VR
@@ -4162,7 +4695,7 @@ void backend_present(NvnTexture *t) {
         vk_eye_layer = show;
     }
 #endif
-    present_locked(t);
+    present_locked(t, frame);
 #ifdef SW_VR
     vk_eye_layer = 0;
 #endif
@@ -4177,14 +4710,14 @@ void backend_present(NvnTexture *t) {
         if (vr_sync_mode() && vk_mv_on()) {   // (multiview: the right eye is the frame's second layer)
             if (vr_presenting_eye() == 0 && vr_present_begin_right()) {   // (only its own right eye: vr_camera.c)
                 vk_eye_layer = 1;
-                present_locked(t);
+                present_locked(t, 0);
                 vk_eye_layer = 0;
             }
             vk_mv_frame_end();
         } else if (vr_sync_mode()) {
             if (vr_presenting_eye() == 0) {
                 vk_sync_replay(vr_presenting_pair());
-                if (vr_present_begin_right()) present_locked(t);
+                if (vr_present_begin_right()) present_locked(t, 0);
             } else {
                 vk_sync_replay(0);   // (not a left frame: the lists are let go)
             }
@@ -4192,4 +4725,47 @@ void backend_present(NvnTexture *t) {
     }
 #endif
     gpu_unlock();
+}
+
+// (g_vk.pipeline_limit: how many vkCreate*Pipelines calls run at once, 0 no limit)
+static pthread_mutex_t pipe_create_lock = PTHREAD_MUTEX_INITIALIZER;
+static pthread_cond_t pipe_create_cond = PTHREAD_COND_INITIALIZER;
+static int pipe_creating;
+static void pipe_create_enter(void) {
+    pthread_mutex_lock(&pipe_create_lock);
+    while (pipe_creating >= g_vk.pipeline_limit) pthread_cond_wait(&pipe_create_cond, &pipe_create_lock);
+    pipe_creating++;
+    pthread_mutex_unlock(&pipe_create_lock);
+}
+static void pipe_create_leave(void) {
+    pthread_mutex_lock(&pipe_create_lock);
+    pipe_creating--;
+    pthread_cond_signal(&pipe_create_cond);
+    pthread_mutex_unlock(&pipe_create_lock);
+}
+
+VkResult vk_create_graphics_pipelines(VkPipelineCache cache, uint32_t n, const VkGraphicsPipelineCreateInfo *ci, VkPipeline *out) {
+    bool shared = (g_vk.cache_lock && cache) || g_vk.render_lock;
+    if (shared) pthread_rwlock_rdlock(&cache_use);
+    if (g_vk.pipeline_limit) pipe_create_enter();
+    VkResult r = vkCreateGraphicsPipelines(g_vk.dev, cache, n, ci, NULL, out);
+    if (g_vk.pipeline_limit) pipe_create_leave();
+    if (shared) pthread_rwlock_unlock(&cache_use);
+    return r;
+}
+
+VkResult vk_create_compute_pipelines(VkPipelineCache cache, uint32_t n, const VkComputePipelineCreateInfo *ci, VkPipeline *out) {
+    bool shared = (g_vk.cache_lock && cache) || g_vk.render_lock;
+    if (shared) pthread_rwlock_rdlock(&cache_use);
+    if (g_vk.pipeline_limit) pipe_create_enter();
+    VkResult r = vkCreateComputePipelines(g_vk.dev, cache, n, ci, NULL, out);
+    if (g_vk.pipeline_limit) pipe_create_leave();
+    if (shared) pthread_rwlock_unlock(&cache_use);
+    return r;
+}
+
+// g_vk.render_lock (record.c): no pipeline is being made while a pass begins
+void vk_render_lock(bool on) {
+    if (on) pthread_rwlock_wrlock(&cache_use);
+    else pthread_rwlock_unlock(&cache_use);
 }

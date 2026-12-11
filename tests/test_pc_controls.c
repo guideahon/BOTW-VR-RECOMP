@@ -77,6 +77,8 @@ SDL_MouseButtonFlags SDL_GetMouseState(float *x, float *y) { (void)x; (void)y; r
 // Unrelated game/window entry points must never run in this synthetic test.
 void pc_cursor_frame(void) { abort(); }
 bool framepace_menu_ui(void) { return game_menu; }
+bool framepace_quick_ui(void) { return false; }
+bool framepace_map_ui(void) { return false; }
 bool framepace_title_ui(void) { return title_menu; }
 Cpu *kernel_current_cpu(void) { abort(); }
 bool pc_cursor_event(const SDL_Event *e) { (void)e; return false; }
@@ -323,6 +325,44 @@ int main(void) {
         g_site.horse_cam_lr = 0;
         horse_cam_ns = 0;
         puts("PASS: horse keyboard stick allows braking (S) while steering (A/D)");
+    }
+
+    // Right stick 90-degree rotation helper (#1394)
+    {
+        int32_t rx, ry;
+        rx = 0; ry = 32767; input_rotate_stick(&rx, &ry, RSTICK_ROT_0); assert(rx == 0 && ry == 32767);
+        rx = 0; ry = 32767; input_rotate_stick(&rx, &ry, RSTICK_ROT_90); assert(rx == 32767 && ry == 0);
+        rx = 0; ry = 32767; input_rotate_stick(&rx, &ry, RSTICK_ROT_180); assert(rx == 0 && ry == -32767);
+        rx = 0; ry = 32767; input_rotate_stick(&rx, &ry, RSTICK_ROT_270); assert(rx == -32767 && ry == 0);
+        rx = -32768; ry = 0; input_rotate_stick(&rx, &ry, RSTICK_ROT_90); assert(rx == 0 && ry == 32767);
+        rx = 0; ry = -32768; input_rotate_stick(&rx, &ry, RSTICK_ROT_270); assert(rx == 32767 && ry == 0);
+        puts("PASS: input_rotate_stick rotates right stick in 90-degree steps and clamps -32768");
+    }
+
+    // Disable keyboard in play ignores gameplay keys while leaving controller-only play intact (#1491)
+    {
+        bool prev_host_test = host_test, prev_focus = win_focused;
+        host_test = false; win_focused = true;
+        memset(keys_down, 0, sizeof keys_down);
+        g_settings.disable_keyboard = false;
+        e.type = SDL_EVENT_KEY_DOWN; e.key.scancode = SDL_SCANCODE_W;
+        input_handle_event(&e);
+        assert(key_ly > 0);
+        g_settings.disable_keyboard = true;
+        recompute_keyboard();
+        assert(key_buttons == 0 && key_lx == 0 && key_ly == 0);
+        e.type = SDL_EVENT_KEY_DOWN; e.key.scancode = SDL_SCANCODE_SPACE;
+        input_handle_event(&e);
+        assert(key_buttons == 0 && key_ly == 0 && !(input_buttons_now() & (1ull << BTN_X)));
+        e.type = SDL_EVENT_KEY_UP; e.key.scancode = SDL_SCANCODE_SPACE; input_handle_event(&e);
+        e.type = SDL_EVENT_KEY_UP; e.key.scancode = SDL_SCANCODE_W; input_handle_event(&e);
+        g_settings.disable_keyboard = false;
+        e.type = SDL_EVENT_KEY_DOWN; e.key.scancode = SDL_SCANCODE_SPACE;
+        input_handle_event(&e);
+        assert(input_buttons_now() & (1ull << BTN_X));
+        e.type = SDL_EVENT_KEY_UP; e.key.scancode = SDL_SCANCODE_SPACE; input_handle_event(&e);
+        host_test = prev_host_test; win_focused = prev_focus;
+        puts("PASS: disable_keyboard ignores gameplay keyboard inputs and restores cleanly");
     }
 }
 

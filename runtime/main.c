@@ -371,6 +371,16 @@ void launcher_run(const char *root, int mode);
 bool launcher_game_ready(const char *root);
 int launcher_prepare(const char *root, const char *src);  // --prepare --game <folder>: the setup, without a window
 bool launcher_config_key_held(void);  // (macOS: Option held while the app opens)
+// The start's steps before a window, in the log (#1281: a start that stayed without a window logged nothing after the
+// settings): the step it is in, and how long the one before took.
+static void start_step(const char *what) {
+    static uint64_t t;
+    uint64_t now = plat_now_ns();
+    if (t) LOG("[start] %s (the step before: %llu ms)\n", what, (unsigned long long)((now - t) / 1000000));
+    else LOG("[start] %s\n", what);
+    t = now;
+}
+
 int main(int argc, char **argv) {
     // SW Update asks this of a version it has just installed: getting here means every DLL loaded
     for (int i = 1; i < argc; i++)
@@ -403,6 +413,12 @@ int main(int argc, char **argv) {
     extern const char *rt_product(void);  // (runtime/ui/launcher.mm: BOTW VR's version in a VR build)
     extern const char *rt_version(void);
     fprintf(stderr, "[savagewind] %s (%s)\n", rt_product(), SW_SOURCE);
+#ifdef _WIN32
+    // A crash's report from the start, not from the game's: setup and the start screen crashed in drivers (Intel's,
+    // #1502) with nothing in the log to say where (kernel.c installs it again, a no-op)
+    extern void crash_handler_install(void);
+    crash_handler_install();
+#endif
     if (cli_applies_launch_options(cmd)) launch_flags_boot(argc, argv);  // the saved launch options (runtime/launch_flags.h): in the environment before anything reads it
     // -dev (or --dev; a Steam launch option too): the console's developer commands and cheats, as SAVAGEWIND_DEV=1
     for (int i = 1; i < argc; i++)
@@ -528,13 +544,16 @@ int main(int argc, char **argv) {
     (void)precompile_if_needed;
     (void)seed_out;
 #endif
+    start_step("achievements");
     ach_start();  // achievements: watches the save folder (runtime/achievements.h)
-    // A plain start goes straight into the game once its files and game code are ready. Linux desktop starts also offer
-    // the configuration screen first, unless that is turned off in Settings.
+    // A plain start goes straight into the game once the game files are set up and the game code built from them
+    // matches this build; the start screen only when there is something to set up, or when asked for.
+    start_step("checking the game files");
     int mode = config ? LAUNCHER_CONFIG : skip_launcher || launcher_game_ready(root) ? LAUNCHER_NONE : LAUNCHER_SETUP;
     // A release (runtime/post_update.h): the first start of a new version finishes setting it up first (the shader caches
     // go now, before Vulkan opens them), and a plain start opens Savage Wind Configuration, where updates are offered.
     if (!skip_launcher && !getenv("SAVAGEWIND_HIDDEN")) {
+        start_step("the update check of this version");
         bool new_version = post_update_pending(rt_version());
         if (new_version) post_update_reset_shaders(rt_version());
         else post_update_tidy(rt_version());
@@ -558,6 +577,7 @@ int main(int argc, char **argv) {
     if (mode == LAUNCHER_NONE && !skip_launcher && !getenv("SAVAGEWIND_HIDDEN") && g_settings.precompile_shaders &&
         shader_precompile_available()) {
         extern void ui_window_init_hidden(void);
+        start_step("the shader precompile check");
         ui_window_init_hidden();  // (the status needs the device: the GPU and driver the libraries were made for)
         int pst = shader_precompile_status(NULL, NULL, 0);
         if (pst != 1) {
@@ -580,10 +600,20 @@ int main(int argc, char **argv) {
         ui_window_init_hidden();
     }
 #endif
+    start_step(mode == LAUNCHER_NONE ? "the game" : "Savage Wind Configuration");
     for (;;) {
         if (mode != LAUNCHER_NONE) {
             launcher_run(root, mode);
             launch_flags_play(root);  // changed launch options: restart straight into the game with them
+#ifndef SW_METAL
+            // Ray tracing changed on the start screen: its window made the device, with the rows as they were then,
+            // so the game would run without the change until the next start (#1363). Started again, it has them.
+            extern bool rtr_restart_needed(void);
+            if (rtr_restart_needed()) {
+                settings_save();
+                launch_play_restart(root, "ray tracing changed");
+            }
+#endif
         }
         // The game holds the lock on its save folder while it runs, so the Saves tab of another Savage Wind refuses to
         // swap or copy saves under it. Not getting it (somebody else has it, or no lock file can be made) never stops
@@ -594,6 +624,7 @@ int main(int argc, char **argv) {
         { extern void save_backup_at_start(void); save_backup_at_start(); }
         if (sc_lock_take(sp_session_save_dir(), &save_lock) == SC_LOCK_BUSY)
             fprintf(stderr, "[saves] another Savage Wind is running with this save folder; saving from both can overwrite saves\n");
+        { extern void fs_manual_history_start(bool); fs_manual_history_start(save_lock != NULL); }
 #ifndef SW_METAL
         // the start screen's picture, moving, until the game's title screen is up (vulkan/device.c; a window made
         // already: Windows, or back from the start screen)

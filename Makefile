@@ -221,6 +221,19 @@ ifeq ($(VR)$(VR_MAKER),11)
 EXE      := $(B)/savagewind-vr-runtime.exe
 endif
 endif
+# NIGHTLY: a nightly build (.github/workflows/nightly.yml sets it to the build's UTC time, YYYYMMDDHHMM). The version
+# becomes <version>-nightly.<NIGHTLY> (title screen, the log's first line, the release files' names) and SW Update
+# follows the rolling "nightly" release, checked with the nightly key (runtime/platform/sw_update_key.h). Empty: a
+# normal build. $(B)/nightly_id follows it, so the objects that read it are rebuilt when it changes.
+NIGHTLY  ?=
+ifneq ($(NIGHTLY),)
+ifeq ($(shell echo '$(NIGHTLY)' | grep -xE '[0-9]{12}'),)
+$(error NIGHTLY is the build's UTC time as YYYYMMDDHHMM, not "$(NIGHTLY)")
+endif
+endif
+NIGHTLY_FLAGS := $(if $(NIGHTLY),-DSW_NIGHTLY='"$(NIGHTLY)"')
+$(shell mkdir -p $(B) && [ -f $(B)/nightly_id ] && [ "$$(cat $(B)/nightly_id)" = '$(NIGHTLY)' ] || echo '$(NIGHTLY)' > $(B)/nightly_id)
+
 RT_OBJ   := $(patsubst runtime/%.c,$(B)/rt/%.o,$(RT_SRC))
 RTFLAGS  := -O2 -g -fno-strict-aliasing -Wall -Wno-unused-function -Iruntime -Iruntime/nvn -isystem third_party -isystem third_party/stb $(DEPINC) $(OSFLAGS)
 ifeq ($(VR),1)
@@ -313,6 +326,9 @@ $(B)/rt/nvn/maxwell/translate.o $(B)/rt/nvn/vulkan/spirv.o: $(SHADER_IDS)
 $(B)/rt/nvn/maxwell/translate.o $(B)/rt/nvn/vulkan/spirv.o: RTFLAGS += -include $(SHADER_IDS)
 $(B)/rt/main.o: $(B)/source_id
 $(B)/rt/main.o: RTFLAGS += -DSW_SOURCE='"$(SW_SOURCE)"'
+$(B)/rt/ui/launcher.o $(B)/rt/update_appimage.o: $(B)/nightly_id
+$(B)/rt/ui/launcher.o: CXXFLAGS += $(NIGHTLY_FLAGS)
+$(B)/rt/update_appimage.o: RTFLAGS += $(NIGHTLY_FLAGS)
 $(B)/rt/gamelib.o: $(GAMELIB_SRCS) Makefile
 $(B)/rt/gamelib.o: RTFLAGS += -DGAMELIB_ID='"$(GAMELIB_ID)"' $(GAMELIB_TARGETS)
 # the start screen's build of it (runtime/gamebuild.c) uses the same flags
@@ -340,6 +356,13 @@ $(B)/inc/smaa_hlsl.inc: third_party/smaa/SMAA.hlsl
 	@mkdir -p $(dir $@)
 	LC_ALL=C tr -d '\r' < $< | LC_ALL=C tr '\200-\377' '?' | sed -e 's/\\/\\\\/g' -e 's/"/\\"/g' -e 's/^/"/' -e 's/$$/\\n"/' > $@
 $(B)/rt/nvn/smaa_data.o: $(B)/inc/smaa_hlsl.inc
+
+# The game files' sizes and CRC-32s (tools/game_file_hashes.py: hashes only) as C bytes for runtime/game_file_check.c
+$(B)/inc/game_files_%.inc: runtime/data/game_files_%.bin
+	@mkdir -p $(dir $@)
+	od -An -v -tx1 $< | sed -e 's/^ *//' -e 's/  */,0x/g' -e 's/^/0x/' -e 's/$$/,/' > $@
+$(B)/rt/game_file_check.o: $(B)/inc/game_files_1.9.0.inc
+$(B)/rt/game_file_check.o: RTFLAGS += -I$(B)/inc
 $(B)/rt/nvn/smaa_data.o: RTFLAGS += -I$(B)/inc -Ithird_party/smaa/Textures
 
 $(B)/rt/%.o: runtime/%.cpp $(RT_HDRS)
@@ -390,13 +413,6 @@ gen:  # every module of the exefs, at the addresses tools/layout.py gives them
 
 gen-objs: $(GEN_OBJ)
 
-# Discord Rich Presence's place names: the game's own text, written from your extracted/ and never committed
-ifneq ($(wildcard extracted/romfs/Pack/Bootup.pack),)
-PLACE_PY := $(firstword $(PY) python3)
-runtime/game_place_table.inc: tools/gen_place_table.py
-	$(PLACE_PY) tools/gen_place_table.py extracted/romfs/Pack $@
-$(B)/rt/game_place.o: runtime/game_place_table.inc
-endif
 
 # Runtime objects only (no generated code, no link): quick compile check
 runtime-objs: $(RT_OBJ) $(BACKEND_OBJ) $(UI_OBJ)
@@ -416,16 +432,16 @@ SW_UPDATE_LIBS := -static -fuse-ld=lld -municode -Wl,--subsystem,windows -lwinht
 $(B)/rt/platform/sw_update_rc.o: runtime/platform/sw_update.rc runtime/platform/sw_update.manifest docs/icon/icon.ico
 	@mkdir -p $(dir $@)
 	$(WINDRES) -I docs/icon -I runtime/platform -O coff $< -o $@
-$(B)/rt/platform/windows_update.o: runtime/platform/windows_update.c runtime/update_core.h runtime/platform/sw_update_key.h
+$(B)/rt/platform/windows_update.o: runtime/platform/windows_update.c runtime/update_core.h runtime/platform/sw_update_key.h $(B)/nightly_id
 	@mkdir -p $(dir $@)
-	$(CC) -O2 -Wall -Ithird_party/stb -c $< -o $@
+	$(CC) -O2 -Wall -Ithird_party/stb $(NIGHTLY_FLAGS) -c $< -o $@
 $(B)/rt/platform/sw_update_core.o: runtime/update_core.c runtime/update_core.h
 	@mkdir -p $(dir $@)
 	$(CC) -O2 -Wall -c $< -o $@
 $(B)/sw-update.exe: $(B)/rt/platform/windows_update.o $(B)/rt/platform/sw_update_core.o $(B)/rt/platform/sw_update_rc.o
 	$(CC) -o $@ $^ $(SW_UPDATE_LIBS)
 
-VERSION  := $(shell sed -n 's/^\#define SAVAGEWIND_VERSION "\(.*\)"/\1/p' runtime/ui/launcher.mm)
+VERSION  := $(shell sed -n 's/^\#define SAVAGEWIND_VERSION "\(.*\)"/\1/p' runtime/ui/launcher.mm)$(if $(NIGHTLY),-nightly.$(NIGHTLY))
 # BOTW VR (VR=1) has its own version, runtime/vr/botwvr_version.h: <phase>-<release> ("alpha-2026.11.26.2")
 ifeq ($(VR),1)
 VERSION  := $(shell sed -n 's/^\#define BOTWVR_PHASE "\(.*\)"/\1/p' runtime/vr/botwvr_version.h)-$(shell sed -n 's/^\#define BOTWVR_RELEASE "\(.*\)"/\1/p' runtime/vr/botwvr_version.h)
@@ -615,9 +631,16 @@ $(B)/test_pc_settings: tests/test_pc_settings.c runtime/settings.c runtime/setti
 	@mkdir -p $(dir $@)
 	$(CC) -O1 -DSDL_STATIC_LIB $(OSFLAGS) $(DEPINC) -Iruntime -o $@ $< -lSDL3 -lm
 
-$(B)/test_game_place: tests/test_game_place.c runtime/game_place.c runtime/game_place.h runtime/game_place_table.inc
+# Discord Rich Presence's place names, read from the player's own game files (make test-game-place ROMFS=...)
+$(B)/test_game_place: tests/test_game_place.c runtime/game_place.c runtime/game_place.h runtime/services/formats.c                       runtime/services/archive.c $(RT_HDRS)
 	@mkdir -p $(dir $@)
-	$(CC) -O1 -Iruntime -o $@ $<
+	$(CC) -O1 -Iruntime -o $@ $(filter %.c,$^)
+
+test-game-place: $(B)/test_game_place
+	@test -n "$(ROMFS)" || { echo 'Set ROMFS to your own extracted game RomFS directory.'; exit 2; }
+	$(B)/test_game_place "$(ROMFS)"
+
+.PHONY: test-game-place
 
 # Cheats > Collectible hints on the map: the table built from the player's own game files, the same as
 # tools/gen_collectibles.py builds it. The player supplies RomFS locally; nothing of it is distributed.
@@ -678,6 +701,15 @@ test-window-size: $(B)/test_window_size
 	$(B)/test_window_size
 
 .PHONY: test-window-size
+
+$(B)/test_sheikah_cursor: tests/test_sheikah_cursor.c runtime/sheikah_cursor.c runtime/sheikah_cursor.h $(RT_HDRS)
+	@mkdir -p $(B)
+	$(CC) -O1 -DSDL_STATIC_LIB $(OSFLAGS) $(DEPINC) -Iruntime -o $@ tests/test_sheikah_cursor.c runtime/sheikah_cursor.c -lSDL3 -lpthread -lm
+
+test-sheikah-cursor: $(B)/test_sheikah_cursor
+	$(B)/test_sheikah_cursor
+
+.PHONY: test-sheikah-cursor
 
 $(B)/test_vibration: tools/test_vibration.c runtime/hle/vibration.c runtime/vibration.h runtime/settings.h runtime/services/hid_set.c
 	@mkdir -p $(B)
@@ -777,9 +809,9 @@ test-swkbd: $(B)/test_swkbd
 
 # The Wii U / Cemu save importer against tools/botw_save_convert.py: both convert synthetic saves and every output file
 # is compared (no game files needed). With your own: python3 tools/test_save_convert.py --src <profile> --bootup <pack>
-$(B)/test_save_convert: tools/test_save_convert.c runtime/services/save_convert.c runtime/services/save_convert.h runtime/services/archive.c runtime/services/archive.h
+$(B)/test_save_convert: tools/test_save_convert.c runtime/services/save_convert.c runtime/services/save_convert.h runtime/services/archive.c runtime/services/archive.h runtime/update_crypto.c runtime/update_crypto.h runtime/services/formats.c runtime/services/msbt.h
 	@mkdir -p $(B)
-	$(CC) -O1 -std=gnu11 -D_FILE_OFFSET_BITS=64 -Iruntime -o $@ tools/test_save_convert.c runtime/services/archive.c
+	$(CC) -O1 -std=gnu11 -D_FILE_OFFSET_BITS=64 -Iruntime -o $@ tools/test_save_convert.c runtime/services/archive.c runtime/update_crypto.c runtime/services/formats.c
 
 test-save-convert: $(B)/test_save_convert
 	python3 tools/test_save_convert.py --exe $(B)/test_save_convert
@@ -788,9 +820,9 @@ test-save-convert: $(B)/test_save_convert
 
 # Save profiles (runtime/services/save_profiles.c): names, create / copy / rename / delete, the active profile and the
 # legacy `save` folder, on tiny fake folders in a temporary directory (no game files, no real saves)
-$(B)/test_save_profiles: tools/test_save_profiles.c runtime/services/save_profiles.c runtime/services/save_profiles.h runtime/services/save_convert.c runtime/services/save_convert.h runtime/services/archive.c runtime/services/archive.h
+$(B)/test_save_profiles: tools/test_save_profiles.c runtime/services/save_profiles.c runtime/services/save_profiles.h runtime/services/save_convert.c runtime/services/save_convert.h runtime/services/archive.c runtime/services/archive.h runtime/update_crypto.c runtime/update_crypto.h runtime/services/formats.c runtime/services/msbt.h
 	@mkdir -p $(B)
-	$(CC) -O1 -Wall -std=gnu11 -D_FILE_OFFSET_BITS=64 -Iruntime -o $@ tools/test_save_profiles.c runtime/services/save_profiles.c runtime/services/save_convert.c runtime/services/archive.c
+	$(CC) -O1 -Wall -std=gnu11 -D_FILE_OFFSET_BITS=64 -Iruntime -o $@ tools/test_save_profiles.c runtime/services/save_profiles.c runtime/services/save_convert.c runtime/services/archive.c runtime/update_crypto.c runtime/services/formats.c
 
 test-save-profiles: $(B)/test_save_profiles
 	$(B)/test_save_profiles
@@ -847,6 +879,14 @@ $(B)/test_dlc_check: tools/test_dlc_check.c runtime/dlc_check.c runtime/dlc_chec
 
 test-dlc-check: $(B)/test_dlc_check
 	$(B)/test_dlc_check
+
+# runtime/game_file_check.c: the built-in table of the game files' sizes and CRC-32s, and the check's verdicts
+.PHONY: test-game-file-check
+$(B)/test_game_file_check: tools/test_game_file_check.c runtime/game_file_check.c runtime/game_file_check.h $(B)/inc/game_files_1.9.0.inc
+	@mkdir -p $(dir $@)
+	$(CC) -O1 -std=gnu11 -Wall -Wextra -Werror $(OSFLAGS) -Iruntime -I$(B)/inc -o $@ tools/test_game_file_check.c runtime/game_file_check.c -lz -lpthread
+test-game-file-check: $(B)/test_game_file_check
+	cd $(B) && ./test_game_file_check
 
 .PHONY: test-game-file-size test-file-size-cache test-dlc-check
 
@@ -939,6 +979,16 @@ test-bloom-scale: $(B)/test_bloom_scale
 	$(B)/test_bloom_scale
 
 .PHONY: test-bloom-scale
+
+# Linux / Gamescope HDR10 session policy, WSI env classification, and swapchain format preference.
+$(B)/test_hdr_session: tests/test_hdr_session.c runtime/nvn/vulkan/hdr_session.h
+	@mkdir -p $(B)
+	$(CC) -O1 -Wall -Wextra -Werror $(DEPINC) -o $@ $<
+
+test-hdr-session: $(B)/test_hdr_session
+	$(B)/test_hdr_session
+
+.PHONY: test-hdr-session
 
 # Both patched glide sites call one helper (runtime/hle/framepace.c): compile its exact source with the synthetic
 # fixtures of tests/test_glide_both.c. Run once per option state: the helper caches the option on first call.

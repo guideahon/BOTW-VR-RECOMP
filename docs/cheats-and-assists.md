@@ -39,6 +39,7 @@ your settings.
 |---|---|
 | God mode | Link takes no damage. |
 | One-hit kill | Enemies go down in one hit. |
+| Enemy HP on screen | The exact HP of the enemies you fight, even without the Champion's Tunic. |
 | Silent Link | Link stays quiet, so enemies do not hear him. |
 | Unlock champion abilities | The four champion abilities are usable anywhere from the start of the game, in shrines and in the Trial of the Sword too; the pause menu cannot switch them off. |
 | Damage taken | How much damage Link takes: 25% to 400%. 100% is the game's own. |
@@ -46,6 +47,18 @@ your settings.
 | Weapon wear | How fast weapons, bows and shields wear out: Fairy (never), Peter Pan (0.5x), Hylian (1x, the game's own), Hero (1.5x), Master (2x), Legend (2.5x), Dude, are you ok? (3x). |
 | Infinite arrows | Shooting a bow uses up no arrows. You still need one arrow to shoot. |
 | Infinite stamina | The stamina wheel never runs out. |
+| Cooking great success | Every dish cooked at a cooking pot is a great success, with its bonus effect. |
+
+## Weather in Gameplay
+
+**Rain frequency**, **Thunderstorm frequency**, and **Rain intensity** are under **Gameplay**, beside
+**Day/night cycle length**. Changing an option re-rolls the current and upcoming forecasts when play resumes.
+The game uses its usual weather transitions. Scripted and fixed weather take priority.
+
+Rain and thunderstorm frequency each offer **Normal**, **Less**, **More**, **Never**, and **Always**.
+These choices apply where that weather normally occurs. Thunderstorms have their own setting and can
+still bring rain when Rain frequency is set to Never. Rain intensity shifts the mix between ordinary
+rain and heavy rain without changing the chance of a thunderstorm.
 
 ## Cheats tab
 
@@ -157,7 +170,9 @@ It reads dumps of your own amiibo figures. Savage Wind does not include any amii
    filter help with a big collection. The figure you pick stays on the reader until you pick another one or **None**.
 5. In the game, use the amiibo rune as usual. The game finds the figure on the reader.
 
-The game's own limits apply: each figure gives its rewards once a day.
+The game's own limits apply: each figure gives its rewards once a day. To scan the same figure as many times as you
+like in one day, turn on **Unlimited amiibo usage** in the amiibo tab. The figure keeps its own serial number, so a
+figure that gave you Epona still won't give her twice.
 
 ## Keep a separate save for cheats
 

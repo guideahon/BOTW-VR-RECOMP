@@ -28,10 +28,10 @@ image() {  # arch -> tag (built once, then cached by the container engine)
     fi
     echo "localhost/savagewind-build:$1"
 }
-run() {  # image, command...: the checkout mounted at /src
+run() {  # image, command...: the checkout mounted at /src (label=disable: SELinux hosts such as Fedora/Bazzite without relabelling the tree)
     local img=$1; shift
     if [ "$ENGINE" = podman ]; then
-        "$ENGINE_BIN" run --rm --arch "${img##*:}" -v "$PWD:/src" -w /src -e SYSROOT=/src/build/linux/aarch64/sysroot -e VR="${VR:-0}" "$img" "$@"
+        "$ENGINE_BIN" run --rm --security-opt label=disable --arch "${img##*:}" -v "$PWD:/src" -w /src -e SYSROOT=/src/build/linux/aarch64/sysroot -e VR="${VR:-0}" -e NIGHTLY="${NIGHTLY:-}" "$img" "$@"
     else
         "$ENGINE_BIN" run --rm --platform "linux/${img##*:}" -v "$PWD:/src" -w /src -e GIT_CONFIG_COUNT=1 -e GIT_CONFIG_KEY_0=safe.directory -e GIT_CONFIG_VALUE_0=/src -e SYSROOT=/src/build/linux/aarch64/sysroot -e VR="${VR:-0}" "$img" "$@"
     fi

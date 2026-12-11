@@ -12,3 +12,6 @@ contact_links:
   - name: Savage Wind's FAQ (game files, install, logs)
     url: https://github.com/guideahon/BOTW-VR-RECOMP/blob/main/docs/FAQ.md
     about: Problems with the game files, the PC Maker or the install that are not about VR.
+  - name: A problem that only happens with a mod?
+    url: https://github.com/Revivedx/SWMMPlus/issues
+    about: "Turn your mods off in SWMM+ or the Mods tab first. If the problem goes away, report it on SWMM+'s issues, naming the mod."

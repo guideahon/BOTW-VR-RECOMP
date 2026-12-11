@@ -106,7 +106,10 @@ const BenchRouteInfo *bench_route_info(int i);
 
 bool bench_start(const BenchConfig *cfg);
 void bench_cancel(void);
+bool bench_waiting_for_play(void);  // started from the pause menu: runs once it closes (#1330)
 bool bench_active(void);
+// A write to the save folder happens now: true when it belongs to a save the benchmark caused (drop it)
+bool bench_drops_save(void);
 bool bench_hud_visible(void);
 void bench_snapshot(BenchSnapshot *out);
 void bench_frame(uint64_t frame);
