@@ -5,6 +5,22 @@
 What was done, how it was tested and what is left, newest first. Settings and tests: [../VR.md](../VR.md); reverse
 engineering: [re-notes.md](re-notes.md); the state of every feature: [FEATURES.md](FEATURES.md).
 
+## 2026-12-11 (Link's head keeps its shadow in first person, B08)
+
+- **Found on the Switch** (the control's `mem` commands, fake_xr): the object `vr_skel_calc` gets for Link is the game's
+  model unit (a vtable; the FMDL at +0xe0); its draw shapes, one per material, are at +0x20 (count at +0x10), each with
+  its material wrapper at +0x28 (FMAT at +0x10, the name at FMAT+0x10). Link's: Belt_A, Belt_C, Earring, Eyeball_L,
+  Eyeball_R, Eyelashes, Face, Head, Lower_Skin, Underwear, Upper_Skin. The unit's +0x58 holds the materials' view options
+  (11 x 2 views, 12 bytes each, bit 0 the main pass, as BetterVR's Wii U layout), but clearing them changed nothing on
+  its own; a shape's bytes at +0x30 and +0x33 are its two views' draw switches: zeroed, the shape is not drawn and Link's
+  shadow still has it (the shadow goes another way).
+- **Now:** in first person the face, head (hair), eyeballs and eyelashes are switched out (a head armor: every shape),
+  instead of squeezing the head's bones, which took the shadow too; third person puts them back
+  (`head_by_materials`; `SAVAGEWIND_VR_HEAD_SHADOW=0`: the bones squeezed). `vr` head_shapes_hidden counts them.
+- **Test** `tools/vr/test_vr_head_shadow.py` (case `head-shadow`): looking down at noon, the picture under the eye like
+  the squeezed run (5.4 against 29.7 with the head shown) and more shadow ahead than squeezed (20.4% against 17.3%).
+  Third person, climbing, walking, attacks and moving hands still pass.
+
 ## 2026-12-11 (spectator view; sun shadows once a pair and Multiview looked into)
 
 - **Spectator view (O08):** Options > VR > Spectator view (`vr_spectator`, `SAVAGEWIND_VR_SPECTATOR`; off by default):

@@ -7,6 +7,23 @@ en [../VR.md](../VR.md) (variables, tests) y la ingeniería inversa en [re-notes
 probar con el visor puesto, en [CHECKLIST.es.md](CHECKLIST.es.md); el estado de cada feature, en
 [FEATURES.es.md](FEATURES.es.md).
 
+## 2026-12-11 (la cabeza de Link conserva su sombra en primera persona, B08)
+
+- **Encontrado en la Switch** (los comandos `mem` del control, fake_xr): el objeto que recibe `vr_skel_calc` para Link
+  es la unidad de modelo del juego (vtable; el FMDL en +0xe0); sus formas de dibujo, una por material, están en +0x20
+  (cantidad en +0x10), cada una con su envoltorio de material en +0x28 (FMAT en +0x10, el nombre en FMAT+0x10). Las de
+  Link: Belt_A, Belt_C, Earring, Eyeball_L, Eyeball_R, Eyelashes, Face, Head, Lower_Skin, Underwear, Upper_Skin. El +0x58
+  de la unidad tiene las opciones de vista de los materiales (11 x 2 vistas, 12 bytes cada una, bit 0 la pasada
+  principal, como el layout de Wii U de BetterVR), pero limpiarlas no cambió nada por sí solo; los bytes +0x30 y +0x33
+  de una forma son los interruptores de dibujo de sus dos vistas: en cero, la forma no se dibuja y la sombra de Link la
+  sigue teniendo (la sombra va por otro lado).
+- **Ahora:** en primera persona la cara, la cabeza (el pelo), los ojos y las pestañas se apagan (un casco: todas sus
+  formas), en vez de aplastar los huesos de la cabeza, que se llevaba también la sombra; la tercera persona los
+  devuelve (`head_by_materials`; `SAVAGEWIND_VR_HEAD_SHADOW=0`: los huesos aplastados). `vr` head_shapes_hidden los cuenta.
+- **Test** `tools/vr/test_vr_head_shadow.py` (caso `head-shadow`): mirando abajo al mediodía, la imagen bajo el ojo como
+  la de huesos aplastados (5,4 contra 29,7 con la cabeza visible) y más sombra adelante que aplastada (20,4% contra
+  17,3%). Tercera persona, escalar, caminar, ataques y manos en movimiento siguen pasando.
+
 ## 2026-12-11 (vista de espectador; sombras una vez por par y Multiview investigados)
 
 - **Vista de espectador (O08):** Opciones > VR > Vista de espectador (`vr_spectator`, `SAVAGEWIND_VR_SPECTATOR`; apagada

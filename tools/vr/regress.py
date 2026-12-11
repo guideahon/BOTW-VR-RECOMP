@@ -68,6 +68,9 @@ CASES = [
                                                  '--out', '{out}']),
     ('ride-swim', False, 'riding a horse (mount, walk, spur, brake) and swimming in VR (I05, I06; no bug yet; ~20 min)',
      [PY, 'tools/vr/test_vr_ride_swim.py', '--save', '{save}']),
+    ('head-shadow', True, 'first person: Link\'s head hidden from the eyes by squeezing its bones took its shadow too; '
+     'now its materials leave the views and the shadow keeps the head (B08, 2026-12-11)',
+     [PY, 'tools/vr/test_vr_head_shadow.py', '--exe', '{exe}', '--save', '{save}', '--out', '{out}']),
     ('video-settings', True, 'Video settings in the headset: Render scale, Snapdragon GSR and the graphics presets '
      'taken live in both eyes (V09, V17, S02; no bug yet, the rows had no automated check)',
      [PY, 'tools/vr/test_vr_video.py', '--exe', '{exe}', '--save', '{save}', '--out', '{out}']),

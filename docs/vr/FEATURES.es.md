@@ -13,7 +13,7 @@ In English: [FEATURES.md](FEATURES.md).
   captura de la ventana del juego y el `savagewind.log` si podés.
 - **Origen**: BVR de BetterVR, Mod propio de este mod, SW de Savage Wind.
 
-Resumen: 205 features; implementadas 184, validadas por IA 168, validadas por humano 4, fallando en el visor 1.
+Resumen: 205 features; implementadas 185, validadas por IA 169, validadas por humano 4, fallando en el visor 1.
 
 ## V. Visor e imagen
 
@@ -71,7 +71,7 @@ Resumen: 205 features; implementadas 184, validadas por IA 168, validadas por hu
 | B05 | Marcadores de los controles en menús y tercera persona | Mod | ✅ | ✅ | ⬜ | En un menú: un disco celeste en cada mano. Opciones > VR > Mostrar los controles |
 | B06 | Lo que Link tiene en la mano se lee del juego | Mod | ✅ | ✅ | ⬜ | Equipar espada, arco, escudo: los gestos saben qué tenés |
 | B07 | Antorchas, brazos de bokoblin y ramas como armas | BVR | ✅ | ⬜ | ⬜ | Agarrar una antorcha o un brazo de bokoblin: se usa como espada |
-| B08 | La cabeza de Link conserva su sombra en primera persona | BVR | ❌ | ⬜ | ⬜ | No hecho: la cabeza oculta no tiene sombra |
+| B08 | La cabeza de Link oculta para los ojos en primera persona pero no para el sol: su sombra conserva la cabeza (los materiales de la cabeza fuera de las vistas, como el HeadVisibility de BetterVR; test_vr_head_shadow.py) | BVR | ✅ | ✅ | ⬜ | Parate al sol en primera persona y mirá tu sombra: tiene cabeza; mirá hacia abajo: ni pelo ni cara bajo el ojo |
 | B09 | Link y su arma no se vuelven transparentes con la cámara cerca | BVR | ➖ | ✅ | ⬜ | No hace falta: en las capturas de primera persona manos y armas se ven sólidas |
 | B10 | Poses naturales de los brazos al mover y girar las manos (codo, hombro, giro del antebrazo) | Mod | ✅ | ✅ | ⬜ | Mover las manos, subirlas sobre la cabeza, girar las palmas arriba y abajo: codos y hombros naturales, nada salta (SAVAGEWIND_VR_ARM_RIG=0: el rig anterior, para comparar) |
 | B11 | Las manos y brazos de Link a la profundidad correcta en los dos ojos al girar (el esqueleto del cuadro derecho con el ancla del par) | Mod | ✅ | ✅ | ⬜ | Con las manos adelante, girar con el stick: las manos se ven de a una, ni cruzadas ni dobles |

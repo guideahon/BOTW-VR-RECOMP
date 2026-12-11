@@ -717,6 +717,85 @@ static void hide_head(uint64_t world, const skel_info *s, bool every) {
         if (every || (s->part[i] & 0x07) == PART_HEAD) squeeze(bone_m(world, i));
 }
 
+// B08, the head hidden from the eyes but not from the sun (BetterVR's HeadVisibility: the head's materials out of the
+// camera's passes, its shadow kept). Squeezing the head's bones (hide_head) took its shadow away too. The model unit
+// (the object vr_skel_calc gets: vtable, the FMDL at +0xe0) holds its draw shapes, one per material: the count at +0x10,
+// the array at +0x20; a shape's material wrapper at +0x28 points (+0x10) at its FMAT, whose name is at FMAT+0x10 (a
+// 2-byte length first). A shape's bytes at +0x30 and +0x33 are its two views' draw switches: both 0, the shape is not
+// drawn in the views, while Link's shadow still has his head (fake_xr, 2026-12-11; the materials' view options at the
+// unit's +0x58, as BetterVR writes them on the Wii U, changed nothing on their own). Link's own: the face, the head (the
+// hair), the eyeballs and the eyelashes; a head armor's: every shape. Put back when the head is shown again.
+// SAVAGEWIND_VR_HEAD_SHADOW=0: the bones squeezed, as before.
+#define HEAD_UNITS 8
+#define HEAD_SHAPES 32
+static struct {
+    uint64_t unit, shape[HEAD_SHAPES];
+    uint8_t b0[HEAD_SHAPES], b3[HEAD_SHAPES];
+    int n;
+    bool hidden;
+} head_units[HEAD_UNITS];
+static uint64_t head_shapes_hidden;
+
+static const char *shape_material(uint64_t shape) {
+    uint64_t fm = rd64(rd64(shape + 0x28) + 0x10);
+    if (!GUEST_OK(fm) || memcmp((const void *)(uintptr_t)fm, "FMAT", 4)) return NULL;
+    uint64_t str = rd64(fm + 0x10);
+    return GUEST_OK(str) ? (const char *)(uintptr_t)(str + 2) : NULL;
+}
+static bool head_material(const char *m) {
+    return !strcmp(m, "Mt_Face") || !strcmp(m, "Mt_Head") || !strcmp(m, "Mt_Eyeball_L") || !strcmp(m, "Mt_Eyeball_R") ||
+           !strcmp(m, "Mt_Eyelashes");
+}
+// true when the unit's head shapes were found (hidden or shown again as asked)
+static bool head_by_materials(uint64_t unit, bool hide, bool every) {
+    static int on = -1;
+    if (on < 0) on = !(getenv("SAVAGEWIND_VR_HEAD_SHADOW") && *getenv("SAVAGEWIND_VR_HEAD_SHADOW") == '0');
+    if (!on || !GUEST_OK(unit)) return false;
+    int slot = -1, free_slot = -1;
+    for (int i = 0; i < HEAD_UNITS; i++) {
+        if (head_units[i].unit == unit) slot = i;
+        else if (!head_units[i].unit && free_slot < 0) free_slot = i;
+    }
+    if (!hide) {   // (shown again: what was switched off, back as it was)
+        if (slot < 0 || !head_units[slot].hidden) return slot >= 0;
+        for (int i = 0; i < head_units[slot].n; i++) {
+            uint8_t *b = (uint8_t *)(uintptr_t)(head_units[slot].shape[i] + 0x30);
+            if (!GUEST_OK(head_units[slot].shape[i]) || !shape_material(head_units[slot].shape[i])) continue;
+            b[0] = head_units[slot].b0[i], b[3] = head_units[slot].b3[i];
+        }
+        head_units[slot].hidden = false;
+        return true;
+    }
+    uint32_t n = *(const uint16_t *)(uintptr_t)(unit + 0x10);
+    uint64_t arr = rd64(unit + 0x20);
+    if (!n || n > 64 || !GUEST_OK(arr)) return false;
+    if (slot < 0) {
+        if (free_slot < 0) free_slot = (int)(head_shapes_hidden % HEAD_UNITS);   // (full: the oldest one, roughly)
+        slot = free_slot;
+        memset(&head_units[slot], 0, sizeof head_units[slot]);
+        head_units[slot].unit = unit;
+    }
+    int found = 0;
+    for (uint32_t i = 0; i < n; i++) {
+        uint64_t sh = rd64(arr + 8ull * i);
+        const char *m = GUEST_OK(sh) ? shape_material(sh) : NULL;
+        if (!m || (!every && !head_material(m))) continue;
+        found++;
+        uint8_t *b = (uint8_t *)(uintptr_t)(sh + 0x30);
+        int j = 0;
+        while (j < head_units[slot].n && head_units[slot].shape[j] != sh) j++;
+        if (j == head_units[slot].n) {   // (first time: what the game had, to put back)
+            if (j >= HEAD_SHAPES) continue;
+            head_units[slot].shape[j] = sh, head_units[slot].b0[j] = b[0], head_units[slot].b3[j] = b[3];
+            head_units[slot].n++;
+        }
+        if (b[0] || b[3]) b[0] = b[3] = 0, head_shapes_hidden++;
+    }
+    head_units[slot].hidden = found > 0;
+    return found > 0;
+}
+uint64_t vr_head_shapes_hidden(void) { return head_shapes_hidden; }
+
 static void skel_calc(uint64_t model);
 static int pair_pose(uint64_t model);
 static void trace_model(uint64_t model, int pp);
@@ -913,8 +992,13 @@ static void skel_calc(uint64_t model) {
             }
         }
         if (hide) {
-            hide_head(world, s, false);
-            if (!k.said_head) LOG("[vr] Link's head hidden (first person)\n"), k.said_head = true;
+            bool mats = head_by_materials(model, true, false);
+            if (!mats) hide_head(world, s, false);
+            if (!k.said_head)
+                LOG("[vr] Link's head hidden (first person; %s)\n", mats ? "its materials out of the views, its shadow kept"
+                                                                         : "its bones squeezed"), k.said_head = true;
+        } else {
+            head_by_materials(model, false, false);
         }
         k.frames++;
         return;
@@ -1042,8 +1126,9 @@ static void skel_calc(uint64_t model) {
     size_t len = strlen(n);
     bool head_armor = (len > 5 && !strcmp(n + len - 5, "_Head")) || strstr(n, "_Extra_");
     const skel_info *s = info_of(skel, false);
-    if (hide && head_armor) hide_head(world, s, true);
-    else if (arms) {
+    if (hide && head_armor) {
+        if (!head_by_materials(model, true, true)) hide_head(world, s, true);
+    } else if ((!head_armor || (head_by_materials(model, false, true), true)) && arms) {   // (a head armor shown again)
         body_turn_other(world, skel, n);   // (his body's turn first, then the arms' as on him)
         apply_arms(world, s);           // (sleeves and gloves follow the arms)
         for (int side = 0; side < 2; side++) {

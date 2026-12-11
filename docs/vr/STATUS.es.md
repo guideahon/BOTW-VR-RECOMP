@@ -120,7 +120,6 @@ también en [BETTERVR-GAP.es.md](BETTERVR-GAP.es.md).
 | U08 | Magnesis: girar el objeto con la muñeca | dónde el manager de Magnesis (main+0x1e15f18) empuja el cuerpo; `RigidBody::setAngularVelocity` |
 | P14 | Cámara de tercera persona sin colisión donde molesta | el paso de colisión de la cámara |
 | P15 | La cámara montando una foca de arena | el estado de montar la foca |
-| B08 | La cabeza de Link conserva su sombra en primera persona | los flags de vista de materiales del modelo (BetterVR 1.0.2: bit 4 de opciones de vista, estado de material 0x8000) |
 | K09 | Roomscale completo: el cuerpo de Link movido adonde caminás, con sus propias colisiones | la actualización de posición del jugador y un shape cast (K07, el stick hacia la cabeza, es la versión parcial) |
 | C34 | Escaleras exactamente como BetterVR (el estado de la escalera) | implementado por el signo del giro; probar en una escalera real antes de seguir |
 | G14 | La guardia apuntada por la mano | probablemente no haga falta (Link gira hacia la vista): decidir tras probar en el visor |
