@@ -502,7 +502,17 @@ static void throw_by_hand(double now) {
     static int on = -1;
     if (on < 0) on = !(getenv("SAVAGEWIND_VR_HAND_THROW") && *getenv("SAVAGEWIND_VR_HAND_THROW") == '0');
     if (!on || sp < 0.8f) {
-        LOG("[vr] throw: the game's (hand %.2f m/s)\n", sp);
+        int n = 0;
+        double newest = 0;
+        float any = 0;
+        for (int k = 0; k < VR_THROW_SAMPLES; k++)
+            if (in.vel_t[k] > 0) {
+                n++;
+                if (in.vel_t[k] > newest) newest = in.vel_t[k];
+                if (vr_v3_len(in.vel[k]) > any) any = vr_v3_len(in.vel[k]);
+            }
+        LOG("[vr] throw: the game's (hand %.2f m/s; %d samples, the newest %.3f s old, the fastest of them %.2f m/s)\n", sp,
+            n, n ? now - newest : -1.0, any);
         return;
     }
     float t = (sp - 4.0f) / 4.0f;

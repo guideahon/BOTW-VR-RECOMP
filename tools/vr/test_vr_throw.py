@@ -33,8 +33,13 @@ def script():
             '%.2f value %s 1' % (t + 3.5, SQUEEZE_L),
             '%.2f value %s 0' % (t + 3.75, SQUEEZE_L),           # select the Remote Bomb (L)
             '%.2f hand left -0.15 1.2 0.12 0 0 0' % (t + 3.9),
-            '%.2f value %s 1' % (t + 5.5, TRIGGER_R),            # A: bring out a bomb
-            '%.2f value %s 0' % (t + 5.8, TRIGGER_R),
+            # (since Savage Wind 0.7.1 the bomb is already over Link's head once the rune is chosen: this first press is
+            #  the throw's, so the hand swings through it too; the presses after it find nothing to throw or lift again)
+            '%.2f value %s 1' % (t + 5.5, TRIGGER_R),            # A: bring out a bomb, or arm the throw
+            '%.2f hand right 0.25 1.3 -0.3 0 0 0' % (t + 5.5),
+            '%.2f hand right 0.95 1.35 -0.4 0 0 0' % (t + 5.85),
+            '%.2f value %s 0' % (t + 5.84, TRIGGER_R),           # let go while the hand is still swinging
+            '%.2f hand right 0.25 1.3 -0.3 0 0 0' % (t + 6.5),
             '%.2f value %s 1' % (t + 7.0, TRIGGER_R),            # A again: lift it into the carrying action
             '%.2f value %s 0' % (t + 7.15, TRIGGER_R),
             '%.2f value %s 1' % (t + 8.0, TRIGGER_R),            # arm the throw while carrying

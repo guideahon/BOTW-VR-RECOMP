@@ -13,7 +13,7 @@ In English: [FEATURES.md](FEATURES.md).
   captura de la ventana del juego y el `savagewind.log` si podés.
 - **Origen**: BVR de BetterVR, Mod propio de este mod, SW de Savage Wind.
 
-Resumen: 205 features; implementadas 184, validadas por IA 163, validadas por humano 4, fallando en el visor 1.
+Resumen: 205 features; implementadas 184, validadas por IA 166, validadas por humano 4, fallando en el visor 1.
 
 ## V. Visor e imagen
 
@@ -184,9 +184,9 @@ Resumen: 205 features; implementadas 184, validadas por IA 163, validadas por hu
 
 | ID | Feature | Origen | Implementado | Validado IA | Validado humano | Cómo probar |
 |---|---|---|---|---|---|---|
-| I01 | Levantar objetos | SW | ✅ | ⬜ | ⬜ | A frente a una maceta o roca chica: la levanta |
-| I02 | Tirar con la velocidad de la mano | BVR | ✅ | ⬜ | ⬜ | Cargándola: gatillo derecho apretado, tirar la mano y soltar: sale hacia donde tiraste |
-| I03 | Lo que cargás se ve en la mano | BVR | ✅ | ⬜ | ⬜ | Cargando: lo chico en la mano derecha, lo grande entre las dos manos, achicado |
+| I01 | Levantar objetos | SW | ✅ | ✅ | ⬜ | A frente a una maceta o roca chica: la levanta |
+| I02 | Tirar con la velocidad de la mano | BVR | ✅ | ✅ | ⬜ | Cargándola: gatillo derecho apretado, tirar la mano y soltar: sale hacia donde tiraste |
+| I03 | Lo que cargás se ve en la mano | BVR | ✅ | ✅ | ⬜ | Cargando: lo chico en la mano derecha, lo grande entre las dos manos, achicado |
 | I04 | Las ventanas de objetos: el del cofre, el objeto nuevo, la descripción del inventario | Mod | ✅ | ✅ | ✅ | Abrir un cofre; abrir el inventario: los cuadros del tamaño y en el lugar del juego |
 | I05 | Montar a caballo | SW | ✅ | ⬜ | ⬜ | Subir y andar: la vista acompaña |
 | I06 | Planear, escalar, nadar | SW | ✅ | 🟡 | ⬜ | Probar cada uno |

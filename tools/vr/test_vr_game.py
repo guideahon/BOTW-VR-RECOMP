@@ -28,7 +28,7 @@ sys.path.insert(0, os.path.join(TREE, 'tools'))
 import perf_routes  # noqa: E402  (Game, wait_world, stop_game, CONTINUE)
 import swctl  # noqa: E402
 
-EXE = os.path.join(TREE, 'build', 'savagewind.exe' if os.name == 'nt' else 'savagewind')  # (a source build's game)
+EXE = os.environ.get('SAVAGEWIND_TEST_EXE') or os.path.join(TREE, 'build', 'savagewind.exe' if os.name == 'nt' else 'savagewind')  # (a source build's game; SAVAGEWIND_TEST_EXE: another, for the tests without --exe)
 failures = []
 
 

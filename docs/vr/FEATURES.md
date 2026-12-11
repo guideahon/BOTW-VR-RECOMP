@@ -13,7 +13,7 @@ En español: [FEATURES.es.md](FEATURES.es.md).
   the game window and `savagewind.log` if you can.
 - **Origin**: BVR from BetterVR, Mod this mod's own, SW Savage Wind's.
 
-Summary: 205 features; implemented 184, AI validated 163, human validated 4, failing in the headset 1.
+Summary: 205 features; implemented 184, AI validated 166, human validated 4, failing in the headset 1.
 
 ## V. Headset and picture
 
@@ -184,9 +184,9 @@ Summary: 205 features; implemented 184, AI validated 163, human validated 4, fai
 
 | ID | Feature | Origin | Implemented | AI validated | Human validated | How to test |
 |---|---|---|---|---|---|---|
-| I01 | Lifting objects | SW | ✅ | ⬜ | ⬜ | A at a pot or a small rock: he lifts it |
-| I02 | Throwing with the hand's velocity | BVR | ✅ | ⬜ | ⬜ | Carrying it: right trigger pressed, swing the hand and let go: it flies where you threw |
-| I03 | What you carry drawn in your hand(s) | BVR | ✅ | ⬜ | ⬜ | Carrying: small things in the right hand, big ones between the hands, scaled down |
+| I01 | Lifting objects (test_vr_throw.py) | SW | ✅ | ✅ | ⬜ | A at a pot or a small rock: he lifts it |
+| I02 | Throwing with the hand's velocity (test_vr_throw.py) | BVR | ✅ | ✅ | ⬜ | Carrying it: right trigger pressed, swing the hand and let go: it flies where you threw |
+| I03 | What you carry drawn in your hand(s) (test_vr_throw.py) | BVR | ✅ | ✅ | ⬜ | Carrying: small things in the right hand, big ones between the hands, scaled down |
 | I04 | The item windows: a chest's item, a new item, the inventory's description | Mod | ✅ | ✅ | ✅ | Open a chest; open the inventory: the boxes at the game's size and place |
 | I05 | Riding a horse | SW | ✅ | ⬜ | ⬜ | Mount and ride: the view follows |
 | I06 | Gliding, climbing, swimming | SW | ✅ | 🟡 | ⬜ | Try each |

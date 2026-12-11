@@ -60,6 +60,9 @@ CASES = [
     ('spectator', True, 'Options > VR > Spectator view: the window updated in play with one eye\'s HUD-less 16:9 picture, '
      'and stopping when turned off (new 2026-12-11)', [PY, 'tools/vr/test_vr_spectator.py', '--exe', '{exe}', '--save',
                                                        '{save}', '--out', '{out}']),
+    ('throw', True, 'a lifted object thrown with the hand\'s velocity, drawn in the hand while carried (I01-I03); since '
+     'Savage Wind 0.7.1 the bomb is over Link\'s head once the rune is chosen, which the test\'s script had not followed',
+     [PY, 'tools/vr/test_vr_throw.py', '--save', '{save}', '--out', '{out}']),
     ('video-settings', True, 'Video settings in the headset: Render scale, Snapdragon GSR and the graphics presets '
      'taken live in both eyes (V09, V17, S02; no bug yet, the rows had no automated check)',
      [PY, 'tools/vr/test_vr_video.py', '--exe', '{exe}', '--save', '{save}', '--out', '{out}']),
@@ -136,6 +139,7 @@ def main():
     B = os.path.relpath(os.path.dirname(exe), TREE)
     env = dict(os.environ)
     env['LD_LIBRARY_PATH'] = os.path.join(TREE, a.deps, 'lib') + (':' + env['LD_LIBRARY_PATH'] if env.get('LD_LIBRARY_PATH') else '')
+    env['SAVAGEWIND_TEST_EXE'] = os.path.abspath(a.exe)   # (the tests without --exe: test_vr_game.py EXE)
     # (no sound: with a headset connected the default output is WiVRn's, and the game waited on it at boot, 2026-11-28)
     env.setdefault('SDL_AUDIO_DRIVER', 'dummy')
     os.makedirs(a.out, exist_ok=True)
