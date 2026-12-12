@@ -100,6 +100,7 @@ static void cmd_vr(int argc, char **argv, ControlReply *r) {
     control_field_bool(r, "world_view", vr_world_view());
     { extern uint64_t vr_spectator_frames; control_field_int(r, "spectator_frames", (int64_t)vr_spectator_frames); }
     { extern uint64_t vr_third_unpushed(void); control_field_int(r, "third_unpushed", (int64_t)vr_third_unpushed()); }
+    { extern uint64_t vr_magnesis_action(void); control_field_int(r, "magnesis_action", (int64_t)vr_magnesis_action()); }
     { extern uint64_t vk_fov_passes(void); control_field_int(r, "foveated_passes", (int64_t)vk_fov_passes()); }
     { extern uint64_t vr_head_shapes_hidden(void); control_field_int(r, "head_shapes_hidden", (int64_t)vr_head_shapes_hidden()); }
     {   // the 3D scene's size against the final image's (Video > Render scale, the upscaler's mode): tools/vr/test_vr_video.py

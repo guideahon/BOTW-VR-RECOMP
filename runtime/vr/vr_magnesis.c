@@ -88,6 +88,7 @@ static float wrap(float a) {
 
 // vr_camera.c: the held object is moved by the hand now (the game's camera turning after it is kept from the view)
 bool vr_magnesis_active(void) { return m.on; }
+uint64_t vr_magnesis_action(void) { return m.on ? m.act : 0; }   // (the `vr` command: reverse engineering, tests)
 
 // vr_input.c, the game's thread as its input is read: drive the held object from the main hand (hand: 1 right, 0 the
 // left-handed's); pull: the right stick's up-down, -1..1 (up sends it away). True while it drives - the right stick and

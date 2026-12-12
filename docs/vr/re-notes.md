@@ -18,6 +18,25 @@ BetterVR also carries Link's skeleton (bone names, rest positions, hierarchy) as
 can't come into this repository (AGENTS.md: no game data): it would have to be read from the player's own files at
 run time, or from the model in memory.
 
+## Magnesis: a reliable grab, the held object's structures (2026-12-12; the wrist's spin, U08, not done)
+
+- **The grab in a test** (`tools/vr/play_magnesis_box.py`): Link put a few metres from an iron box near Oman Au Shrine
+  (Obj_BreakBoxIron at -704.2, 171.7, 1534.7; iron objects found in the map's placement, `Map/MainField/*/*.smubin`,
+  read with `tools/botw_save_convert.py`'s BYML reader), Magnesis chosen (the rune row from its start, one push), used,
+  then aimed in a closed loop on the game's own picture: the highlighted object is magenta, and turns **yellow** when the
+  reticle (the picture's middle) is on it; A (Quest layout) grabs then. `vr` magnesis_action gives the action's address
+  while held. (Aimed by hand from the computed way alone, the reticle sat ~12 degrees off and A did nothing.)
+- **The action** (vr_magnesis.c mag_action): +0xe8 Link's position, +0x108 the distance out, +0x10c the height,
+  +0x110 an angle, +0x148 the way out (x, 0, z). It points (+0x130 / +0x138 region) to structs that hold the target:
+  one (here 0x72de1c3250) has the object's place before the lift at +0x240 (w = 1 after it) and the place it is pulled
+  to at +0x3d8; another (0x...15a8, just after the action) the target at +0x0, the ground point under it at +0xc, Link's
+  place at +0x18, then 16, 1, 13.07, the distance and height again. The object grabbed in the run that dumped them was
+  the heavy iron block (FldObj_PushRockIron, rotation the identity), so no rotation could be told apart there.
+- **Left for the wrist's spin**: the held body's own orientation - hkpRigidBody's rotation or a target rotation the
+  Magnesis controller keeps (BetterVR rotates the object with the controller). Next: grab a box that is turned (its
+  placement's Rotate), dump these structs and look for its quaternion / matrix; then write a turned one there and see
+  whether the object follows.
+
 ## Link's skeleton in memory (2026-11-11)
 
 Tools: `mem find` (text, `hex:`, `ptr:<lo>-<hi>`, `mtx:<x>,<y>,<z>,<r>` for 3x4 matrices with orthogonal rows translated
