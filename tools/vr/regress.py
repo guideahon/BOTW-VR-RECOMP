@@ -121,6 +121,8 @@ CASES = [
                                                               '{save}', '--out', '{out}']),
     ('improvised-weapons', True, 'a torch and a tree branch swung by hand hit as a sword does (B07; no bug yet)',
      [PY, 'tools/vr/test_vr_improvised.py', '--save', '{save}', '--out', '{out}']),
+    ('menu-text', True, 'menus\' and dialogues\' text on the virtual screen: the pause menu leaves the world, at least '
+     '1280x720 and sharp (H09; no bug yet)', [PY, 'tools/vr/test_vr_text.py', '--exe', '{exe}', '--save', '{save}', '--out', '{out}']),
     ('bow-slowmo', True, 'drawing the bow in the air slows the game (R05; no bug yet)',
      [PY, 'tools/vr/test_vr_bow_slowmo.py', '--exe', '{exe}', '--save', '{save}', '--out', '{out}']),
     ('import-save', False, 'a Wii U (Cemu) save converted and played in the headset, its flags the original\'s (S10; no bug '

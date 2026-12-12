@@ -220,7 +220,7 @@ Resumen: 205 features; implementadas 188, validadas por IA 174, validadas por hu
 | H06 | Overlay de rendimiento en el visor | BVR | ✅ | ✅ | ⬜ | Video > Overlay de rendimiento: arriba a la derecha |
 | H07 | Opciones de VR dentro del juego | BVR | ✅ | ✅ | ⬜ | Pausa > Sistema > Opciones > VR |
 | H08 | Página de guía de controles | BVR | ✅ | ✅ | ⬜ | Opciones > VR > Guía de controles: cada botón y gesto |
-| H09 | Diálogos y textos legibles | SW | ✅ | ⬜ | ⬜ | Hablar con alguien: se lee bien en la pantalla |
+| H09 | Diálogos y textos legibles (test_vr_text.py: el menú de pausa en la pantalla virtual, 1374x772, su texto nítido; un diálogo con un NPC usa la misma pantalla, todavía sin prueba que lo provoque) | SW | ✅ | 🟡 | ⬜ | Hablar con alguien: se lee bien en la pantalla |
 | H10 | Marcadores de pantalla sobre el HUD flotante (nombres, objetivos) | BVR | ✅ | 🟡 | ⬜ | Fijar un enemigo, poner un pin en el mapa: el marcador queda sobre la cosa, no más al centro (HUD que sigue la mirada) |
 | H11 | La rueda de stamina ubicada para el HUD flotante (primera persona: arriba a la izquierda, a la derecha de las habilidades de los Elegidos; test_vr_stamina.py) | BVR | ✅ | ✅ | ⬜ | Correr o escalar en primera persona con una partida pasadas las Bestias Divinas: la rueda al lado de los íconos de los Elegidos, no sobre la Gracia de Mipha |
 | H12 | Arreglos de transparencias de la interfaz | BVR | ➖ | ✅ | ⬜ | No hace falta: el HUD se separa de otra forma; las capturas se ven bien |

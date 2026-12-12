@@ -220,7 +220,7 @@ Summary: 205 features; implemented 188, AI validated 174, human validated 4, fai
 | H06 | Performance overlay in the headset | BVR | ✅ | ✅ | ⬜ | Video > Performance overlay: up and to the right |
 | H07 | VR options in the game | BVR | ✅ | ✅ | ⬜ | Pause > System > Options > VR |
 | H08 | Controls guide page | BVR | ✅ | ✅ | ⬜ | Options > VR > Controls guide: each button and gesture |
-| H09 | Dialogues and texts readable | SW | ✅ | ⬜ | ⬜ | Talk to someone: it reads well on the screen |
+| H09 | Dialogues and texts readable (test_vr_text.py: the pause menu on the virtual screen, 1374x772, its text sharp; an NPC dialogue takes the same screen, not yet driven by a test) | SW | ✅ | 🟡 | ⬜ | Talk to someone: it reads well on the screen |
 | H10 | Screen markers placed on the floating HUD (names, targets) | BVR | ✅ | 🟡 | ⬜ | Lock on to an enemy, pin a map marker: the marker sits over the thing, not nearer the centre (HUD following the gaze) |
 | H11 | The stamina wheel placed for the floating HUD (first person: upper left, right of the champions' abilities; test_vr_stamina.py) | BVR | ✅ | ✅ | ⬜ | Sprint or climb in first person with a save past the Divine Beasts: the wheel beside the champions' icons, not over Mipha's Grace |
 | H12 | UI blending fixes | BVR | ➖ | ✅ | ⬜ | Not needed here: the HUD is split another way; captures look right |
