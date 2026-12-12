@@ -440,8 +440,17 @@ bool vr_paces(void) { return vr_enabled() && vr_session_running(); }
 // 3, 2026-11-20: which screen or state the game was in)
 static bool world_view(const char **why);
 bool vr_world_view(void) {
+    // Asked for nearly every draw (the translating thread: the flare's and depth of field's skips, the eyes' field in
+    // the constants) and it walks the game's screens and event each time: 3-5% of that thread in Stereo. Kept for
+    // 100 us within a presented frame, per thread (a frame is 4-11 ms; what it answers changes between frames)
+    extern uint64_t renderer_present_count(void);
+    static _Thread_local uint64_t kept_frame = ~0ull, kept_ns;
+    static _Thread_local bool kept;
+    uint64_t frame = renderer_present_count(), now = plat_now_ns();
+    if (frame == kept_frame && now - kept_ns < 100000) return kept;
     const char *why = NULL;
     bool v = world_view(&why);
+    kept_frame = frame, kept_ns = now, kept = v;
     static const char *said = "";
     if (!v && why && strcmp(why, said) && framepace_in_event()) {   // (why: only once the game is up and in play)
         LOG("[vr] event %s on the virtual screen: %s\n", framepace_event_name() ? framepace_event_name() : "?", why);

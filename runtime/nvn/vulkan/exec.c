@@ -6162,7 +6162,9 @@ static VkDescriptorBufferInfo cbuf_info(int stage, ShaderInfo *si, int k, uint32
             }
         }
     }
-    {   // (vr_sync.c: where the camera is in the draws' constants, SAVAGEWIND_VR_SYNC_CENSUS=1)
+    static int census = -1;   // (read here: a call for each of a draw's buffers cost 0.5% of the translating thread)
+    if (census < 0) census = getenv("SAVAGEWIND_VR_SYNC_CENSUS") && *getenv("SAVAGEWIND_VR_SYNC_CENSUS") == '1';
+    if (census) {   // (vr_sync.c: where the camera is in the draws' constants, SAVAGEWIND_VR_SYNC_CENSUS=1)
         extern void vr_sync_census(uint64_t, int, int, const void *, uint64_t, int, int);
         NvnTexture *t0 = st.rt.ncolor ? st.rt.color[0] : st.rt.depth;
         vr_sync_census(st.program->stages[stage].code_addr, stage, k, (const void *)(uintptr_t)r.addr, size,
@@ -10742,9 +10744,9 @@ static void draw_(CmdRec *r, bool indexed) {
         // 9fa83457c0203b51), its ghost discs (fs a4484bb9bf4aa4e1, nine draws) and streak (fs 8bda266a8639cee3) still
         // drew over the scene. Placed on each eye's screen, they came out in different places in each eye (a player:
         // flares seen with them off, flat; fake_xr at Kakariko at noon, test_vr_eye_match.py). Skipped
-        if ((!g_settings.lens_flare || vr_no_flare()) &&
-            (last_hash == UINT64_C(0xa4484bb9bf4aa4e1) || last_hash == UINT64_C(0x8bda266a8639cee3) ||
-             last_hash == UINT64_C(0x9fa83457c0203b51))) {
+        // (the hashes first: vr_no_flare asks vr_world_view, a dozen checks, and this runs for every draw)
+        if ((last_hash == UINT64_C(0xa4484bb9bf4aa4e1) || last_hash == UINT64_C(0x8bda266a8639cee3) ||
+             last_hash == UINT64_C(0x9fa83457c0203b51)) && (!g_settings.lens_flare || vr_no_flare())) {
             stat_skipped++;
             return;
         }
@@ -14515,6 +14517,8 @@ static void exec_list(uint64_t handle, int depth) {
     if (depth == 0) { tex_gen[0]++; tex_gen[1]++; }
     if (lst_on < 0) lst_on = getenv("SAVAGEWIND_VK_LIST_STATS") != NULL;
     if (lst_on) lst_begin(depth);
+    extern bool vr_sync_mode(void);
+    const bool sync_mode = vr_sync_mode();   // (asked once a list, not for each of its commands)
     for (int guard = 0; guard < 10000000; guard++) {
         CmdRec *r = (CmdRec *)(uintptr_t)p;
         void *x = r->extra;
@@ -14567,8 +14571,7 @@ static void exec_list(uint64_t handle, int depth) {
                 continue;
             }
         } else if (!sync_right) {
-            extern bool vr_sync_mode(void);
-            if (vr_sync_mode()) switch (r->op) {   // (the left pass: copies carry the mark; writes after a marked read)
+            if (sync_mode) switch (r->op) {   // (the left pass: copies carry the mark; writes after a marked read)
             case CMD_COPY_TEXTURE_TO_TEXTURE: case CMD_DOWNSAMPLE: {
                 const TexRefRec *t = x;
                 const NvnTexture *src = (const NvnTexture *)(uintptr_t)t[0].tex, *dst = (const NvnTexture *)(uintptr_t)t[1].tex;
