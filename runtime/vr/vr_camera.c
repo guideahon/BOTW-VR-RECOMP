@@ -158,15 +158,18 @@ static void trace(const char *what, int eye, int world) {
 //   stereo     a game frame per eye, in turn (the game's clock once a pair)
 //   multiview  one game frame a pair, both eyes drawn in one pass into two layers (runtime/nvn/vulkan/exec.c mv_on)
 //   mono       one picture from the head's centre for both eyes: no stereoscopic depth. Only when chosen, never automatic
-//   automatic  stereo for now: in a headset multiview still showed things in one eye only (smoke, part of the floor,
-//              an enemy's marker moved; 2026-11-25). With VR_AUTO_MULTIVIEW 1: multiview when the driver has it and
-//              Video's Upscaler is off (multiview does not apply it yet; Sharpening and Colour it does); else stereo
+//   automatic  multiview when the driver has it and Video's Upscaler is off (multiview does not apply it yet;
+//              Sharpening and Colour it does), else stereo (VR_AUTO_MULTIVIEW 0: always stereo, as from 2026-11-25,
+//              when a headset showed multiview drawing things in one eye only, to 2026-12-12)
 // The older variables still win: SAVAGEWIND_VR_STEREO=0 mono; SAVAGEWIND_VR_SYNC=1 with SAVAGEWIND_VR_MV=1 multiview,
 // alone the synchronous stereo prototype (a replay for the right eye: research only); SAVAGEWIND_VR_SYNC=0 or
 // SAVAGEWIND_VR_MV=0 stereo. Multiview asked for on a driver without it falls back to stereo. Until the Vulkan device
 // exists the driver's answer is unknown: VR_PATH_PENDING, asked again later.
 enum { VR_PATH_PENDING = -1, VR_PATH_STEREO, VR_PATH_MULTIVIEW, VR_PATH_SYNC, VR_PATH_MONO };
-#define VR_AUTO_MULTIVIEW 0   // (Automatic picks multiview: once both eyes match in every pass)
+// (Automatic picks multiview since 2026-12-12: the eyes match standing in one place (test_vr_eye_match.py, 0.00-0.16%)
+// and each draws from its own place with the eyes apart (test_vr_eye_shift.py: the right eye at A against the left
+// moved there, nothing beyond what moved in the time), +35% headset fps over Stereo)
+#define VR_AUTO_MULTIVIEW 1
 static const char *const path_names[] = {"stereo (a game frame per eye)", "multiview (both eyes in one pass)",
                                          "synchronous stereo prototype (SAVAGEWIND_VR_SYNC)",
                                          "mono (one picture for both eyes, no stereoscopic depth)"};
@@ -184,14 +187,7 @@ static int path_asked(bool *autom) {
     if (env_is("SAVAGEWIND_VR_SYNC", '0') || env_is("SAVAGEWIND_VR_MV", '0')) return VR_PATH_STEREO;
     switch (vr_opt(VR_OPT_RENDER)) {
     case 1: return VR_PATH_STEREO;
-    case 2:
-        // (experimental: only with Options > VR > Experimental features on - a tester picking it should not get a
-        // degraded game by surprise; the variables above stay for development)
-        if (vr_opt(VR_OPT_EXPERIMENTAL) != 1) {
-            static bool said;
-            if (!said) said = true, LOG("[vr] Multiview chosen, but Options > VR > Experimental features is off: stereo\n");
-            return VR_PATH_STEREO;
-        }
+    case 2:   // (behind Experimental features until 2026-12-12, when it became Automatic's choice)
         return VR_PATH_MULTIVIEW;
     case 3: return VR_PATH_MONO;
     default: *autom = true; return VR_AUTO_MULTIVIEW ? VR_PATH_MULTIVIEW : VR_PATH_STEREO;
@@ -200,8 +196,7 @@ static int path_asked(bool *autom) {
 
 // Video's options multiview does not apply to its two-layer scene yet: the upscalers (they change the scene's size)
 static const char *post_effect_on(void) {
-    // (the eyes' depth to the compositor, opt-in: multiview does not attach it yet)
-    if (env_is("SAVAGEWIND_VR_DEPTH", '1')) return "SAVAGEWIND_VR_DEPTH (the eyes' depth)";
+    // (the eyes' depth to the compositor: multiview gives each eye its layer of the depth since 2026-12-12)
     if (g_settings.upscaler != UPSCALE_OFF) return "Video > Upscaler";
     // (Sharpening and Colour: per eye in multiview too since 2026-11-26, exec.c mv_scene_post)
     return NULL;
@@ -442,15 +437,17 @@ static bool world_view(const char **why);
 bool vr_world_view(void) {
     // Asked for nearly every draw (the translating thread: the flare's and depth of field's skips, the eyes' field in
     // the constants) and it walks the game's screens and event each time: 3-5% of that thread in Stereo. Kept for
-    // 100 us within a presented frame, per thread (a frame is 4-11 ms; what it answers changes between frames)
+    // 32 asks within a presented frame, per thread (a frame has thousands of draws; what it answers changes between
+    // frames). Not a clock: reading one each time cost 2.7% of the thread itself
     extern uint64_t renderer_present_count(void);
-    static _Thread_local uint64_t kept_frame = ~0ull, kept_ns;
+    static _Thread_local uint64_t kept_frame = ~0ull;
+    static _Thread_local unsigned kept_asks;
     static _Thread_local bool kept;
-    uint64_t frame = renderer_present_count(), now = plat_now_ns();
-    if (frame == kept_frame && now - kept_ns < 100000) return kept;
+    uint64_t frame = renderer_present_count();
+    if (frame == kept_frame && ++kept_asks < 32) return kept;
     const char *why = NULL;
     bool v = world_view(&why);
-    kept_frame = frame, kept_ns = now, kept = v;
+    kept_frame = frame, kept_asks = 0, kept = v;
     static const char *said = "";
     if (!v && why && strcmp(why, said) && framepace_in_event()) {   // (why: only once the game is up and in play)
         LOG("[vr] event %s on the virtual screen: %s\n", framepace_event_name() ? framepace_event_name() : "?", why);

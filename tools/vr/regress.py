@@ -6,7 +6,7 @@ bug, and is never taken out because the bug is fixed - that is what it is for.
   python tools/vr/regress.py --save <scratch save, the 100% one> [--exe build/native-vr/savagewind]
         [--quick] [--only id ...] [--list] [--out build/vr/regress]
 
---quick runs the Stereo cases (the default mode) and the unit tests (~15 min); without it every mode (~45 min). Prints a
+--quick runs the cases of the default mode (Automatic: Multiview since 2026-12-12, Stereo where a case asks) and the unit tests (~15 min); without it every mode (~45 min). Prints a
 table and writes <out>/regress.json; the exit code is the number of failed cases. The fps floors are this project's
 reference PC's (RTX 3090, Ryzen 9 9950X3D; fake_xr, the Performance preset on): --no-perf leaves them out elsewhere.
 """
@@ -113,6 +113,13 @@ CASES = [
                                                              '{save}', '--out', '{outdir}', '--case', 'eyes-mono', '--limit',
                                                              '0.05', '--min-fps', '{fps_mono}', '--env',
                                                              'SAVAGEWIND_VR_RENDER=mono']),
+    ('depth-per-eye', True, 'the eyes\' depth to the compositor (V15): Multiview gave none (Automatic fell back to Stereo '
+     'for it; its right eye, the frame\'s second present, found no depth) until 2026-12-12; each eye its own',
+     [PY, 'tools/vr/test_vr_depth.py', '--exe', '{exe}', '--save', '{save}', '--out', '{out}']),
+    ('eyes-apart-multiview', False, 'Multiview\'s right eye drawn from the left eye\'s place with the eyes apart (a pass '
+     'drawn for the left eye only: smoke, ground, a marker moved; 2026-11-25), which the eyes-0-m-apart checks cannot '
+     'see; before Automatic picked Multiview (2026-12-12)', [PY, 'tools/vr/test_vr_eye_shift.py', '--exe', '{exe}',
+                                                              '--save', '{save}', '--out', '{out}', '--mode', 'multiview']),
     ('hands-moving-multiview', False, 'moving hands between the eyes (Multiview)',
      [PY, 'tools/vr/test_vr_hands_moving.py', '--exe', '{exe}', '--save', '{save}', '--out', '{out}', '--mode', 'multiview']),
     ('third-person-multiview', False, 'third person, the head\'s turn put on twice (Multiview)',

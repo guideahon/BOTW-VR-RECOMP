@@ -431,6 +431,18 @@ static void barrier(VkCommandBuffer cb, VkImage img, VkImageLayout from, VkImage
     rec_CmdPipelineBarrier2(cb, &di);
 }
 
+static void barrier_layer(VkCommandBuffer cb, VkImage img, VkImageAspectFlags aspect, uint32_t layer, VkImageLayout from,
+                          VkImageLayout to, VkPipelineStageFlags2 src_stage, VkAccessFlags2 src_access,
+                          VkPipelineStageFlags2 dst_stage, VkAccessFlags2 dst_access) {
+    VkImageMemoryBarrier2 b = {.sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER_2, .srcStageMask = src_stage,
+                               .srcAccessMask = src_access, .dstStageMask = dst_stage, .dstAccessMask = dst_access,
+                               .oldLayout = from, .newLayout = to, .srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
+                               .dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED, .image = img,
+                               .subresourceRange = {aspect, 0, 1, layer, 1}};
+    VkDependencyInfo di = {.sType = VK_STRUCTURE_TYPE_DEPENDENCY_INFO, .imageMemoryBarrierCount = 1,
+                           .pImageMemoryBarriers = &b};
+    rec_CmdPipelineBarrier2(cb, &di);
+}
 static void barrier_aspect(VkCommandBuffer cb, VkImage img, VkImageAspectFlags aspect, VkImageLayout from,
                            VkImageLayout to, VkPipelineStageFlags2 src_stage, VkAccessFlags2 src_access,
                            VkPipelineStageFlags2 dst_stage, VkAccessFlags2 dst_access) {
@@ -838,8 +850,9 @@ static bool put_region(int i, VkCommandBuffer cb, VkImage src, VkImageLayout src
     return true;
 }
 
-static bool put_depth_into(int i, VkCommandBuffer cb, VkImage src, VkExtent2D ext, VkFormat fmt, float near_z,
-                           float far_z) {
+// (layer: the source's layer - multiview's depth has an eye a layer, the presented eye's is copied)
+static bool put_depth_into(int i, VkCommandBuffer cb, VkImage src, uint32_t layer, VkExtent2D ext, VkFormat fmt,
+                           float near_z, float far_z) {
     if (!vr_depth_enabled() || !src || !ext.width || !ext.height || !(near_z > 0) || !(far_z > near_z)) return false;
     swapchain *s = &g.sc[i];
     if (s->h != XR_NULL_HANDLE &&
@@ -851,12 +864,12 @@ static bool put_depth_into(int i, VkCommandBuffer cb, VkImage src, VkExtent2D ex
     XrSwapchainImageWaitInfo wi = {XR_TYPE_SWAPCHAIN_IMAGE_WAIT_INFO, NULL, XR_INFINITE_DURATION};
     if (!vr_xr_ok(XRQ(xrWaitSwapchainImage(s->h, &wi)), "xrWaitSwapchainImage(depth)")) return false;
     VkImage dst = s->images[idx];
-    barrier_aspect(cb, src, VK_IMAGE_ASPECT_DEPTH_BIT, VK_IMAGE_LAYOUT_GENERAL, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
-                   VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT, VK_ACCESS_2_MEMORY_WRITE_BIT,
-                   VK_PIPELINE_STAGE_2_COPY_BIT, VK_ACCESS_2_TRANSFER_READ_BIT);
+    barrier_layer(cb, src, VK_IMAGE_ASPECT_DEPTH_BIT, layer, VK_IMAGE_LAYOUT_GENERAL, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
+                  VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT, VK_ACCESS_2_MEMORY_WRITE_BIT,
+                  VK_PIPELINE_STAGE_2_COPY_BIT, VK_ACCESS_2_TRANSFER_READ_BIT);
     barrier_aspect(cb, dst, VK_IMAGE_ASPECT_DEPTH_BIT, VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
                    VK_PIPELINE_STAGE_2_NONE, 0, VK_PIPELINE_STAGE_2_COPY_BIT, VK_ACCESS_2_TRANSFER_WRITE_BIT);
-    VkImageCopy rg = {.srcSubresource = {VK_IMAGE_ASPECT_DEPTH_BIT, 0, 0, 1},
+    VkImageCopy rg = {.srcSubresource = {VK_IMAGE_ASPECT_DEPTH_BIT, 0, layer, 1},
                       .dstSubresource = {VK_IMAGE_ASPECT_DEPTH_BIT, 0, 0, 1},
                       .extent = {ext.width, ext.height, 1}};
     rec_CmdCopyImage(cb, src, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, dst, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &rg);
@@ -864,9 +877,9 @@ static bool put_depth_into(int i, VkCommandBuffer cb, VkImage src, VkExtent2D ex
                    VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL, VK_PIPELINE_STAGE_2_COPY_BIT,
                    VK_ACCESS_2_TRANSFER_WRITE_BIT, VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT,
                    VK_ACCESS_2_MEMORY_READ_BIT | VK_ACCESS_2_MEMORY_WRITE_BIT);
-    barrier_aspect(cb, src, VK_IMAGE_ASPECT_DEPTH_BIT, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, VK_IMAGE_LAYOUT_GENERAL,
-                   VK_PIPELINE_STAGE_2_COPY_BIT, VK_ACCESS_2_TRANSFER_READ_BIT, VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT,
-                   VK_ACCESS_2_MEMORY_READ_BIT | VK_ACCESS_2_MEMORY_WRITE_BIT);
+    barrier_layer(cb, src, VK_IMAGE_ASPECT_DEPTH_BIT, layer, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, VK_IMAGE_LAYOUT_GENERAL,
+                  VK_PIPELINE_STAGE_2_COPY_BIT, VK_ACCESS_2_TRANSFER_READ_BIT, VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT,
+                  VK_ACCESS_2_MEMORY_READ_BIT | VK_ACCESS_2_MEMORY_WRITE_BIT);
     fr.release[i] = true;
     fr.depth_eye = depth_eye_of(i);
     fr.depth_extent = ext;
@@ -877,7 +890,7 @@ static bool put_depth_into(int i, VkCommandBuffer cb, VkImage src, VkExtent2D ex
 
 // exec.c (vr_hud_prepare): this frame's 3D scene without the HUD, and the HUD alone (false: not made this frame)
 bool vk_vr_images(VkImage *scene, VkFormat *scene_fmt, VkImage *hud, VkFormat *hud_fmt, VkExtent2D *ext);
-bool vk_vr_depth(VkImage *depth, VkFormat *depth_fmt, VkExtent2D *ext, float *near_z, float *far_z);
+bool vk_vr_depth(VkImage *depth, uint32_t *layer, VkFormat *depth_fmt, VkExtent2D *ext, float *near_z, float *far_z);
 
 bool vr_hud_wanted(void) { return g.hud_on && vr_world_view(); }
 
@@ -948,12 +961,13 @@ static void record(VkCommandBuffer cb, VkImage src, VkExtent2D ext, VkFormat fmt
         VkFormat depth_fmt = VK_FORMAT_UNDEFINED;
         VkExtent2D depth_ext = {0, 0};
         float near_z = 0, far_z = 0;
-        if (vr_depth_enabled() && vk_vr_depth(&depth, &depth_fmt, &depth_ext, &near_z, &far_z)) {
+        uint32_t depth_layer = 0;
+        if (vr_depth_enabled() && vk_vr_depth(&depth, &depth_layer, &depth_fmt, &depth_ext, &near_z, &far_z)) {
             float scene_ar = (float)sext.width / (float)sext.height;
             float depth_ar = (float)depth_ext.width / (float)depth_ext.height;
             if (fabsf(scene_ar - depth_ar) <= 0.01f * fmaxf(scene_ar, depth_ar)) {
                 int ds = de ? SC_DEPTH_RIGHT : SC_DEPTH_LEFT;
-                put_depth_into(ds, cb, depth, depth_ext, depth_fmt, near_z, far_z);
+                put_depth_into(ds, cb, depth, depth_layer, depth_ext, depth_fmt, near_z, far_z);
             } else {
                 static bool said;
                 if (!said) LOG("[vr] composition depth skipped: scene %ux%u and depth %ux%u have different aspect ratios\n",

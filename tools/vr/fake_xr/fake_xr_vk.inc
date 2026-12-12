@@ -531,6 +531,104 @@ static void fxvk_capture_one(session *s, const XrSwapchainSubImage *si, const ch
     v->f.FreeMemory(v->dev, mem, NULL);
 }
 
+// A projection view's composition depth (XR_KHR_composition_layer_depth, D32_SFLOAT): its mean and the share of
+// pixels nearer than the far plane in the log, and the picture as a 16-bit PGM <tag>.pgm (0..1 depth to 0..65535), so
+// tests can check that each eye got its own depth (multiview: the presented eye's layer of the game's depth)
+static void fxvk_capture_depth(session *s, const XrSwapchainSubImage *si, const char *tag) {
+    instance *in = s->inst;
+    fxvk *v = s->vk;
+    swapchain *sc = get_swapchain(si->swapchain);
+    if (!v || !sc || sc->released < 0 || !sc->depth || !v->pool) return;
+    uint32_t w = (uint32_t)si->imageRect.extent.width, h = (uint32_t)si->imageRect.extent.height;
+    if (!w || !h) w = sc->w, h = sc->h;
+    VkDeviceSize size = (VkDeviceSize)w * h * 4;
+    VkBuffer buf;
+    VkBufferCreateInfo bi = {.sType = VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO, .size = size,
+                             .usage = VK_BUFFER_USAGE_TRANSFER_DST_BIT, .sharingMode = VK_SHARING_MODE_EXCLUSIVE};
+    if (v->f.CreateBuffer(v->dev, &bi, NULL, &buf) != VK_SUCCESS) return;
+    VkMemoryRequirements mr;
+    v->f.GetBufferMemoryRequirements(v->dev, buf, &mr);
+    VkMemoryAllocateInfo mai = {.sType = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO, .allocationSize = mr.size,
+                                .memoryTypeIndex = fxvk_memory_type(v, mr.memoryTypeBits,
+                                                                    VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT |
+                                                                        VK_MEMORY_PROPERTY_HOST_COHERENT_BIT)};
+    VkDeviceMemory mem;
+    if (mai.memoryTypeIndex == UINT32_MAX || v->f.AllocateMemory(v->dev, &mai, NULL, &mem) != VK_SUCCESS) {
+        v->f.DestroyBuffer(v->dev, buf, NULL);
+        return;
+    }
+    v->f.BindBufferMemory(v->dev, buf, mem, 0);
+    VkImage img = sc->img[sc->released];
+    v->f.ResetCommandBuffer(v->cb, 0);
+    VkCommandBufferBeginInfo cbi = {.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO,
+                                    .flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT};
+    v->f.BeginCommandBuffer(v->cb, &cbi);
+    // the app hands depth images back in DEPTH_STENCIL_ATTACHMENT_OPTIMAL (XR_KHR_vulkan_enable2)
+    VkImageMemoryBarrier b = {.sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER, .srcAccessMask = VK_ACCESS_MEMORY_WRITE_BIT,
+                              .dstAccessMask = VK_ACCESS_TRANSFER_READ_BIT,
+                              .oldLayout = VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL,
+                              .newLayout = VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
+                              .srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED, .dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
+                              .image = img,
+                              .subresourceRange = {VK_IMAGE_ASPECT_DEPTH_BIT, 0, 1, si->imageArrayIndex, 1}};
+    v->f.CmdPipelineBarrier(v->cb, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT, 0, 0, NULL, 0,
+                            NULL, 1, &b);
+    VkBufferImageCopy rg = {.imageSubresource = {VK_IMAGE_ASPECT_DEPTH_BIT, 0, si->imageArrayIndex, 1},
+                            .imageOffset = {si->imageRect.offset.x, si->imageRect.offset.y, 0},
+                            .imageExtent = {w, h, 1}};
+    v->f.CmdCopyImageToBuffer(v->cb, img, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, buf, 1, &rg);
+    b.srcAccessMask = VK_ACCESS_TRANSFER_READ_BIT;
+    b.dstAccessMask = VK_ACCESS_MEMORY_READ_BIT | VK_ACCESS_MEMORY_WRITE_BIT;
+    b.oldLayout = VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL;
+    b.newLayout = VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL;
+    v->f.CmdPipelineBarrier(v->cb, VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, 0, 0, NULL, 0,
+                            NULL, 1, &b);
+    v->f.EndCommandBuffer(v->cb);
+    VkSubmitInfo sub = {.sType = VK_STRUCTURE_TYPE_SUBMIT_INFO, .commandBufferCount = 1, .pCommandBuffers = &v->cb};
+    v->f.ResetFences(v->dev, 1, &v->fence);
+    if (v->f.QueueSubmit(v->queue, 1, &sub, v->fence) == VK_SUCCESS &&
+        v->f.WaitForFences(v->dev, 1, &v->fence, VK_TRUE, 5000000000ull) == VK_SUCCESS) {
+        float *px = NULL;
+        v->f.MapMemory(v->dev, mem, 0, size, 0, (void **)&px);
+        double sum = 0;
+        uint64_t nearer = 0, n = (uint64_t)w * h;
+        float lo = 1, hi = 0;
+        for (uint64_t i = 0; i < n; i++) {
+            float d = px[i];
+            sum += d;
+            if (d < lo) lo = d;
+            if (d > hi) hi = d;
+            if (d > 0.0f && d < 1.0f) nearer++;
+        }
+        logf_(in, "capture %s depth %ux%u mean %.5f min %.5f max %.5f inside %.1f%%\n", tag, w, h, sum / n, lo, hi,
+              100.0 * nearer / n);
+        if (in->cfg.capture_dir[0]) {
+            char path[1100];
+            snprintf(path, sizeof path, "%s/%s.pgm", in->cfg.capture_dir, tag);
+            FILE *f = fopen(path, "wb");
+            uint8_t *row = f ? malloc((size_t)w * 2) : NULL;
+            if (f && row) {
+                fprintf(f, "P5\n%u %u\n65535\n", w, h);
+                for (uint32_t y = 0; y < h; y++) {
+                    for (uint32_t x = 0; x < w; x++) {
+                        float d = px[(uint64_t)y * w + x];
+                        unsigned q = d <= 0 ? 0 : d >= 1 ? 65535 : (unsigned)(d * 65535.0f + 0.5f);
+                        row[x * 2] = (uint8_t)(q >> 8), row[x * 2 + 1] = (uint8_t)q;   // (big-endian, as PGM wants)
+                    }
+                    fwrite(row, 1, (size_t)w * 2, f);
+                }
+            }
+            free(row);
+            if (f) fclose(f);
+        }
+        v->f.UnmapMemory(v->dev, mem);
+    } else {
+        logf_(in, "capture %s failed\n", tag);
+    }
+    v->f.DestroyBuffer(v->dev, buf, NULL);
+    v->f.FreeMemory(v->dev, mem, NULL);
+}
+
 static void fxvk_capture(session *s, const XrFrameEndInfo *ei, uint64_t frame) {
     config *c = &s->inst->cfg;
     char shot[96] = "";   // (a live `shot`: these layers, whatever the period)
@@ -554,6 +652,12 @@ static void fxvk_capture(session *s, const XrFrameEndInfo *ei, uint64_t frame) {
             for (uint32_t v = 0; v < p->viewCount; v++) {
                 snprintf(tag, sizeof tag, "%s_layer%u_view%u", name, i, v);
                 fxvk_capture_one(s, &p->views[v].subImage, tag, false);
+                for (const XrBaseInStructure *nx = (const XrBaseInStructure *)p->views[v].next; nx; nx = nx->next)
+                    if (nx->type == XR_TYPE_COMPOSITION_LAYER_DEPTH_INFO_KHR) {   // (its depth, as <tag>_depth.pgm)
+                        char dtag[176];
+                        snprintf(dtag, sizeof dtag, "%s_depth", tag);
+                        fxvk_capture_depth(s, &((const XrCompositionLayerDepthInfoKHR *)nx)->subImage, dtag);
+                    }
                 const XrFovf *fv = &p->views[v].fov;   // (the field the picture was given: tests map it to angles)
                 logf_(s->inst, "capture %s fov %.4f %.4f %.4f %.4f\n", tag, fv->angleLeft, fv->angleRight, fv->angleUp,
                       fv->angleDown);

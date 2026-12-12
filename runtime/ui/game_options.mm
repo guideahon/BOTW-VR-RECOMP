@@ -437,7 +437,7 @@ const char *const k_vr_arc[] = {"Full", "Off", "Aiming dot only", "Faint"};
 const char *const k_vr_angfix[] = {"Automatic", "On", "Off"};
 const char *const k_vr_guide[] = {"When a hand is near", "Off", "Always"};
 const char *const k_vr_comfort[] = {"Gentle (new to VR)", "Balanced", "Immersive (VR veterans)", "Custom"};
-const char *const k_vr_render[] = {"Automatic (recommended)", "Stereo (most compatible)", "Multiview (faster, experimental)",
+const char *const k_vr_render[] = {"Automatic (recommended)", "Stereo (most compatible)", "Multiview (faster)",
                                    "Mono (same picture in each eye)"};
 // (the same, short: with "after a restart" after it the long name did not fit the row, 2026-11-29)
 const char *const k_vr_render_short[] = {"Automatic", "Stereo", "Multiview", "Mono"};
@@ -619,16 +619,17 @@ void build_vr_items(std::vector<Item> &v) {
                     break;
                 }
     }
-    Item render = vr_choice("Rendering", "How the two eyes are drawn. Automatic: Stereo for now. Stereo: one game "
-                            "frame per eye, the most tested. Multiview: both eyes in one pass from one game frame, much "
-                            "faster, but still experimental: some effects (smoke, parts of the ground, markers) can show "
-                            "in one eye only. Mono: one centred picture shown to both eyes, with no 3D depth: for people "
-                            "who see with one eye, or for speed. Applies after a restart.", VR_OPT_RENDER, k_vr_render, 4);
+    Item render = vr_choice("Rendering", "How the two eyes are drawn. Automatic: Multiview when the graphics driver "
+                            "has it and Video's Upscaler is off, else Stereo. Stereo: one game frame per eye, the most "
+                            "compatible; the eyes are a moment apart, so flickering lights can differ between them. "
+                            "Multiview: both eyes in one pass from one game frame, much faster. Mono: one centred picture "
+                            "shown to both eyes, with no 3D depth: for people who see with one eye, or for speed. Applies "
+                            "after a restart.", VR_OPT_RENDER, k_vr_render, 4);
     // (a choice other than the one this run draws with says so: it applies only after a restart - a tester switched
     // in play and saw no change, 2026-11-25)
     render.label = [](const Item &, int x) {
         int s = vr_render_option_started();
-        bool locked = x == 2 && g_settings.vr[VR_OPT_EXPERIMENTAL] != 1;   // (Multiview: experimental)
+        bool locked = false;   // (Multiview was experimental until 2026-12-12: behind Experimental features)
         if (!locked && (s < 0 || x == s)) return tr(k_vr_render[x]);
         static char b[4][200];
         static int k;

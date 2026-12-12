@@ -13089,11 +13089,12 @@ static void fg_copy_hudless(void) {
 // its own, the presented frame where it differs from the HUD-less one and transparent elsewhere (vr_hud.frag), for a
 // layer in front of the eyes. Both are the presented frame's size, in GENERAL layout, valid until the next present.
 static struct { bool ok; VkImage scene, hud; VkFormat scene_fmt, hud_fmt; VkExtent2D ext; } vr_img;
-static struct { bool ok; VkImage image; VkFormat format; VkExtent2D ext; float near_z, far_z; } vr_depth_img;
+static struct { bool ok; VkImage image; VkFormat format; VkExtent2D ext; float near_z, far_z; uint32_t layer; } vr_depth_img;
 
-bool vk_vr_depth(VkImage *depth, VkFormat *depth_fmt, VkExtent2D *ext, float *near_z, float *far_z) {
+bool vk_vr_depth(VkImage *depth, uint32_t *layer, VkFormat *depth_fmt, VkExtent2D *ext, float *near_z, float *far_z) {
     if (!vr_depth_img.ok) return false;
     *depth = vr_depth_img.image;
+    *layer = vr_depth_img.layer;
     *depth_fmt = vr_depth_img.format;
     *ext = vr_depth_img.ext;
     *near_z = vr_depth_img.near_z;
@@ -13338,16 +13339,18 @@ static bool fg_project(const double *vp, const float *p, float ysign, bool gl_de
 
 // The world camera among this frame's candidates (fg_draw): the one on a depth target of w x h that the most draws
 // used, or -1
-static int cam_best(uint32_t w, uint32_t h) {
+static int cam_best_(uint32_t w, uint32_t h, bool per_eye) {
     int best = -1;
     for (int i = 0; i < fg.ncand; i++) {
         TexBackend *d = vk_tex(fg.cand[i].depth, true);
-        if (d->image && ((!w && !h) || (d->width == w && d->height == h)) && d->layers == 1 && d->samples == 1 &&
+        if (d->image && ((!w && !h) || (d->width == w && d->height == h)) &&
+            (d->layers == 1 || (per_eye && d->stereo)) && d->samples == 1 &&
             (best < 0 || fg.cand[i].draws > fg.cand[best].draws))
             best = i;
     }
     return best;
 }
+static int cam_best(uint32_t w, uint32_t h) { return cam_best_(w, h, false); }
 
 static bool scene_camera_and_depth(uint32_t w, uint32_t h, TexBackend **out_db, float inv_proj[16], float *out_near,
                                    float *out_far) {
@@ -13494,13 +13497,32 @@ int vk_fg_generate(NvnTexture *t, TexBackend *b, TexBackend **gens) {
     int best = scene ? cam_best(scene->width, scene->height) : -1;
 #ifdef SW_VR
     if (VR_DEPTH_WANTED()) {
-        int di = best >= 0 ? best : cam_best(0, 0);
+        extern int vr_presenting_eye(void);
+        // (multiview: the scene's depth is per eye, its two layers - cam_best leaves those out for its other users)
+        int di = best >= 0 ? best : cam_best_(0, 0, true);
+        // (multiview's right eye is the frame's second present, after this function let the candidates go: the left
+        // present keeps the per-eye depth it found, and the right one takes its other layer)
+        static struct { bool ok; VkImage image; VkFormat format; VkExtent2D ext; float near_z, far_z; } mv_keep;
+        int peye = vk_eye_layer == 1 || vr_presenting_eye() == 1;
+        if (di < 0 && peye == 1 && mv_keep.ok) {
+            vr_depth_img = (typeof(vr_depth_img)){true, mv_keep.image, mv_keep.format, mv_keep.ext, mv_keep.near_z,
+                                                  mv_keep.far_z, 1};
+            mv_keep.ok = false;
+        }
+        if (peye == 0) mv_keep.ok = false;
         if (di >= 0) {
             TexBackend *db = vk_tex(fg.cand[di].depth, true);
             const float *m = fg.cand[di].m;
-            if (db->image && (db->aspect & VK_IMAGE_ASPECT_DEPTH_BIT) && db->layers == 1 && db->samples == 1 &&
+            if (db->image && (db->aspect & VK_IMAGE_ASPECT_DEPTH_BIT) && (db->layers == 1 || db->stereo) && db->samples == 1 &&
                 isfinite(m[56]) && isfinite(m[57]) && m[56] > 0.0f && m[57] > m[56])
-                vr_depth_img = (typeof(vr_depth_img)){true, db->image, db->format, {db->width, db->height}, m[56], m[57]};
+                // (multiview: a per-eye depth, the eyes its two layers; the presented eye's goes to the compositor -
+                // Automatic fell back to Stereo for SAVAGEWIND_VR_DEPTH until 2026-12-12)
+            {
+                vr_depth_img = (typeof(vr_depth_img)){true, db->image, db->format, {db->width, db->height}, m[56], m[57],
+                                                      db->stereo && peye == 1 ? 1u : 0u};
+                if (db->stereo && peye == 0)
+                    mv_keep = (typeof(mv_keep)){true, db->image, db->format, {db->width, db->height}, m[56], m[57]};
+            }
         }
     }
 #endif
