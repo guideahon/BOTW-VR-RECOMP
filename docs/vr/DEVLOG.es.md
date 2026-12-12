@@ -9,6 +9,17 @@ probar con el visor puesto, en [CHECKLIST.es.md](CHECKLIST.es.md); el estado de 
 
 ## 2026-12-12 (el hilo que traduce +5%; Multiview por defecto; la profundidad de los ojos en Multiview; renderizado foveado; modo foto)
 
+- **Multiview +18% (166,9 -> 196,5 fps en el visor)**: perfilado, el hilo que traduce de Multiview gastaba ~12% en
+  copiar y rellenar con ceros el bloque de constantes por ojo (cb3): las 64 filas de cámara del ojo derecho iban
+  después de todo el bloque declarado (4032 filas en uno indexado dinámicamente) y el hueco se rellenaba cada vez -
+  1,3 GB por segundo contra 75 MB de datos del juego. Ahora las filas del ojo derecho van primero y los bytes del juego
+  después (translate.c cbuf_ref, exec.c cbuf_info), armado directo en la memoria transitoria, con el rango terminando
+  en los bytes del juego (una lectura más allá da 0 por el acceso robusto, como en el camino de un solo ojo). La
+  búsqueda de filas de cámara saltea las filas que no tienen norma 1. Igualdad de ojos, ojos separados,
+  eyes-multiview, manos, tercera persona, profundidad: sin cambios. Escribir el diseño viejo en el lugar (sin la
+  segunda copia) no ganaba nada: el costo era el relleno. Las búsquedas del parche (4-5% cada una) son lecturas de
+  memoria, no comparaciones: un filtro más barato no cambió nada y quedó afuera.
+
 - **El hilo que traduce, perfilado en Linux** (`perf record` sobre el juego en Estéreo, fake_xr): el hilo ocupado ~97%,
   el límite. ~5% se iba en preguntar, casi en cada draw, si el visor muestra el juego (`vr_world_view`: recorría las
   pantallas, el evento y la pausa del juego cada vez, más una lectura del reloj), desde el salto del destello del sol

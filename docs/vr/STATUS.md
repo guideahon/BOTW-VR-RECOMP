@@ -43,8 +43,8 @@ validated in the headset, 1 failing in the headset (O18, Multiview). The regress
 
 ## Performance (measured on Linux, 2026-12-12)
 
-Ryzen 9 9950X3D, RTX 3090, fake_xr, eyes 1374x1440, the Performance preset on, Great Plateau: **Multiview 165.9 headset
-fps (Automatic since 2026-12-12), Stereo 122.5** (116.7 before the translating thread's per-draw checks were cut, +5%,
+Ryzen 9 9950X3D, RTX 3090, fake_xr, eyes 1374x1440, the Performance preset on, Great Plateau: **Multiview 196.5 headset
+fps (Automatic since 2026-12-12; 165.9 before its constant-buffer copies were cut, +18%), Stereo 122.5** (116.7 before the translating thread's per-draw checks were cut, +5%,
 4 interleaved rounds). All modes are limited by the translating thread (one core busy ~97%; its profile is flat now:
 the command loop, draws, descriptor sets). Windows, 2026-11-25: Stereo 98.5, Multiview 147.5, Mono 178.6. Details:
 [PERFORMANCE.md](PERFORMANCE.md), [PERFORMANCE-PLAN.md](PERFORMANCE-PLAN.md).

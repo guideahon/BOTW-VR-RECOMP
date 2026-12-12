@@ -7,6 +7,16 @@ engineering: [re-notes.md](re-notes.md); the state of every feature: [FEATURES.m
 
 ## 2026-12-12 (the translating thread +5%; Multiview the default; the eyes' depth in Multiview; foveated rendering; photo mode)
 
+- **Multiview +18% (166.9 -> 196.5 headset fps)**: profiled, multiview's translating thread spent ~12% copying and
+  zero-filling the per-eye constant block (cb3): the right eye's 64 camera rows came after the whole declared block
+  (4032 rows for a dynamically indexed one) and the gap was zeroed every time - 1.3 GB a second against 75 MB of the
+  game's bytes. Now the right eye's rows come first and the game's bytes after (translate.c cbuf_ref, exec.c
+  cbuf_info), built in the transient memory directly, the range ending with the game's bytes (a read past them gives
+  0 by robust buffer access, as the single-eye path's). The camera-row search skips rows that are not unit length.
+  Eye-match, eye-shift, eyes-multiview, hands, third person, depth: unchanged. Writing the old layout in place (no
+  second copy) alone gained nothing: the zero-fill was the cost. The patch's own searches (4-5% each) are memory
+  reads, not comparisons: a cheaper test changed nothing and was left out.
+
 - **The translating thread, profiled on Linux** (`perf record` on the game in Stereo, fake_xr): the thread busy ~97%,
   the limit. ~5% of it went to asking, for nearly every draw, whether the headset shows play (`vr_world_view`: the
   game's screens, event and pause walked each time, plus a clock read), through the sun flare's skip (asked before the

@@ -44,7 +44,7 @@ manos), 4 validadas en el visor, 1 fallando en el visor (O18, Multiview). La sui
 ## Rendimiento (medido en Linux, 2026-12-12)
 
 Ryzen 9 9950X3D, RTX 3090, fake_xr, ojos de 1374x1440, el preset Rendimiento encendido, Meseta de los Albores:
-**Multiview 165,9 fps en el visor (Automático desde 2026-12-12), Estéreo 122,5** (116,7 antes de recortar los chequeos
+**Multiview 196,5 fps en el visor (Automático desde 2026-12-12; 165,9 antes de recortar sus copias de constant buffers, +18%), Estéreo 122,5** (116,7 antes de recortar los chequeos
 por draw del hilo que traduce, +5%, 4 rondas intercaladas). Todos los modos están limitados por el hilo que traduce (un
 núcleo ocupado ~97%; su perfil ya es plano: el bucle de comandos, los draws, los descriptor sets). Windows, 2026-11-25:
 Estéreo 98,5, Multiview 147,5, Mono 178,6. Detalle: [PERFORMANCE.es.md](PERFORMANCE.es.md),
