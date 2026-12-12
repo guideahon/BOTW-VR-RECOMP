@@ -7,6 +7,36 @@ en [../VR.md](../VR.md) (variables, tests) y la ingeniería inversa en [re-notes
 probar con el visor puesto, en [CHECKLIST.es.md](CHECKLIST.es.md); el estado de cada feature, en
 [FEATURES.es.md](FEATURES.es.md).
 
+## 2026-12-12 (el hilo que traduce +5%; Multiview por defecto; la profundidad de los ojos en Multiview)
+
+- **El hilo que traduce, perfilado en Linux** (`perf record` sobre el juego en Estéreo, fake_xr): el hilo ocupado ~97%,
+  el límite. ~5% se iba en preguntar, casi en cada draw, si el visor muestra el juego (`vr_world_view`: recorría las
+  pantallas, el evento y la pausa del juego cada vez, más una lectura del reloj), desde el salto del destello del sol
+  (preguntado antes de comparar los hashes de shader), el campo de los ojos en las constantes, `vr_sync_mode` en cada
+  comando de una lista y la llamada del censo de sync. Ahora: la respuesta se guarda 32 preguntas dentro de un cuadro
+  presentado por hilo, los hashes primero, el modo una vez por lista, el censo solo con su variable. **Estéreo 116,7 ->
+  122,5 fps en el visor** (4 rondas intercaladas, Meseta de los Albores, el preset Rendimiento). Lo que queda es plano:
+  el bucle de comandos (~10%), `draw_` (~15%), descriptor sets, constant buffers; la espera activa de 60 us del grabador
+  es el ajuste de upstream.
+- **Multiview es la elección de Automático** (165,9 fps en el visor contra 122,5 de Estéreo): estaba frenado desde un
+  reporte en el visor (2026-11-25: humo, suelo, un marcador en un solo ojo) que las pruebas de igualdad de ojos, con los
+  ojos a 0 m, no podían volver a ver. `tools/vr/test_vr_eye_shift.py` (caso `eyes-apart-multiview`) mira con los ojos
+  separados: en un mismo arranque se captura la cabeza en A, después corrida a la derecha una IPD (B: su ojo izquierdo
+  donde estaba el derecho de A), y de nuevo en A (C). El ojo derecho de A contra el izquierdo de B, menos el derecho de
+  A contra el derecho de C (lo que se movió en esos segundos: agua, hojas), muestra cualquier cosa que un ojo haya
+  dibujado desde el lugar del otro. Kakariko, cuatro direcciones, el 60% de arriba de la imagen (las manos de Link,
+  abajo, siguen a la cabeza con su propio retardo): Multiview 1,8, -0,6, 0,2, -0,7% por encima del tiempo; Estéreo
+  igual. La IPD sola cambia 12-29% de la imagen, así que la prueba puede ver un pase así. Multiview ya no está detrás de
+  Funciones experimentales; el texto de Renderizado en los 14 idiomas lo dice.
+- **La profundidad de los ojos en Multiview (V15)**: `SAVAGEWIND_VR_DEPTH=1` hacía que Automático volviera a Estéreo.
+  La profundidad de Multiview es por ojo (dos capas); sus candidatos quedaban afuera (`cam_best` toma imágenes de una
+  capa) y el ojo derecho, el segundo present del cuadro, llegaba después de que se soltaran los candidatos. Ahora la capa
+  del ojo presentado va a su swapchain de profundidad, la del derecho desde la profundidad guardada del par. fake_xr
+  guarda la profundidad de cada vista en un `shot` (`<tag>_depth.pgm`, 16 bits) y la anota en el log;
+  `tools/vr/test_vr_depth.py` (caso `depth-per-eye`): en Multiview y Estéreo los dos ojos reciben profundidad con el
+  mundo (82%), la del derecho no es la del izquierdo y es la del izquierdo vista desde el derecho (en la grilla común de
+  los campos: Multiview 15 pasos, Estéreo 12). Sigue apagada por defecto (Virtual Desktop perdía la GPU con ella).
+
 ## 2026-12-11 (cámara de tercera persona a través de paredes, P14; un intento con el hilo que traduce)
 
 - **Cámara a través de paredes** (Opciones > VR, `vr_camera_through_walls`, `SAVAGEWIND_VR_CAMERA_THROUGH_WALLS=1`;

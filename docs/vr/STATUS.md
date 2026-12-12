@@ -41,11 +41,13 @@ validated in the headset, 1 failing in the headset (O18, Multiview). The regress
 | - | The regression suite: every check that ever found a bug, run before each release | `tools/vr/regress.py` (`make vr-regress`) |
 | - | Savage Wind 0.7.0-beta.1 merged (branch only): frame generation, ray tracing, F5's 30 fps off in VR; VRAM estimate counts both eyes | 40 of 49 unit test groups (the 9 others fail the same before the merge), suite 25/25 |
 
-## Performance (measured on Windows, 2026-11-25)
+## Performance (measured on Linux, 2026-12-12)
 
-Ryzen 9 9950X3D, RTX 3090, fake_xr, eyes 1718x1800, 5 interleaved runs: **Stereo 98.5 headset fps, Multiview 147.5,
-Mono 178.6**, all three limited by the translating thread (GPU 64-69%). Options > VR > Performance adds 25-31%.
-Automatic = Stereo. Details: [PERFORMANCE.md](PERFORMANCE.md), [PERFORMANCE-PLAN.md](PERFORMANCE-PLAN.md).
+Ryzen 9 9950X3D, RTX 3090, fake_xr, eyes 1374x1440, the Performance preset on, Great Plateau: **Multiview 165.9 headset
+fps (Automatic since 2026-12-12), Stereo 122.5** (116.7 before the translating thread's per-draw checks were cut, +5%,
+4 interleaved rounds). All modes are limited by the translating thread (one core busy ~97%; its profile is flat now:
+the command loop, draws, descriptor sets). Windows, 2026-11-25: Stereo 98.5, Multiview 147.5, Mono 178.6. Details:
+[PERFORMANCE.md](PERFORMANCE.md), [PERFORMANCE-PLAN.md](PERFORMANCE-PLAN.md).
 
 ## Left to fix
 
@@ -64,7 +66,7 @@ Bugs and pending work on what exists, in order. Each item says how to tell it is
 
 | ID | What | State | Next step |
 |---|---|---|---|
-| O18 | Multiview: smoke, part of the ground and an enemy marker in one eye only; item windows stretched (headset, 2026-11-25) | experimental, off by default; fake_xr shows the eyes matching at seven places | a headset report on the current build; capture both eyes where it differs |
+| O18 | Multiview: smoke, part of the ground and an enemy marker in one eye only; item windows stretched (headset, 2026-11-25) | the default since 2026-12-12: fake_xr shows the eyes matching at seven places (0 m apart) and, with the eyes apart, each eye drawing from its own place (`test_vr_eye_shift.py`); the HUD and terrain fixes came after that report | a headset report on the current build; capture both eyes where it differs (`SAVAGEWIND_VR_DUMP_EYES`) |
 | B14 | Gear flickering while running: fixed and tested at fake_xr's ~200 fps, but with the 100% save's own gear the old code held at that rate: the tester's case needs the headset's rate | fix unconfirmed in the headset | headset report; or a fake_xr run capped at 90 Hz |
 | H10 | Markers over enemies sit on the HUD panel, not at the enemy's depth | known, "ignore for now" in the checklist | place them in the world per eye |
 | - | Animals and enemies freeze a few metres away and move only up close (headset, 2026-11-24) | **likely fixed on `merge-beta1` (2026-12-10):** VR zeroed every occlusion query to hide the sun's flare, and Savage Wind found (#1361) that a sun counted as unseen kept enemies from chasing; now only the sun's query, reported as 1, as upstream | confirm in the headset: a save in front of animals and enemies |
@@ -104,11 +106,11 @@ What is not built yet, by size. A row with an ID is in [FEATURES.md](FEATURES.md
 
 | ID | What | How |
 |---|---|---|
-| O18 | Multiview finished, then the default (Automatic) | the differences between the eyes in a headset (smoke, ground, markers, item windows), per-object motion vectors, the mixed 64x64 reflection passes; +50% fps over Stereo |
-| O13 | The sun's shadows once a stereo pair (off: the right eye's came out wrong) | find what the right eye reads from the shadow pass a frame off; +3-6% fps |
+| O18 | ~~Multiview the default~~: **Automatic since 2026-12-12** (165.9 against 122.5 headset fps) | left: per-object motion vectors for TAA, the mixed 64x64 reflection passes, Video's Upscaler (Automatic picks Stereo with it on); a headset's confirmation |
+| O13 | The sun's shadows once a stereo pair (off: the right eye's came out wrong) | Stereo only now: Multiview, the default, draws them once a pair. Needs the game's cascade fit with the pair's left camera (RE) |
 | - | More speed: the translating thread is the limit in every mode (GPU 64-69%) | per-draw costs (descriptor sets 1.2 ms, prep 1.1 ms a frame); PGO against PGO; measure a slower CPU |
-| O17 | Synchronous stereo (one game frame a pair, translated twice) | prototype at 79.6 fps; [SYNC_STEREO.md](SYNC_STEREO.md); only worth it if Multiview cannot be finished |
-| V15 | Depth for reprojection (on by default) | retry with the OpenXR queue lock (Virtual Desktop lost the GPU with it) |
+| O17 | ~~Synchronous stereo~~ | not needed: Multiview, the default, is one game frame a pair |
+| V15 | Depth for reprojection (on by default) | each eye's depth now in Stereo and Multiview (`test_vr_depth.py`, 2026-12-12); on by default needs a runtime that keeps the GPU (Virtual Desktop lost it): a headset test with SteamVR or Meta Link |
 | O07 | Foveated rendering | variable rate shading inside the game's own passes (VDXR offers no `XR_FB_foveation`); only useful once GPU-bound (standalone, Steam Frame) |
 | - | Automated checks for the 28 rows with no AI check yet (B07, A10, R05, I01-I03, I05, I07, H09, E05, S01-S16...; S07, V09, V17 and S02 done 2026-12-10) | fake_xr scenarios like the regression cases: throw an object, ride a horse, cook, light grass with a torch |
 

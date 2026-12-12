@@ -41,11 +41,13 @@ manos), 4 validadas en el visor, 1 fallando en el visor (O18, Multiview). La sui
 | - | La suite de regresión: cada prueba que alguna vez encontró un bug, antes de cada release | `tools/vr/regress.py` (`make vr-regress`) |
 | - | Savage Wind 0.7.0-beta.1 mergeado (sólo en la rama): generación de frames, ray tracing y el tope de 30 fps de F5 apagados en VR; la estimación de VRAM cuenta los dos ojos | 40 de 49 grupos de tests unitarios (los otros 9 fallan igual antes del merge), suite 25/25 |
 
-## Rendimiento (medido en Windows, 2026-11-25)
+## Rendimiento (medido en Linux, 2026-12-12)
 
-Ryzen 9 9950X3D, RTX 3090, fake_xr, ojos de 1718x1800, 5 corridas intercaladas: **Estéreo 98,5 fps en el visor,
-Multiview 147,5, Mono 178,6**, los tres limitados por el hilo que traduce (GPU 64-69%). Opciones > VR > Rendimiento
-suma 25-31%. Automático = Estéreo. Detalle: [PERFORMANCE.es.md](PERFORMANCE.es.md),
+Ryzen 9 9950X3D, RTX 3090, fake_xr, ojos de 1374x1440, el preset Rendimiento encendido, Meseta de los Albores:
+**Multiview 165,9 fps en el visor (Automático desde 2026-12-12), Estéreo 122,5** (116,7 antes de recortar los chequeos
+por draw del hilo que traduce, +5%, 4 rondas intercaladas). Todos los modos están limitados por el hilo que traduce (un
+núcleo ocupado ~97%; su perfil ya es plano: el bucle de comandos, los draws, los descriptor sets). Windows, 2026-11-25:
+Estéreo 98,5, Multiview 147,5, Mono 178,6. Detalle: [PERFORMANCE.es.md](PERFORMANCE.es.md),
 [PERFORMANCE-PLAN.es.md](PERFORMANCE-PLAN.es.md).
 
 ## Falta corregir
@@ -65,7 +67,7 @@ Bugs y pendientes sobre lo que ya existe, en orden. Cada punto dice cómo saber 
 
 | ID | Qué | Estado | Próximo paso |
 |---|---|---|---|
-| O18 | Multiview: humo, parte del suelo y un marcador de enemigo en un solo ojo; ventanas de objetos estiradas (visor, 2026-11-25) | experimental, apagado por defecto; fake_xr muestra los ojos iguales en siete lugares | un reporte en el visor con el build actual; capturar los dos ojos donde difiera |
+| O18 | Multiview: humo, parte del suelo y un marcador de enemigo en un solo ojo; ventanas de objetos estiradas (visor, 2026-11-25) | el modo por defecto desde 2026-12-12: fake_xr muestra los ojos iguales en siete lugares (a 0 m) y, con los ojos separados, cada ojo dibujando desde su lugar (`test_vr_eye_shift.py`); los arreglos del HUD y del terreno vinieron después de ese reporte | un reporte en el visor con el build actual; capturar los dos ojos donde difiera (`SAVAGEWIND_VR_DUMP_EYES`) |
 | B14 | El equipo parpadeando al correr: arreglado y probado a ~200 fps de fake_xr, pero con el equipo propio de la partida 100% el código viejo aguantaba a ese ritmo: el caso del tester necesita el ritmo del visor | arreglo sin confirmar en el visor | reporte del visor; o fake_xr limitado a 90 Hz |
 | H10 | Los marcadores sobre enemigos quedan en el panel del HUD, no a la profundidad del enemigo | conocido, "ignorar por ahora" en el checklist | ver "Falta implementar" |
 | - | Animales y enemigos se congelan a unos metros y se mueven sólo de cerca (visor, 2026-11-24) | **probablemente arreglado en `merge-beta1` (2026-12-10):** VR ponía en cero todas las consultas de oclusión para ocultar el destello del sol, y Savage Wind encontró (#1361) que un sol "no visto" hacía que los enemigos no persiguieran; ahora sólo la del sol, informada como 1, como upstream | confirmarlo en el visor: una partida frente a animales y enemigos |
@@ -105,11 +107,11 @@ también en [BETTERVR-GAP.es.md](BETTERVR-GAP.es.md).
 
 | ID | Qué | Cómo |
 |---|---|---|
-| O18 | Terminar Multiview y hacerlo el modo por defecto (Automático) | las diferencias entre ojos en el visor (humo, suelo, marcadores, ventanas de objetos), vectores de movimiento por objeto, los pases de reflejos mixtos de 64x64; +50% fps sobre Estéreo |
-| O13 | Las sombras del sol una vez por par estéreo (apagado: las del ojo derecho salían mal) | encontrar qué lee el ojo derecho del pase de sombras con un cuadro de atraso; +3-6% fps |
+| O18 | ~~Multiview por defecto~~: **Automático desde 2026-12-12** (165,9 contra 122,5 fps en el visor) | falta: vectores de movimiento por objeto para el TAA, las pasadas mixtas de reflejos de 64x64, el Escalado de Video (Automático elige Estéreo si está activo); la confirmación en un visor |
+| O13 | Las sombras del sol una vez por par estéreo (apagado: las del ojo derecho salían mal) | ahora solo para Estéreo: Multiview, el modo por defecto, ya las dibuja una vez por par. Necesita el ajuste de cascadas del juego con la cámara izquierda del par (RE) |
 | - | Más velocidad: el hilo que traduce es el límite en todos los modos (GPU 64-69%) | costos por draw (descriptor sets 1,2 ms, preparación 1,1 ms por cuadro); PGO contra PGO; medir una CPU más lenta |
-| O17 | Estéreo sincrónico (un cuadro del juego por par, traducido dos veces) | prototipo a 79,6 fps; [SYNC_STEREO.md](SYNC_STEREO.md); sólo vale si Multiview no se puede terminar |
-| V15 | Profundidad para reproyección (encendida por defecto) | reintentar con el lock de la cola de OpenXR (Virtual Desktop perdía la GPU) |
+| O17 | ~~Estéreo sincrónico~~ | ya no hace falta: Multiview, el modo por defecto, es un cuadro del juego por par |
+| V15 | Profundidad para reproyección (encendida por defecto) | la profundidad de cada ojo ya va en Estéreo y Multiview (`test_vr_depth.py`, 2026-12-12); encenderla por defecto necesita un runtime que no pierda la GPU (Virtual Desktop la perdía): probar en el visor con SteamVR o Meta Link |
 | O07 | Renderizado foveado | variable rate shading dentro de los pases del juego (VDXR no ofrece `XR_FB_foveation`); sólo sirve cuando el límite es la GPU (standalone, Steam Frame) |
 | - | Pruebas automáticas para las 28 filas sin control de IA (B07, A10, R05, I01-I03, I05, I07, H09, E05, S01-S16...; S07, V09, V17 y S02 hechas el 2026-12-10) | escenarios de fake_xr como los casos de regresión: tirar un objeto, montar a caballo, cocinar, prender pasto con una antorcha |
 

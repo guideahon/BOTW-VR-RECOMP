@@ -5,6 +5,34 @@
 What was done, how it was tested and what is left, newest first. Settings and tests: [../VR.md](../VR.md); reverse
 engineering: [re-notes.md](re-notes.md); the state of every feature: [FEATURES.md](FEATURES.md).
 
+## 2026-12-12 (the translating thread +5%; Multiview the default; the eyes' depth in Multiview)
+
+- **The translating thread, profiled on Linux** (`perf record` on the game in Stereo, fake_xr): the thread busy ~97%,
+  the limit. ~5% of it went to asking, for nearly every draw, whether the headset shows play (`vr_world_view`: the
+  game's screens, event and pause walked each time, plus a clock read), through the sun flare's skip (asked before the
+  shader hashes it checks), the eyes' field in the constants, `vr_sync_mode` for every command of a list and the sync
+  census call. Now: the answer kept for 32 asks within a presented frame per thread, the hashes first, the mode once a
+  list, the census only with its variable. **Stereo 116.7 -> 122.5 headset fps** (4 interleaved rounds, Great Plateau,
+  the Performance preset). What is left is flat: the command loop (~10%), `draw_` (~15%), descriptor sets, constant
+  buffers; the recorder's 60 us spin is upstream's tuning.
+- **Multiview is Automatic's choice** (165.9 headset fps against Stereo's 122.5): it was held back since a headset
+  report (2026-11-25: smoke, ground, a marker in one eye) that the eye-match checks, with the eyes 0 m apart, could not
+  see again. `tools/vr/test_vr_eye_shift.py` (suite `eyes-apart-multiview`) looks with the eyes apart: in one boot the
+  head is captured at A, then moved right by the IPD (B: its left eye where A's right eye was), then back at A (C).
+  A's right eye against B's left eye, less A's right against C's right (what moved over the same seconds: water,
+  leaves), shows anything an eye drew from the other's place. Kakariko, four yaws, the picture's upper 60% (Link's
+  hands below follow the head with a lag of their own): Multiview 1.8, -0.6, 0.2, -0.7% beyond time; Stereo alike. The
+  IPD alone changes 12-29% of the picture, so the test can see such a pass. Multiview is no longer behind Experimental
+  features; the Rendering text in the 14 languages says so.
+- **The eyes' depth in Multiview (V15)**: `SAVAGEWIND_VR_DEPTH=1` made Automatic fall back to Stereo. Multiview's depth
+  is per eye (two layers); its candidates were left out (`cam_best` takes one-layer images) and the right eye, the
+  frame's second present, came after the candidates were let go. Now the presented eye's layer goes to its depth
+  swapchain, the right one from the pair's kept depth. fake_xr saves each view's composition depth at a `shot`
+  (`<tag>_depth.pgm`, 16-bit) and logs it; `tools/vr/test_vr_depth.py` (suite `depth-per-eye`): in Multiview and
+  Stereo both eyes get depth with the world in it (82%), the right eye's is not the left one's and is the left one's
+  seen from the right (on the fields' common grid: Multiview 15 steps, Stereo 12). Still off by default (Virtual
+  Desktop lost the GPU with it).
+
 ## 2026-12-11 (third-person camera through walls, P14; a translating-thread try)
 
 - **Camera through walls** (Options > VR, `vr_camera_through_walls`, `SAVAGEWIND_VR_CAMERA_THROUGH_WALLS=1`; off by

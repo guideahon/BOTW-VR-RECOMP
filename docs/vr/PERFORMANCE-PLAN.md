@@ -16,7 +16,7 @@ dev build, Great Plateau, a scratch save, 5 interleaved rounds ([DEVLOG.md](DEVL
 | Mono | 178.6 | 1.81 | 5.60 (5.8 / 6.1) | 64% | only when chosen; never automatic |
 | Synchronous stereo (prototype) | 79.6 | 0.81 | 12.56 | 41% | research, hidden (`SAVAGEWIND_VR_SYNC=1`) |
 
-- **Done:** the selector (Options > VR > Rendering, also in the launcher; Automatic picks Stereo for now (Multiview once both eyes match); Mono never automatic); the fallback to Stereo on a driver
+- **Done:** the selector (Options > VR > Rendering, also in the launcher; Automatic picks Multiview since 2026-12-12 (Stereo with Video's Upscaler on or no driver support); Mono never automatic); the fallback to Stereo on a driver
   without multiview; smooth turning in multiview (it jumped 0.35 rad at a time) and the view with the hands' anchor;
   Mono checked (the same bytes in both eyes, views from the head's centre, one update a pair); the tools (`vr
   frametimes`, `vr lead`, `test_vr_mono.py`, `test_vr_sun_flare.py`, `--mode` in the tests).
@@ -32,7 +32,7 @@ dev build, Great Plateau, a scratch save, 5 interleaved rounds ([DEVLOG.md](DEVL
 
 | Option | What | Rules |
 |---|---|---|
-| **Automatic (recommended)** | Stereo for now; Multiview once it draws both eyes alike everywhere (then: when the driver supports it and none of Video's Upscaler, Sharpening or Colour is on) | Never picks Mono |
+| **Automatic (recommended)** | Multiview since 2026-12-12 (both eyes alike standing in one place and each from its own place with the eyes apart: `test_vr_eye_match.py`, `test_vr_eye_shift.py`), when the driver supports it and Video's Upscaler is off; else Stereo | Never picks Mono |
 | **Stereo** | A game frame per eye (the path every earlier release used) | The fallback; for A/B and driver trouble |
 | **Multiview** | One game update a pair, both eyes drawn into two layers in one pass | Falls back to Stereo on a driver without multiview |
 | **Mono (same picture in each eye)** | One centred view for both eyes | No binocular disparity or stereoscopic depth; an accessibility option for people who see with one eye and a speed option; only by explicit choice |

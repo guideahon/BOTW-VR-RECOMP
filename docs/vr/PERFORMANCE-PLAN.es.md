@@ -18,7 +18,7 @@ build de desarrollo, Meseta de los Albores, partida de scratch, 5 rondas interca
 | Mono | 178,6 | 1,81 | 5,60 (5,8 / 6,1) | 64% | sólo si se elige; nunca automático |
 | Estéreo sincrónico (prototipo) | 79,6 | 0,81 | 12,56 | 41% | investigación, oculto (`SAVAGEWIND_VR_SYNC=1`) |
 
-- **Hecho:** el selector (Opciones > VR > Renderizado, también en el launcher; Automático elige Estéreo por ahora (Multiview cuando los dos ojos coincidan); Mono nunca automático); el fallback a Estéreo con
+- **Hecho:** el selector (Opciones > VR > Renderizado, también en el launcher; Automático elige Multiview desde 2026-12-12 (Estéreo con el Escalado de Video activo o sin soporte del controlador); Mono nunca automático); el fallback a Estéreo con
   un driver sin multiview; el giro suave en multiview (saltaba de a 0,35 rad) y la vista con el ancla de las manos;
   Mono comprobado (mismos bytes en los dos ojos, vistas desde el centro de la cabeza, una actualización por par); las
   herramientas (`vr frametimes`, `vr lead`, `test_vr_mono.py`, `test_vr_sun_flare.py`, `--mode` en los tests).
