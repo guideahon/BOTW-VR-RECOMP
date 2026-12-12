@@ -13,7 +13,7 @@ En español: [FEATURES.es.md](FEATURES.es.md).
   the game window and `savagewind.log` if you can.
 - **Origin**: BVR from BetterVR, Mod this mod's own, SW Savage Wind's.
 
-Summary: 205 features; implemented 188, AI validated 174, human validated 4, failing in the headset 1.
+Summary: 205 features; implemented 188, AI validated 175, human validated 4, failing in the headset 1.
 
 ## V. Headset and picture
 
@@ -116,7 +116,7 @@ Summary: 205 features; implemented 188, AI validated 174, human validated 4, fai
 | C31 | Stick dead zone | BVR | ✅ | ✅ | ⬜ | Options > VR > Stick dead zone: raise it if Link walks on his own |
 | C32 | Fix controller rotation (Meta's Oculus runtime) | BVR | ✅ | 🟡 | ⬜ | Options > VR > Fix controller rotation: Automatic turns it on with the Oculus runtime |
 | C33 | No "nothing to draw" head shake | BVR | ✅ | ✅ | ⬜ | Without a bow, the right grip or trigger does not make Link shake his head |
-| C34 | Ladders handled specially (up and down whatever the view) | BVR | ✅ | 🟡 | ⬜ | On a ladder, look to a side and push forward: Link climbs (the turn checked on flat ground, not yet on a ladder) |
+| C34 | Ladders: up and down whatever the view. On a real ladder (Gerudo Highlands, test_vr_ladder_real.py) the game climbs with forward wherever the head looks (0, 90, -90, 180 degrees); BetterVR's stick turn stopped the climb looking 90 degrees aside and is off since 2026-12-12 (SAVAGEWIND_VR_LADDER=1: on) | BVR | ✅ | ✅ | ⬜ | On a ladder, look to a side and push forward: Link climbs |
 | C35 | A quick menu does not turn the view (the right stick picks in it) | Mod | ✅ | 🟡 | ✅ | Hold the runes or weapons menu, push the right stick to the sides, let go: the view looks where it did |
 | C36 | Climbing (Quest layout): A stays A (take an apple), B lets go | Mod | ✅ | ✅ | ⬜ | Hang on a tree with an apple near: A takes it, Link does not drop |
 

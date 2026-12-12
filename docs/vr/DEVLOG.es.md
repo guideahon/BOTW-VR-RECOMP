@@ -9,6 +9,16 @@ probar con el visor puesto, en [CHECKLIST.es.md](CHECKLIST.es.md); el estado de 
 
 ## 2026-12-12 (el hilo que traduce +5%; Multiview por defecto; la profundidad de los ojos en Multiview; renderizado foveado; modo foto)
 
+- **Escaleras sobre una escalera real (C34)**: la colocación del mapa (Map/MainField/*_Dynamic.smubin, leída con el
+  lector BYML del conversor de partidas) tiene escaleras: las de los fuertes bokoblin a la orilla del río están en el
+  agua (Link nada ahí), las de las Tierras altas Gerudo en tierra. `tools/vr/test_vr_ladder_real.py` pone a Link a
+  1,5 m de una (-1583,6, 143,1, 2381,7), gira la cabeza hacia ella y lo sube con el stick, después gira la cabeza 0 /
+  90 / -90 / 180 grados y empuja adelante. Sin el giro del stick de BetterVR sube 3,5 m en 2 s cada vez: acá el juego
+  lee el stick respecto de Link en la escalera. Con el giro (encendido hasta ahora) no subía nada mirando 90 grados al
+  costado. El giro queda apagado por defecto (`SAVAGEWIND_VR_LADDER=1`: encendido); la prueba está en la suite
+  (`ladder-real`). (`look` no dirige la marcha en primera persona: la vista descuenta los giros rápidos de la cámara del
+  juego; la dirige la cabeza.)
+
 - **Multiview +18% (166,9 -> 196,5 fps en el visor)**: perfilado, el hilo que traduce de Multiview gastaba ~12% en
   copiar y rellenar con ceros el bloque de constantes por ojo (cb3): las 64 filas de cámara del ojo derecho iban
   después de todo el bloque declarado (4032 filas en uno indexado dinámicamente) y el hueco se rellenaba cada vez -

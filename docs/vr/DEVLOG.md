@@ -7,6 +7,15 @@ engineering: [re-notes.md](re-notes.md); the state of every feature: [FEATURES.m
 
 ## 2026-12-12 (the translating thread +5%; Multiview the default; the eyes' depth in Multiview; foveated rendering; photo mode)
 
+- **Ladders on a real ladder (C34)**: the map's placement (Map/MainField/*_Dynamic.smubin, read with the save
+  converter's BYML reader) has ladders: the riverside Bokoblin bases' stand in water (Link swims there), the Gerudo
+  Highlands' are on land. `tools/vr/test_vr_ladder_real.py` puts Link 1.5 m from one (-1583.6, 143.1, 2381.7), turns
+  the head to it and walks him on with the thumbstick, then turns the head 0 / 90 / -90 / 180 degrees and pushes
+  forward. Without BetterVR's stick turn he climbs 3.5 m in 2 s every time: here the game reads the stick against Link
+  on a ladder. With the turn (on until now) he did not climb at all looking 90 degrees aside. The turn is off by default
+  (`SAVAGEWIND_VR_LADDER=1`: on); the test is in the suite (`ladder-real`). (`look` does not steer the walk in first
+  person: the view keeps the game camera's fast turns out; the head does.)
+
 - **Multiview +18% (166.9 -> 196.5 headset fps)**: profiled, multiview's translating thread spent ~12% copying and
   zero-filling the per-eye constant block (cb3): the right eye's 64 camera rows came after the whole declared block
   (4032 rows for a dynamically indexed one) and the gap was zeroed every time - 1.3 GB a second against 75 MB of the

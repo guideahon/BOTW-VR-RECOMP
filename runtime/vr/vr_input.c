@@ -916,11 +916,16 @@ void vr_input_apply(uint64_t *b, int32_t *lx, int32_t *ly, int32_t *rx, int32_t 
     bool ladder = false;
     if (o.lx || o.ly) {
         extern bool vr_player_flags(uint32_t *f), vr_skel_facing(float *yaw), vr_view_heading(float *yaw);
-        static int test = -1;
+        // Off by default since 2026-12-12: on a real ladder (the Gerudo Highlands', tools/vr/test_vr_ladder_real.py)
+        // the game climbs with forward whichever way the head looks (0, 90, -90, 180 degrees: 3.5 m in 2 s each) - it
+        // reads the stick against Link there, not the view - and this turn made forward a sideways push with the head
+        // 90 degrees aside: no climbing at all. SAVAGEWIND_VR_LADDER=1: on, as BetterVR's hook (made for Cemu's camera)
+        static int test = -1, off = -1;
         if (test < 0) test = getenv("SAVAGEWIND_VR_LADDER_TEST") && *getenv("SAVAGEWIND_VR_LADDER_TEST") == '1';
+        if (off < 0) off = !(getenv("SAVAGEWIND_VR_LADDER") && *getenv("SAVAGEWIND_VR_LADDER") == '1');
         uint32_t mf;
         float face, view;
-        bool on = test || (vr_player_flags(&mf) && (mf & ((1u << 4) | (1u << 7) | (1u << 10))) == (1u << 4));
+        bool on = !off && (test || (vr_player_flags(&mf) && (mf & ((1u << 4) | (1u << 7) | (1u << 10))) == (1u << 4)));
         if (on && vr_skel_facing(&face) && vr_view_heading(&view)) {
             float a = remainderf(face - view, 2 * 3.14159265f), cs = cosf(a), sn = sinf(a), x = (float)o.lx, y = (float)o.ly;
             o.lx = (int32_t)(x * cs - y * sn), o.ly = (int32_t)(x * sn + y * cs);

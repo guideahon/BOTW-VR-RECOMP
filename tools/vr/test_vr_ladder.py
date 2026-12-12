@@ -22,6 +22,7 @@ def walk(save, out, ladder):
     env = {'SAVAGEWIND_VR_STEREO': '0'}
     if ladder:
         env['SAVAGEWIND_VR_LADDER_TEST'] = '1'
+        env['SAVAGEWIND_VR_LADDER'] = '1'   # (the turn is off by default since 2026-12-12)
     sim = handsim.Sim(save, out, env)
     try:
         sim.run('head 0 1.7 0 0 0 0')
