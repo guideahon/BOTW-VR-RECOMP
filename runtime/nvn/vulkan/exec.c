@@ -6394,36 +6394,46 @@ static VkDescriptorBufferInfo cbuf_info(int stage, ShaderInfo *si, int k, uint32
             }
         }
         if (half + cam <= sizeof mvb) {
-            memcpy(mvb, (const void *)(uintptr_t)r.addr, have);
-            if (hud_src) memcpy(mvb, hud_src, have < hud_last_n ? have : hud_last_n);
-            if (have < half) memset(mvb + have, 0, half - have);
+            // The right eye's MV_CAM_ROWS camera rows, then the game's bytes (translate.c cbuf_ref), built in the transient
+            // memory itself and only written (it can be write-combined). The range ends with the game's bytes: a read
+            // past them gives 0 as on the console (robust buffer access), as the other path's bound range does. Until
+            // 2026-12-12 the right eye's rows came after the whole declared block (4032 rows for a dynamic one) and the
+            // gap was zeroed for every block: 1.3 GB a second in multiview (191,000 blocks, 75 MB of the game's bytes)
+            uint64_t total = cam + have;
+            VkSpan sp = vk_transient(total, 256);
+            uint8_t *R = (uint8_t *)sp.ptr, *Lb = R + cam;
+            const uint8_t *g = (const uint8_t *)(uintptr_t)r.addr;
+            uint64_t hn = hud_src ? (have < hud_last_n ? have : hud_last_n) : 0;
+            memcpy(Lb, g, have);
+            if (hn) memcpy(Lb, hud_src, hn);
             uint64_t rc = have < cam ? have : cam;
-            memcpy(mvb + half, mvb, rc);
-            if (rc < cam) memset(mvb + half + rc, 0, cam - rc);
+            memcpy(R, g, rc);   // (the right eye's rows start as the left's: the game's, the HUD's over them)
+            if (hn) memcpy(R, hud_src, hn < rc ? hn : rc);
+            if (rc < cam) memset(R + rc, 0, cam - rc);
             // (blocks without the camera - the left pass's per-frame answer, sync_cam_buf - keep the left eye's rows)
             extern bool vr_sync_patch_any(const void *, uint64_t, void *);
             if (sync_cam_buf(r.addr, full) && vr_sync_patch_any((const void *)(uintptr_t)r.addr, full, full_r)) {
-                memcpy(mvb + half, full_r, rc < full ? rc : full);
+                memcpy(R, full_r, rc < full ? rc : full);
                 mv_cb_patched++, mv_f_patched++;
             } else {
                 mv_cb_plain++, mv_f_plain += sync_cam_buf(r.addr, full) != NULL;
             }
             static int dbg = -1;   // (a test) SAVAGEWIND_VR_MV_DEBUG=1: the right eye's view 1 m to the side
             if (dbg < 0) dbg = getenv("SAVAGEWIND_VR_MV_DEBUG") ? atoi(getenv("SAVAGEWIND_VR_MV_DEBUG")) : 0;
-            if (dbg == 1) { float *f = (float *)(void *)(mvb + half); f[3] += 1.0f; }
-            if (dbg == 4 && half >= 0x70) { float *f = (float *)(void *)(mvb + half); f[12 + 3] += 0.5f * f[12 + 15]; }   // (VP's x moved)
-            if (dbg == 2) memset(mvb + half, 0, cam);   // (the right eye with no camera: its picture empty)
+            if (dbg == 1) { float *f = (float *)(void *)R; f[3] = ((const float *)(const void *)g)[3] + 1.0f; }
+            if (dbg == 4 && have >= 0x70) { float *f = (float *)(void *)R; const float *gl = (const float *)(const void *)g; f[12 + 3] = gl[12 + 3] + 0.5f * gl[12 + 15]; }   // (VP's x moved)
+            if (dbg == 2) memset(R, 0, cam);   // (the right eye with no camera: its picture empty)
             if (dbg == 3) {   // (the first few blocks' rows, left and right)
                 static int nd;
                 if (nd++ < 3) {
-                    const float *L = (const float *)(void *)mvb, *R = (const float *)(void *)(mvb + half);
+                    const float *Lf = (const float *)(const void *)g, *Rf = (const float *)(void *)R;
                     LOG("[vk-mv] block: %llu rows, game size %llu, full %llu\n", (unsigned long long)(half / 16), (unsigned long long)r.size, (unsigned long long)full);
-                    for (uint64_t q = 0; q < cam / 16 && q < 16; q++)
+                    for (uint64_t q = 0; q < cam / 16 && q < 16 && q * 16 < have; q++)
                         LOG("[vk-mv]   row %2llu  L %10.4f %10.4f %10.4f %10.4f   R %10.4f %10.4f %10.4f %10.4f\n", (unsigned long long)q,
-                            L[4 * q], L[4 * q + 1], L[4 * q + 2], L[4 * q + 3], R[4 * q], R[4 * q + 1], R[4 * q + 2], R[4 * q + 3]);
+                            Lf[4 * q], Lf[4 * q + 1], Lf[4 * q + 2], Lf[4 * q + 3], Rf[4 * q], Rf[4 * q + 1], Rf[4 * q + 2], Rf[4 * q + 3]);
                 }
             }
-            VkDescriptorBufferInfo dd = ubo_span(vk_transient_copy(mvb, half + cam, 256), half + cam);
+            VkDescriptorBufferInfo dd = ubo_span(sp, total);
             uint64_t mask = 0;
             for (int i = 0; i < nuub; i++)
                 if (r.addr < uubt[i].hi && uubt[i].lo < r.addr + (r.size ? r.size : half)) mask |= 1ull << i;

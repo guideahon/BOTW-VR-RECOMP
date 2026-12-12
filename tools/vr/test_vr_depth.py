@@ -106,7 +106,8 @@ def main():
         z, m, s = best_shift(cl, cr)
         print('  right against left: %.1f%% the same; no shift %.5f, best shift %d grid steps %.5f' % (same, z, s, m))
         check(same < 90, '%s: the right eye\'s depth is not the left one\'s' % mode)
-        check(s != 0 and m < 0.7 * z, '%s: the right eye\'s depth is the left one\'s seen from the right eye (shifted %d grid steps)' % (mode, s))
+        check(s != 0 and m < 0.85 * z,   # (Stereo's eyes are two game frames: things moved between them)
+              '%s: the right eye\'s depth is the left one\'s seen from the right eye (shifted %d grid steps)' % (mode, s))
     print('PASS' if ok else 'FAIL')
     sys.exit(0 if ok else 1)
 

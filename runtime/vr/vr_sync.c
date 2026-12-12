@@ -254,7 +254,11 @@ bool vr_sync_camera_rows(const void *src, uint64_t size, uint64_t rows[4]) {
     pthread_mutex_unlock(&frames_lock);
     const float *d = src;
     int n = (int)(size / 4);
-    for (int i = 0; i + 12 <= n; i += 4)
+    for (int i = 0; i + 12 <= n; i += 4) {
+        // (a view's or inverse view's row starts with a rotation row: unit length. Most of a buffer's rows are not, and
+        // this one test leaves out the 16 comparisons below: the search was 7% of the translating thread in multiview)
+        float len2 = d[i] * d[i] + d[i + 1] * d[i + 1] + d[i + 2] * d[i + 2];
+        if (!(len2 > 0.999f && len2 < 1.001f)) continue;
         for (int j = 0; j < nm; j++)
             for (int w = 0; w < 2; w++) {
                 const float *v = m[j] + 12 * w;
@@ -264,6 +268,7 @@ bool vr_sync_camera_rows(const void *src, uint64_t size, uint64_t rows[4]) {
                     any = true;
                 }
             }
+    }
     for (int i = 0; i + 3 <= n; i += 4)   // (the eye's place: patched in the right pass, not a reason to mark)
         for (int j = 0; j < nm; j++)
             if (close1(d[i], e[j][0]) && close1(d[i + 1], e[j][1]) && close1(d[i + 2], e[j][2])) {

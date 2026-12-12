@@ -156,13 +156,19 @@ static const char *cbuf_ref(Ctx *c, int idx, int64_t off, const char *dyn, char 
         else c->info->cbuf_rows[idx][off >> 10] |= 1ull << ((off >> 4) & 63);
     }
     if (c->key && c->key->glsl && c->key->multiview && idx < 18 && (MV_CBUFS & (1u << idx))) {
-        // multiview: the camera's rows per eye (the right eye's MV_CAM_ROWS start mv<idx> vec4s on, after the whole
-        // block: declared in glsl_from_body); every other read, dynamic ones too, the block as the game has it
+        // multiview: the right eye's MV_CAM_ROWS camera rows first, then the block as the game has it (exec.c
+        // cbuf_info). The camera's rows read mv<idx> on (the left eye: past the right eye's rows; the right eye: its own,
+        // at 0); every other read, dynamic ones too, the game's block, MV_CAM_ROWS on. The bound range ends with the
+        // game's bytes, so a read past them gives 0 as on the console (robust buffer access) - until 2026-12-12 the
+        // right eye's rows came after the whole declared block, which had to be zeroed: 1.3 GB a second
         c->info->mv_cbufs |= 1u << idx;
         if (!dyn && off >= 0 && (uint64_t)(off >> 4) < MV_CAM_ROWS) {
             sprintf(buf, "cb%d[%lld + mv%d][%lld]", idx, (long long)(off >> 4), idx, (long long)((off >> 2) & 3));
             return buf;
         }
+        if (dyn) sprintf(buf, "cbr(cb%d, (%s) + %lldu)", idx, dyn, (long long)off + (long long)MV_CAM_ROWS * 16);
+        else sprintf(buf, "cb%d[%lld][%lld]", idx, (long long)(off >> 4) + (long long)MV_CAM_ROWS, (long long)((off >> 2) & 3));
+        return buf;
     }
     if (dyn) sprintf(buf, "cbr(cb%d, (%s) + %lldu)", idx, dyn, (long long)off);
     else sprintf(buf, "cb%d[%lld][%lld]", idx, (long long)(off >> 4), (long long)((off >> 2) & 3));
@@ -2467,11 +2473,11 @@ static ShaderInfo *glsl_finish(Ctx *c, bool any_branch, bool dbg) {
         if (c->cbuf_need[i] > n) n = c->cbuf_need[i];
         if ((info->cbuf_dynamic & (1u << i)) && n < 4096) n = 4096;
         if (!n) n = 1;
-        if (info->mv_cbufs & (1u << i)) {   // (multiview: the block, then the right eye's camera rows n vec4s on)
+        if (info->mv_cbufs & (1u << i)) {   // (multiview: the right eye's camera rows, then the block: cbuf_ref)
             if (n > MV_MAX_ROWS) n = MV_MAX_ROWS;
             info->mv_rows[i] = n;
             if (!(s.buf && strstr(s.buf, "GL_EXT_multiview"))) sp(&s, "#extension GL_EXT_multiview : require\n");
-            sp(&s, "#define mv%d (uint(gl_ViewIndex) * %uu)\n", i, n);
+            sp(&s, "#define mv%d ((1u - uint(gl_ViewIndex)) * %uu)\n", i, MV_CAM_ROWS);
             sp(&s, "layout(std140, set = %d, binding = %d) uniform CB%d { uvec4 cb%d[%u]; };\n", set, i, i, i,
                n + MV_CAM_ROWS);
             continue;
