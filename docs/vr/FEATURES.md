@@ -280,7 +280,7 @@ Summary: 205 features; implemented 188, AI validated 173, human validated 4, fai
 | S07 | Colour grading and colour vision in the headset (Colour vision did not reach the eyes until 2026-12-10; test_vr_colour.py) | SW | ✅ | ✅ | ⬜ | Video > Colour > Saturation, Accessibility > Colour vision: both change the picture in both eyes and the HUD |
 | S08 | Keyboard and mouse | SW | ➖ | ➖ | ➖ | Not for VR |
 | S09 | Gyro, Steam Input | SW | ➖ | ➖ | ➖ | Not for VR |
-| S10 | Save profiles, backups, Wii U / Cemu import | SW | ✅ | ⬜ | ⬜ | Load an imported save |
+| S10 | Save profiles, backups, Wii U / Cemu import (test_vr_import.py: the test save to the Wii U's format and back, played in the headset, its flags the original's; profiles and backups not checked in VR) | SW | ✅ | 🟡 | ⬜ | Load an imported save |
 | S11 | Photo mode (the free camera) in the headset: the head on the free camera as on the game's in third person, both eyes, Link seen whole (until 2026-12-12 its view went to the eyes with no head tracking); test_vr_photo.py | SW | ✅ | ✅ | ⬜ | Turn the free camera on in play: the view moves with your head, in 3D |
 | S12 | Cheats, assists and the teleport (test_vr_teleport.py) | SW | ✅ | ✅ | ⬜ | Teleport: the view arrives right |
 | S13 | amiibo | SW | ✅ | ⬜ | ⬜ | Use the amiibo rune |

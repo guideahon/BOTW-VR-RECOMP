@@ -280,7 +280,7 @@ Resumen: 205 features; implementadas 188, validadas por IA 173, validadas por hu
 | S07 | Gradación de color y daltonismo en el visor (Colour vision no llegaba a los ojos hasta el 2026-12-10; test_vr_colour.py) | SW | ✅ | ✅ | ⬜ | Video > Color > Saturación, Accesibilidad > Daltonismo: los dos cambian la imagen en los dos ojos y el HUD |
 | S08 | Teclado y mouse | SW | ➖ | ➖ | ➖ | No aplica en VR |
 | S09 | Giroscopio, Steam Input | SW | ➖ | ➖ | ➖ | No aplica en VR |
-| S10 | Perfiles de guardado, backups, importar Wii U / Cemu | SW | ✅ | ⬜ | ⬜ | Cargar una partida importada |
+| S10 | Perfiles de guardado, backups, importar Wii U / Cemu (test_vr_import.py: la partida de prueba al formato de Wii U y de vuelta, jugada en el visor, sus flags los de la original; perfiles y backups sin probar en VR) | SW | ✅ | 🟡 | ⬜ | Cargar una partida importada |
 | S11 | Modo foto (la cámara libre) en el visor: la cabeza sobre la cámara libre como sobre la del juego en tercera persona, los dos ojos, Link entero (hasta 2026-12-12 su vista llegaba a los ojos sin seguimiento de la cabeza); test_vr_photo.py | SW | ✅ | ✅ | ⬜ | Activar la cámara libre en juego: la vista se mueve con la cabeza, en 3D |
 | S12 | Trucos, asistencias y teletransporte | SW | ✅ | ✅ | ⬜ | Teletransportarse: la vista llega bien |
 | S13 | amiibo | SW | ✅ | ⬜ | ⬜ | Usar la runa amiibo |
