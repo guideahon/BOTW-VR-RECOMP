@@ -2336,6 +2336,183 @@ static void pass_clear_fold_apply(PassClearFold *const st,
 }
 
 static VkRect2D scissor_rect(void);
+#ifdef SW_VR
+// ---- Foveated rendering (Options > VR > Foveated rendering, g_vk.fsr_attach: VK_KHR_fragment_shading_rate)
+// The eyes' full-size scene passes (a colour target of the scene's group at the frame's largest scene size: the
+// G-buffer, the lighting, the forward and transparent draws, TAA) get a shading rate map: one 8-bit rate a 16x16 block
+// (the driver's texel), 1x1 in the middle - around where the eye's own axis falls in its picture (vr_fov_centre) -,
+// 2x2 further out and 4x4 at the edges, by level. Depth and coverage stay per pixel: only the shading is coarser,
+// where a headset's lens blurs anyway. The map has a layer an eye: Stereo binds the translated eye's layer, Multiview
+// both (each view its own; drivers without layered maps get none in Multiview). Off: not a pipeline changes
+// (vk_create_graphics_pipelines makes them for a map only with it on).
+static struct {
+    VkImage img;
+    VkDeviceMemory mem;
+    VkImageView both, eye[2];
+    uint32_t w, h;           // the scene size it covers
+    float c[2][2];           // the middles it was made for
+    uint64_t frame, passes, built;
+    uint32_t cur_w, cur_h, max_w, max_h;   // (the largest scene-group pass this frame and the last one)
+} fov;
+uint64_t vk_fov_passes(void) { return fov.passes; }
+
+static uint32_t fov_mem_type(uint32_t bits, VkMemoryPropertyFlags want) {
+    VkPhysicalDeviceMemoryProperties mp;
+    vkGetPhysicalDeviceMemoryProperties(g_vk.phys, &mp);
+    for (uint32_t i = 0; i < mp.memoryTypeCount; i++)
+        if ((bits >> i & 1) && (mp.memoryTypes[i].propertyFlags & want) == want) return i;
+    return UINT32_MAX;
+}
+
+static void fov_free(void) {
+    if (!fov.img) return;
+    pthread_mutex_lock(&g_vk_queue_lock);
+    vkQueueWaitIdle(g_vk.queue);
+    pthread_mutex_unlock(&g_vk_queue_lock);
+    vkDestroyImageView(g_vk.dev, fov.both, NULL);
+    vkDestroyImageView(g_vk.dev, fov.eye[0], NULL);
+    vkDestroyImageView(g_vk.dev, fov.eye[1], NULL);
+    vkDestroyImage(g_vk.dev, fov.img, NULL);
+    vkFreeMemory(g_vk.dev, fov.mem, NULL);
+    fov.img = VK_NULL_HANDLE;
+}
+
+// the rate a map texel gets: its distance from the middle, in half-widths of the picture (an ellipse of its shape)
+static uint8_t fov_rate(float fx, float fy, float cx, float cy) {
+    float dx = (fx - cx) * 2, dy = (fy - cy) * 2, r = sqrtf(dx * dx + dy * dy);
+    static const float inner[4] = {9, 0.62f, 0.50f, 0.40f}, outer[4] = {9, 9, 0.85f, 0.68f};
+    int l = g_vk.fsr_level;
+    uint8_t r2 = 1 << 2 | 1, r4 = (g_vk.fsr_rates & 2) ? (2 << 2 | 2) : r2;
+    return r < inner[l] ? 0 : r < outer[l] ? r2 : r4;
+}
+
+static bool fov_build(uint32_t w, uint32_t h, const float c[2][2]) {
+    fov_free();
+    uint32_t tw = g_vk.fsr_texel_w, th = g_vk.fsr_texel_h, mw = (w + tw - 1) / tw, mh = (h + th - 1) / th;
+    VkImageCreateInfo ii = {.sType = VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO, .imageType = VK_IMAGE_TYPE_2D, .format = VK_FORMAT_R8_UINT,
+                            .extent = {mw, mh, 1}, .mipLevels = 1, .arrayLayers = 2, .samples = VK_SAMPLE_COUNT_1_BIT,
+                            .tiling = VK_IMAGE_TILING_OPTIMAL,
+                            .usage = VK_IMAGE_USAGE_FRAGMENT_SHADING_RATE_ATTACHMENT_BIT_KHR | VK_IMAGE_USAGE_TRANSFER_DST_BIT,
+                            .initialLayout = VK_IMAGE_LAYOUT_UNDEFINED};
+    if (vkCreateImage(g_vk.dev, &ii, NULL, &fov.img) != VK_SUCCESS) { fov.img = VK_NULL_HANDLE; return false; }
+    VkMemoryRequirements mr;
+    vkGetImageMemoryRequirements(g_vk.dev, fov.img, &mr);
+    VkMemoryAllocateInfo ai = {.sType = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO, .allocationSize = mr.size,
+                               .memoryTypeIndex = fov_mem_type(mr.memoryTypeBits, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT)};
+    if (ai.memoryTypeIndex == UINT32_MAX || vkAllocateMemory(g_vk.dev, &ai, NULL, &fov.mem) != VK_SUCCESS) {
+        vkDestroyImage(g_vk.dev, fov.img, NULL);
+        fov.img = VK_NULL_HANDLE;
+        return false;
+    }
+    vkBindImageMemory(g_vk.dev, fov.img, fov.mem, 0);
+    VkImageViewCreateInfo vi = {.sType = VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO, .image = fov.img,
+                                .viewType = VK_IMAGE_VIEW_TYPE_2D_ARRAY, .format = VK_FORMAT_R8_UINT,
+                                .subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 2}};
+    vkCreateImageView(g_vk.dev, &vi, NULL, &fov.both);
+    for (uint32_t e = 0; e < 2; e++) {
+        vi.viewType = VK_IMAGE_VIEW_TYPE_2D, vi.subresourceRange.baseArrayLayer = e, vi.subresourceRange.layerCount = 1;
+        vkCreateImageView(g_vk.dev, &vi, NULL, &fov.eye[e]);
+    }
+    // the rates, through a host-visible buffer and a command buffer of its own (once a size or middle: rare)
+    VkDeviceSize n = (VkDeviceSize)mw * mh;
+    VkBufferCreateInfo bi = {.sType = VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO, .size = n * 2, .usage = VK_BUFFER_USAGE_TRANSFER_SRC_BIT};
+    VkBuffer buf;
+    VkDeviceMemory bmem;
+    vkCreateBuffer(g_vk.dev, &bi, NULL, &buf);
+    vkGetBufferMemoryRequirements(g_vk.dev, buf, &mr);
+    ai.allocationSize = mr.size;
+    ai.memoryTypeIndex = fov_mem_type(mr.memoryTypeBits, VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT);
+    vkAllocateMemory(g_vk.dev, &ai, NULL, &bmem);
+    vkBindBufferMemory(g_vk.dev, buf, bmem, 0);
+    uint8_t *px;
+    vkMapMemory(g_vk.dev, bmem, 0, n * 2, 0, (void **)&px);
+    uint32_t counts[3] = {0};
+    for (uint32_t e = 0; e < 2; e++)
+        for (uint32_t y = 0; y < mh; y++)
+            for (uint32_t x = 0; x < mw; x++) {
+                uint8_t r = fov_rate(((x + 0.5f) * tw) / w, ((y + 0.5f) * th) / h, c[e][0], c[e][1]);
+                px[e * n + y * mw + x] = r;
+                if (e == 0) counts[r == 0 ? 0 : r == 5 ? 1 : 2]++;
+            }
+    vkUnmapMemory(g_vk.dev, bmem);
+    VkCommandPool pool;
+    VkCommandPoolCreateInfo pi = {.sType = VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO, .queueFamilyIndex = g_vk.qfam};
+    vkCreateCommandPool(g_vk.dev, &pi, NULL, &pool);
+    VkCommandBuffer cb;
+    VkCommandBufferAllocateInfo cai = {.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO, .commandPool = pool,
+                                       .level = VK_COMMAND_BUFFER_LEVEL_PRIMARY, .commandBufferCount = 1};
+    vkAllocateCommandBuffers(g_vk.dev, &cai, &cb);
+    VkCommandBufferBeginInfo cbi = {.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO, .flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT};
+    vkBeginCommandBuffer(cb, &cbi);
+    VkImageMemoryBarrier b = {.sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER, .dstAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT,
+                              .oldLayout = VK_IMAGE_LAYOUT_UNDEFINED, .newLayout = VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
+                              .srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED, .dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
+                              .image = fov.img, .subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 2}};
+    vkCmdPipelineBarrier(cb, VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT, 0, 0, NULL, 0, NULL, 1, &b);
+    VkBufferImageCopy rg[2] = {{.bufferOffset = 0, .imageSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1}, .imageExtent = {mw, mh, 1}},
+                               {.bufferOffset = n, .imageSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 1}, .imageExtent = {mw, mh, 1}}};
+    vkCmdCopyBufferToImage(cb, buf, fov.img, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 2, rg);
+    b.srcAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT, b.dstAccessMask = VK_ACCESS_FRAGMENT_SHADING_RATE_ATTACHMENT_READ_BIT_KHR;
+    b.oldLayout = VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, b.newLayout = VK_IMAGE_LAYOUT_FRAGMENT_SHADING_RATE_ATTACHMENT_OPTIMAL_KHR;
+    vkCmdPipelineBarrier(cb, VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_FRAGMENT_SHADING_RATE_ATTACHMENT_BIT_KHR, 0, 0, NULL,
+                         0, NULL, 1, &b);
+    vkEndCommandBuffer(cb);
+    VkFence fence;
+    VkFenceCreateInfo fi = {.sType = VK_STRUCTURE_TYPE_FENCE_CREATE_INFO};
+    vkCreateFence(g_vk.dev, &fi, NULL, &fence);
+    VkSubmitInfo si = {.sType = VK_STRUCTURE_TYPE_SUBMIT_INFO, .commandBufferCount = 1, .pCommandBuffers = &cb};
+    pthread_mutex_lock(&g_vk_queue_lock);
+    VkResult r = vkQueueSubmit(g_vk.queue, 1, &si, fence);
+    pthread_mutex_unlock(&g_vk_queue_lock);
+    if (r == VK_SUCCESS) vkWaitForFences(g_vk.dev, 1, &fence, VK_TRUE, UINT64_MAX);
+    vkDestroyFence(g_vk.dev, fence, NULL);
+    vkDestroyCommandPool(g_vk.dev, pool, NULL);
+    vkDestroyBuffer(g_vk.dev, buf, NULL);
+    vkFreeMemory(g_vk.dev, bmem, NULL);
+    fov.w = w, fov.h = h;
+    memcpy(fov.c, c, sizeof fov.c);
+    fov.built++;
+    LOG("[vr] foveated rendering: a %ux%u map (%ux%u texels) for %ux%u eyes, middles %.2f,%.2f / %.2f,%.2f: %u%% 1x1, %u%% 2x2, "
+        "%u%% 4x4 (level %d)\n", mw, mh, g_vk.fsr_texel_w, g_vk.fsr_texel_h, w, h, c[0][0], c[0][1], c[1][0], c[1][1],
+        (unsigned)(100 * counts[0] / n), (unsigned)(100 * counts[1] / n), (unsigned)(100 * counts[2] / n), g_vk.fsr_level);
+    return r == VK_SUCCESS;
+}
+
+// begin_pass: the map for a pass w x h (its colour targets the scene's group), or null
+static VkImageView fov_for_pass(uint32_t w, uint32_t h, bool scene, bool mv) {
+    if (!g_vk.fsr_attach) return VK_NULL_HANDLE;
+    uint64_t now = renderer_present_count();
+    if (now != fov.frame) {
+        fov.frame = now;
+        if (fov.cur_w) fov.max_w = fov.cur_w, fov.max_h = fov.cur_h;
+        fov.cur_w = fov.cur_h = 0;
+    }
+    if (!scene) return VK_NULL_HANDLE;
+    if (w * h > fov.cur_w * fov.cur_h) fov.cur_w = w, fov.cur_h = h;
+    extern bool vr_world_view(void);
+    if (w != fov.max_w || h != fov.max_h || w < 256 || !vr_world_view()) return VK_NULL_HANDLE;
+    if (mv && !g_vk.fsr_layered) return VK_NULL_HANDLE;
+    extern void vr_fov_centre(int eye, float *fx, float *fy);
+    float c[2][2];
+    vr_fov_centre(0, &c[0][0], &c[0][1]);
+    vr_fov_centre(1, &c[1][0], &c[1][1]);
+    bool moved = false;
+    for (int e = 0; e < 2; e++)
+        for (int k = 0; k < 2; k++) moved |= fabsf(c[e][k] - fov.c[e][k]) > 0.01f;
+    if (!fov.img || fov.w != w || fov.h != h || moved) {
+        static uint64_t tried_frame;
+        if (tried_frame == now) return VK_NULL_HANDLE;   // (one try a frame)
+        tried_frame = now;
+        if (!fov_build(w, h, c)) return VK_NULL_HANDLE;
+    }
+    fov.passes++;
+    if (mv) return fov.both;
+    extern int vr_translating_eye(void);
+    int e = vk_eye_layer == 1 || vr_translating_eye() == 1;
+    return fov.eye[e];
+}
+#endif
+
 static void begin_pass(void) {
     barr.after_dispatch = false;  // (dispatch_compute: a pass in between)
     if (ps.open && !st.rt_dirty) return;
@@ -2757,6 +2934,22 @@ static void begin_pass(void) {
                           .viewMask = pass_mv ? 3u : 0u,   // (multiview: both eyes)
                           .colorAttachmentCount = ps.ncolor, .pColorAttachments = ca,
                           .pDepthAttachment = has_d ? &da : NULL, .pStencilAttachment = has_s ? &sa : NULL};
+#ifdef SW_VR
+    VkRenderingFragmentShadingRateAttachmentInfoKHR fsr;
+    if (g_vk.fsr_attach) {   // (foveated rendering: the eyes' full-size scene passes, fov_for_pass)
+        bool scene = false;
+        for (int i = 0; i < st.rt.ncolor && i < 8 && !scene; i++)
+            scene = st.rt.color[i] && vk_texture_scale_group(st.rt.color[i]) == RS_SCENE;
+        VkImageView fv = fov_for_pass(minw, minh, scene && ps.samples == 1, pass_mv);
+        if (fv) {
+            fsr = (VkRenderingFragmentShadingRateAttachmentInfoKHR){
+                .sType = VK_STRUCTURE_TYPE_RENDERING_FRAGMENT_SHADING_RATE_ATTACHMENT_INFO_KHR, .imageView = fv,
+                .imageLayout = VK_IMAGE_LAYOUT_FRAGMENT_SHADING_RATE_ATTACHMENT_OPTIMAL_KHR,
+                .shadingRateAttachmentTexelSize = {g_vk.fsr_texel_w, g_vk.fsr_texel_h}};
+            ri.pNext = &fsr;
+        }
+    }
+#endif
     vk_mv_attach = false;
     rec_CmdBeginRendering(cb, &ri);
     ps.open = true;

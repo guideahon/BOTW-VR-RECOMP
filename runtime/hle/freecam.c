@@ -92,6 +92,11 @@ void rt_lookat(uint64_t cam) {
     f[0] = eye[0]; f[1] = eye[1]; f[2] = eye[2];
     f[3] = eye[0] + sinf(yaw) * cp; f[4] = eye[1] + sinf(pitch); f[5] = eye[2] + cosf(yaw) * cp;
     f[6] = 0; f[7] = 1; f[8] = 0;
+#ifdef SW_VR
+    // (VR: the head on the free camera, as on the game's in third person - before, the eyes got the free camera alone:
+    // no head tracking, the same view in both eyes. vr_camera.c takes it as third person while it is on)
+    { extern void vr_camera_lookat(float *); vr_camera_lookat(f); }
+#endif
 }
 
 void freecam_toggle(void) {

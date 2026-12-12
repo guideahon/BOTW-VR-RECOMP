@@ -833,6 +833,51 @@ static void create_device(void) {
     }
     g_vk.calibrated = has_ext(ep, ne, VK_EXT_CALIBRATED_TIMESTAMPS_EXTENSION_NAME);
     if (g_vk.calibrated) ext[n_ext++] = VK_EXT_CALIBRATED_TIMESTAMPS_EXTENSION_NAME;
+#ifdef SW_VR
+    {   // Options > VR > Foveated rendering (vr_foveated, SAVAGEWIND_VR_FOVEATED=low|medium|high; a restart): a shading
+        // rate map over the eyes' scene passes (exec.c fov_*). Only asked for: every graphics pipeline is made for it
+        // (vk_create_graphics_pipelines), so the precompiled pipelines do not match and are compiled again in play
+        extern int vr_opt(int id);
+        extern bool vr_enabled(void);
+        int lvl = vr_enabled() ? vr_opt(VR_OPT_FOVEATION) : 0;
+        if (lvl > 0 && has_ext(ep, ne, VK_KHR_FRAGMENT_SHADING_RATE_EXTENSION_NAME)) {
+            VkPhysicalDeviceFragmentShadingRateFeaturesKHR fr = {.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FRAGMENT_SHADING_RATE_FEATURES_KHR};
+            VkPhysicalDeviceFeatures2 q = {.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2, .pNext = &fr};
+            vkGetPhysicalDeviceFeatures2(g_vk.phys, &q);
+            VkPhysicalDeviceFragmentShadingRatePropertiesKHR fp = {.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FRAGMENT_SHADING_RATE_PROPERTIES_KHR};
+            VkPhysicalDeviceProperties2 p2 = {.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2, .pNext = &fp};
+            vkGetPhysicalDeviceProperties2(g_vk.phys, &p2);
+            PFN_vkGetPhysicalDeviceFragmentShadingRatesKHR rates_fn =
+                (PFN_vkGetPhysicalDeviceFragmentShadingRatesKHR)vkGetInstanceProcAddr(g_vk.inst, "vkGetPhysicalDeviceFragmentShadingRatesKHR");
+            uint32_t nr = 0, mask = 0;
+            VkPhysicalDeviceFragmentShadingRateKHR rr[16];
+            for (int i = 0; i < 16; i++) rr[i] = (VkPhysicalDeviceFragmentShadingRateKHR){.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FRAGMENT_SHADING_RATE_KHR};
+            if (rates_fn) {
+                nr = 16;
+                if (rates_fn(g_vk.phys, &nr, rr) < 0) nr = 0;
+            }
+            for (uint32_t i = 0; i < nr; i++) {
+                if (rr[i].fragmentSize.width == 2 && rr[i].fragmentSize.height == 2 && (rr[i].sampleCounts & VK_SAMPLE_COUNT_1_BIT)) mask |= 1;
+                if (rr[i].fragmentSize.width == 4 && rr[i].fragmentSize.height == 4 && (rr[i].sampleCounts & VK_SAMPLE_COUNT_1_BIT)) mask |= 2;
+            }
+            uint32_t tw = fp.minFragmentShadingRateAttachmentTexelSize.width, th = fp.minFragmentShadingRateAttachmentTexelSize.height;
+            if (tw < 16 && fp.maxFragmentShadingRateAttachmentTexelSize.width >= 16) tw = 16;
+            if (th < 16 && fp.maxFragmentShadingRateAttachmentTexelSize.height >= 16) th = 16;
+            if (fr.attachmentFragmentShadingRate && (mask & 1) && tw && th) {
+                g_vk.fsr_attach = true;
+                g_vk.fsr_layered = fp.layeredShadingRateAttachments;
+                g_vk.fsr_texel_w = tw, g_vk.fsr_texel_h = th, g_vk.fsr_rates = mask;
+                g_vk.fsr_level = lvl > 3 ? 3 : lvl;
+                ext[n_ext++] = VK_KHR_FRAGMENT_SHADING_RATE_EXTENSION_NAME;   // (needs create_renderpass2: core in 1.2)
+            }
+            LOG("[vk] foveated rendering (level %d): %s (attachment %d, texel %ux%u, rates 2x2 %d 4x4 %d, layered %d)\n", lvl,
+                g_vk.fsr_attach ? "on" : "not available", fr.attachmentFragmentShadingRate, tw, th, mask & 1, (mask >> 1) & 1,
+                fp.layeredShadingRateAttachments);
+        } else if (lvl > 0) {
+            LOG("[vk] foveated rendering asked for, but the driver has no VK_KHR_fragment_shading_rate\n");
+        }
+    }
+#endif
     g_vk.divisor = has_ext(ep, ne, VK_EXT_VERTEX_ATTRIBUTE_DIVISOR_EXTENSION_NAME);
     if (g_vk.divisor) ext[n_ext++] = VK_EXT_VERTEX_ATTRIBUTE_DIVISOR_EXTENSION_NAME;
     g_vk.host_import = has_ext(ep, ne, VK_EXT_EXTERNAL_MEMORY_HOST_EXTENSION_NAME);  // guest heap as a GPU buffer (exec.c)
@@ -1184,6 +1229,10 @@ static void create_device(void) {
     VkPhysicalDeviceProvokingVertexFeaturesEXT pv_on = {.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROVOKING_VERTEX_FEATURES_EXT,
                                                          .provokingVertexLast = VK_TRUE, .pNext = next_feature};
     if (g_vk.provoking_last) next_feature = &pv_on;
+    VkPhysicalDeviceFragmentShadingRateFeaturesKHR fsr_on = {
+        .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FRAGMENT_SHADING_RATE_FEATURES_KHR, .attachmentFragmentShadingRate = VK_TRUE,
+        .pipelineFragmentShadingRate = VK_TRUE, .pNext = next_feature};
+    if (g_vk.fsr_attach) next_feature = &fsr_on;
     // (Intel XeSS's feature chain last: the library patched its own structures onto it; its fields reach the device
     // whichever end of the chain they hang on, but its pointer is only valid when the library asked for features)
     if (xess_dev_reqs && xess_features) {
@@ -4745,7 +4794,43 @@ static void pipe_create_leave(void) {
     pthread_mutex_unlock(&pipe_create_lock);
 }
 
+// Foveated rendering (g_vk.fsr_attach): every graphics pipeline may draw in a pass with a shading rate map (exec.c
+// fov_*), so each is made for one - the flag dynamic rendering asks for, and the map's rate taking over the pipeline's
+// 1x1 (combiner keep, replace). In a pass without a map the rate stays 1x1. A library holding only the vertex input or
+// the fragment output gets the flag alone (the rate is pre-rasterization and fragment shader state)
+static void fsr_pipeline_infos(uint32_t n, const VkGraphicsPipelineCreateInfo *ci, VkGraphicsPipelineCreateInfo *mod,
+                               VkPipelineFragmentShadingRateStateCreateInfoKHR *st) {
+    for (uint32_t i = 0; i < n; i++) {
+        mod[i] = ci[i];
+        mod[i].flags |= VK_PIPELINE_CREATE_RENDERING_FRAGMENT_SHADING_RATE_ATTACHMENT_BIT_KHR;
+        VkGraphicsPipelineLibraryFlagsEXT lib = 0;
+        bool is_lib = false;
+        for (const VkBaseInStructure *x = ci[i].pNext; x; x = x->pNext)
+            if (x->sType == VK_STRUCTURE_TYPE_GRAPHICS_PIPELINE_LIBRARY_CREATE_INFO_EXT)
+                is_lib = true, lib = ((const VkGraphicsPipelineLibraryCreateInfoEXT *)x)->flags;
+        bool linked = false;
+        for (const VkBaseInStructure *x = ci[i].pNext; x; x = x->pNext)
+            if (x->sType == VK_STRUCTURE_TYPE_PIPELINE_LIBRARY_CREATE_INFO_KHR) linked = true;
+        bool shading = is_lib ? (lib & (VK_GRAPHICS_PIPELINE_LIBRARY_PRE_RASTERIZATION_SHADERS_BIT_EXT |
+                                        VK_GRAPHICS_PIPELINE_LIBRARY_FRAGMENT_SHADER_BIT_EXT)) != 0
+                              : !linked;
+        if (shading) {
+            st[i] = (VkPipelineFragmentShadingRateStateCreateInfoKHR){
+                .sType = VK_STRUCTURE_TYPE_PIPELINE_FRAGMENT_SHADING_RATE_STATE_CREATE_INFO_KHR, .pNext = ci[i].pNext,
+                .fragmentSize = {1, 1},
+                .combinerOps = {VK_FRAGMENT_SHADING_RATE_COMBINER_OP_KEEP_KHR, VK_FRAGMENT_SHADING_RATE_COMBINER_OP_REPLACE_KHR}};
+            mod[i].pNext = &st[i];
+        }
+    }
+}
+
 VkResult vk_create_graphics_pipelines(VkPipelineCache cache, uint32_t n, const VkGraphicsPipelineCreateInfo *ci, VkPipeline *out) {
+    VkGraphicsPipelineCreateInfo mod[8];
+    VkPipelineFragmentShadingRateStateCreateInfoKHR fst[8];
+    if (g_vk.fsr_attach && n <= 8) {
+        fsr_pipeline_infos(n, ci, mod, fst);
+        ci = mod;
+    }
     bool shared = (g_vk.cache_lock && cache) || g_vk.render_lock;
     if (shared) pthread_rwlock_rdlock(&cache_use);
     if (g_vk.pipeline_limit) pipe_create_enter();

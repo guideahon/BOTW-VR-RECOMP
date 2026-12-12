@@ -127,7 +127,9 @@ static float env_f(const char *name, float def, float lo, float hi) {
 // behind him. SAVAGEWIND_VR_EYE_HEIGHT (1.55 m above his feet) and SAVAGEWIND_VR_EYE_FORWARD (0.22 m ahead, out of his
 // head's model) place it.
 static bool first_person(void) {
-    bool first = vr_opt(VR_OPT_VIEW) == 0;   // (live: the Options screen's VR page)
+    // (the free camera, photo mode: its view, with the head on it, as the game's camera in third person)
+    extern bool freecam_active(void);
+    bool first = vr_opt(VR_OPT_VIEW) == 0 && !freecam_active();   // (live: the Options screen's VR page)
     if (c.first < 0 || first != c.first) {
         c.first = first;
         c.eye_height = env_f("SAVAGEWIND_VR_EYE_HEIGHT", 1.55f, 0.3f, 3.0f);
@@ -555,6 +557,14 @@ static XrPosef to_xr(vr_pose p) {
     return r;
 }
 
+// (exec.c foveated rendering) where each eye's axis falls in its picture, fractions from the top left: the middle of
+// the finely shaded part. Multiview's eyes share the union field, and each one's axis falls at the same place in it
+static _Atomic float fov_centre[2][2] = {{0.5f, 0.5f}, {0.5f, 0.5f}};
+void vr_fov_centre(int eye, float *fx, float *fy) {
+    eye = eye == 1;
+    *fx = fov_centre[eye][0], *fy = fov_centre[eye][1];
+}
+
 // both eyes at the time the frame being made should be shown
 static XrTime located_t;   // (that time, for the frame's view: xr_vulkan.c compares it with the time it is shown at)
 static bool locate(XrView v[2]) {
@@ -959,6 +969,12 @@ void vr_camera_lookat(float *f) {
         if (tx / ty < wa) tx = ty * wa;
         else ty = tx / wa;
         c.tan_x = tx, c.tan_y = ty, c.off_x = cx, c.off_y = cy;
+        {   // where the eye's own axis (tangent 0) falls in its picture, fractions from the top left (foveation's middle)
+            float fx = 0.5f - cx / (2 * tx), fy = 0.5f + cy / (2 * ty);
+            if (fx < 0.2f || fx > 0.8f || fy < 0.2f || fy > 0.8f) fx = fy = 0.5f;
+            for (int e = 0; e < 2; e++)
+                if (e == eye || eye < 0 || uni) fov_centre[e][0] = fx, fov_centre[e][1] = fy;
+        }
         c.cur = (vr_view){.world = true,
                           .eye = eye,
                           .pair_id = eye >= 0 ? vr_pair_id(&c.pair) : 0,

@@ -895,7 +895,9 @@ void rec_CmdPipelineBarrier2(VkCommandBuffer cb, const VkDependencyInfo *di) {
 
 // ---- rendering: the info, its colour attachments, then the depth and stencil ones. Chained: only a colour
 // attachment's VkAttachmentFeedbackLoopInfoEXT (exec.c begin_pass, VK_KHR_unified_image_layouts), carried as a mask
-CMD_ARGS(CmdBeginRendering, VkRenderingInfo ri; VkRenderingAttachmentInfo depth, stencil; uint8_t has_depth, has_stencil; uint16_t fbl;)  // then colour[]
+// and the info's own chain: only a fragment shading rate attachment (VR's foveated rendering, exec.c fov_*)
+CMD_ARGS(CmdBeginRendering, VkRenderingInfo ri; VkRenderingAttachmentInfo depth, stencil; uint8_t has_depth, has_stencil; uint16_t fbl;
+         VkRenderingFragmentShadingRateAttachmentInfoKHR fsr; uint8_t has_fsr;)  // then colour[]
 // The rendering info being handed to vkCmdBeginRendering, for a crash inside the driver: Intel's Windows driver for
 // UHD 620 / HD 630 read 0x298 there in 0.4.1, in the first minute of play (#332), and the log didn't say which pass.
 static const VkRenderingInfo *volatile begin_cur;
@@ -953,11 +955,19 @@ static void CmdBeginRendering_run(const void *p) {
     }
     ri.pDepthAttachment = a->has_depth ? &a->depth : NULL;
     ri.pStencilAttachment = a->has_stencil ? &a->stencil : NULL;
+    VkRenderingFragmentShadingRateAttachmentInfoKHR fsr = a->fsr;
+    ri.pNext = a->has_fsr ? &fsr : NULL;
     begin_rendering(a->cb, &ri);
 }
 void rec_CmdBeginRendering(VkCommandBuffer cb, const VkRenderingInfo *ri) {
     if (on <= 0) { begin_rendering(cb, ri); return; }
-    if (ri->pNext) FATAL("[vk] recorder: a chained rendering info\n");
+    const VkRenderingFragmentShadingRateAttachmentInfoKHR *fsr = NULL;
+    if (ri->pNext) {
+        const VkBaseInStructure *n = ri->pNext;
+        if (n->sType != VK_STRUCTURE_TYPE_RENDERING_FRAGMENT_SHADING_RATE_ATTACHMENT_INFO_KHR || n->pNext)
+            FATAL("[vk] recorder: a chained rendering info\n");
+        fsr = (const VkRenderingFragmentShadingRateAttachmentInfoKHR *)n;
+    }
     if (ri->colorAttachmentCount > 16) FATAL("[vk] recorder: %u colour attachments\n", ri->colorAttachmentCount);
     uint16_t fbl = 0;
     for (uint32_t i = 0; i < ri->colorAttachmentCount; i++) {
@@ -976,7 +986,9 @@ void rec_CmdBeginRendering(VkCommandBuffer cb, const VkRenderingInfo *ri) {
     CmdBeginRenderingArgs *a = push(CmdBeginRendering_run, sizeof *a, sc);
     a->cb = cb;
     a->ri = *ri;
-    a->ri.pColorAttachments = NULL; a->ri.pDepthAttachment = NULL; a->ri.pStencilAttachment = NULL;
+    a->ri.pColorAttachments = NULL; a->ri.pDepthAttachment = NULL; a->ri.pStencilAttachment = NULL; a->ri.pNext = NULL;
+    a->has_fsr = fsr != NULL;
+    if (fsr) a->fsr = *fsr, a->fsr.pNext = NULL;
     a->has_depth = ri->pDepthAttachment != NULL;
     a->has_stencil = ri->pStencilAttachment != NULL;
     if (a->has_depth) a->depth = *ri->pDepthAttachment;

@@ -157,10 +157,26 @@ static void cmd_fly(int argc, char **argv, ControlReply *r) {
     control_fail(r, "Usage: fly [on | off | toggle | mode look|level | speed <n>]");
 }
 
+// freecam | freecam on | off | toggle: the free camera (photo mode, hle/freecam.c) as its key turns it
+static void cmd_freecam(int argc, char **argv, ControlReply *r) {
+    extern bool freecam_active(void);
+    extern void freecam_toggle(void);
+    if (argc == 2 && (!strcmp(argv[1], "on") || !strcmp(argv[1], "off") || !strcmp(argv[1], "toggle"))) {
+        bool want = !strcmp(argv[1], "toggle") ? !freecam_active() : !strcmp(argv[1], "on");
+        if (want != freecam_active()) freecam_toggle();
+        if (want != freecam_active()) { control_fail(r, "Not now: no view camera yet, or the game is paused or in a menu"); return; }
+    } else if (argc != 1) {
+        control_fail(r, "Usage: freecam [on | off | toggle]");
+        return;
+    }
+    control_field_bool(r, "on", freecam_active());
+}
+
 void control_fly_init(void) {
     static const ControlCmd cmds[] = {
         {"fly", "[on|off|toggle | mode look|level | speed <n>]",
          "Free flight: left stick moves along the camera, X and B move up and down, left stick press boosts", cmd_fly},
+        {"freecam", "[on|off|toggle]", "The free camera (photo mode), as its key turns it", cmd_freecam},
     };
     control_register(cmds, (int)(sizeof cmds / sizeof *cmds));
 }

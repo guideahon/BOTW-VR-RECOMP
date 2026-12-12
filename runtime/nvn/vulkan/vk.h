@@ -46,6 +46,12 @@ typedef struct {
     VkSemaphore timeline;      // value = last completed submission number
     VkCommandPool pool;        // render thread only
     bool provoking_last;  // VK_EXT_provoking_vertex: flat outputs from a primitive's last vertex, as NVN
+    // (VR, Options > VR > Foveated rendering) VK_KHR_fragment_shading_rate's attachment: the eyes' scene passes shaded
+    // coarser away from the middle (exec.c fov_*); the map's texel size, whether a layered map gives each view its
+    // layer, and the coarse rates the driver has (bit 0: 2x2, bit 1: 4x4)
+    bool fsr_attach, fsr_layered;
+    uint32_t fsr_texel_w, fsr_texel_h, fsr_rates;
+    int fsr_level;        // the option's level (1 low .. 3 high), 0 off
     bool custom_border, divisor, host_import, memory_budget, memory_priority, pageable_device_local_memory, sparse_queue, sparse_buffer,
         sparse_nonresident_strict, sparse_host_import, wide_lines;
     bool calibrated;  // VK_EXT_calibrated_timestamps (the profiler aligns GPU timestamps to the CPU clock)

@@ -116,6 +116,14 @@ CASES = [
     ('depth-per-eye', True, 'the eyes\' depth to the compositor (V15): Multiview gave none (Automatic fell back to Stereo '
      'for it; its right eye, the frame\'s second present, found no depth) until 2026-12-12; each eye its own',
      [PY, 'tools/vr/test_vr_depth.py', '--exe', '{exe}', '--save', '{save}', '--out', '{out}']),
+    ('photo-mode', True, 'photo mode (the free camera) in the headset: its view went to the eyes with no head tracking, '
+     'the eyes the same, first person kept (S11, 2026-12-12)', [PY, 'tools/vr/test_vr_photo.py', '--exe', '{exe}', '--save',
+                                                              '{save}', '--out', '{out}']),
+    ('improvised-weapons', True, 'a torch and a tree branch swung by hand hit as a sword does (B07; no bug yet)',
+     [PY, 'tools/vr/test_vr_improvised.py', '--save', '{save}', '--out', '{out}']),
+    ('foveated', False, 'Options > VR > Foveated rendering: the eyes\' edges shaded in 4x4 blocks, the middle at full rate, '
+     'in Multiview and Stereo (O07, new 2026-12-12)', [PY, 'tools/vr/test_vr_foveated.py', '--exe', '{exe}', '--save',
+                                                       '{save}', '--out', '{out}']),
     ('eyes-apart-multiview', False, 'Multiview\'s right eye drawn from the left eye\'s place with the eyes apart (a pass '
      'drawn for the left eye only: smoke, ground, a marker moved; 2026-11-25), which the eyes-0-m-apart checks cannot '
      'see; before Automatic picked Multiview (2026-12-12)', [PY, 'tools/vr/test_vr_eye_shift.py', '--exe', '{exe}',

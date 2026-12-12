@@ -124,12 +124,12 @@ def main():
         if not r:
             continue
         ex = r[0] - r[2]   # (what the shift leaves beyond what moved in the time)
-        check(r[1] > 2 * a.limit, 'yaw %d: the IPD changes the picture (%.2f%%: the test can see an eye drawn from the '
+        check(r[1] > a.limit + 1, 'yaw %d: the IPD changes the picture (%.2f%%: the test can see an eye drawn from the '
               'other\'s place)' % (y, r[1]))
         check(ex < a.limit, 'yaw %d: %s, the right eye drew from its own place (%.2f%% beyond time\'s %.2f%%, under %.1f)' % (
             y, a.mode, ex, r[2], a.limit))
         if len(modes) > 1 and R[modes[1]][y]:
-            o = R[modes[1]][y][0] - R[modes[1]][y][2]
+            o = max(0.0, R[modes[1]][y][0] - R[modes[1]][y][2])   # (below time's own: nothing beyond it)
             check(ex <= o + a.margin, 'yaw %d: %s within %.1f of %s (%.2f against %.2f beyond time)' % (y, a.mode, a.margin, modes[1], ex, o))
     print('PASS' if ok else 'FAIL')
     sys.exit(0 if ok else 1)

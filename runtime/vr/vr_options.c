@@ -40,6 +40,8 @@ static int from_env(int id, const char *e) {
                                !strcmp(e, "mono") ? 3 : 0;
     case VR_OPT_ANGVEL_FIX: return !strcmp(e, "on") || !strcmp(e, "1") ? 1 : !strcmp(e, "off") || !strcmp(e, "0") ? 2 : 0;
     case VR_OPT_BOW_ARC: return !strcmp(e, "0") || !strcmp(e, "off") ? 1 : !strcmp(e, "dot") ? 2 : !strcmp(e, "faint") ? 3 : 0;
+    case VR_OPT_FOVEATION: return !strcmp(e, "low") ? 1 : !strcmp(e, "medium") ? 2 : !strcmp(e, "high") ? 3 :
+                                  *e >= '0' && *e <= '3' && !e[1] ? *e - '0' : 0;
     case VR_OPT_VIGNETTE: return !strcmp(e, "low") ? 1 : !strcmp(e, "medium") ? 2 : !strcmp(e, "high") ? 3 :
                                  *e >= '0' && *e <= '3' && !e[1] ? *e - '0' : 0;
     default: return *e == '0';   // (the toggles on by default: "0" turns them off)
@@ -68,6 +70,7 @@ static const char *const env_names[VR_OPT_COUNT] = {
     [VR_OPT_RENDER] = "SAVAGEWIND_VR_RENDER", [VR_OPT_EXPERIMENTAL] = "SAVAGEWIND_VR_EXPERIMENTAL",
     [VR_OPT_HIDE_WINDOW] = "SAVAGEWIND_VR_HIDE_WINDOW", [VR_OPT_PERFORMANCE] = "SAVAGEWIND_VR_PERFORMANCE",
     [VR_OPT_SPECTATOR] = "SAVAGEWIND_VR_SPECTATOR", [VR_OPT_THIRD_NO_COLLISION] = "SAVAGEWIND_VR_CAMERA_THROUGH_WALLS",
+    [VR_OPT_FOVEATION] = "SAVAGEWIND_VR_FOVEATED",
 };
 
 int vr_opt(int id) {

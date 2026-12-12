@@ -461,7 +461,8 @@ Item vr_choice(const char *title, const char *desc, int opt, const char *const *
     Item it = choice(P_VR, title, desc, nullptr, nullptr, nullptr, nullptr, 0);
     it.arg = opt;
     it.count = [](const Item &i) {
-        return i.arg == VR_OPT_EVENTS || i.arg == VR_OPT_VIGNETTE || i.arg == VR_OPT_BOW_ARC || i.arg == VR_OPT_RENDER ? 4 :
+        return i.arg == VR_OPT_EVENTS || i.arg == VR_OPT_VIGNETTE || i.arg == VR_OPT_BOW_ARC || i.arg == VR_OPT_RENDER ||
+                       i.arg == VR_OPT_FOVEATION ? 4 :
                i.arg == VR_OPT_TURN || i.arg == VR_OPT_ANGVEL_FIX || i.arg == VR_OPT_SLOT_GUIDE ? 3 : 2;
     };
     it.get = [](const Item &i) { return g_settings.vr[i.arg]; };
@@ -638,14 +639,16 @@ void build_vr_items(std::vector<Item> &v) {
                  locked ? tr("needs Experimental features") : tr("after a restart"));
         return (const char *)o;
     };
-    // picking Multiview is the player asking for the experimental path: Experimental features goes on with it. Off, the
-    // choice drew Stereo, and a tester compared that with Mono thinking it was Multiview (2026-11-29). Experimental
-    // features stays the gate for what picks Multiview by itself (Automatic)
-    render.set = [](const Item &i, int x) {
-        g_settings.vr[i.arg] = x;
-        if (x == 2) g_settings.vr[VR_OPT_EXPERIMENTAL] = 1;
-    };
     v.push_back(render);
+    // (Options > VR > Experimental features held Multiview back until 2026-12-12; nothing is behind it now, so it is
+    // not shown - the setting stays, vr_experimental)
+    Item fov = vr_choice("Foveated rendering", "The edges of each eye's picture are shaded coarser, where the headset's "
+                         "lenses blur anyway: faster when the graphics card is the limit (standalone headsets, slower "
+                         "cards). Low, Medium, High: how much of the picture. Experimental. Applies after a restart; "
+                         "the first minutes may stutter while the game's shaders are prepared again.", VR_OPT_FOVEATION,
+                         k_vr_vignette, 4);
+    fov.label = [](const Item &, int x) { return tr(k_vr_vignette[x]); };
+    v.push_back(fov);
     v.push_back(vr_toggle("Hide the window on the monitor", "While the headset shows the game, its window on the "
                           "monitor is hidden (it is not updated in play). It comes back if the headset disconnects.",
                           VR_OPT_HIDE_WINDOW, false));
@@ -656,9 +659,6 @@ void build_vr_items(std::vector<Item> &v) {
                           "Video says (flat play keeps Video's): about 30% more frames per second in Stereo. Up close the "
                           "picture is the same; far off there are fewer trees and buildings. Off: Video's settings.",
                           VR_OPT_PERFORMANCE, false));
-    v.push_back(vr_toggle("Experimental features", "Lets experimental features run (now: Rendering: Multiview). They are "
-                          "faster or new but can look wrong; off, the game uses what is tested. Applies after a "
-                          "restart.", VR_OPT_EXPERIMENTAL, true));
     Item view = vr_choice("View", "First person: your eyes are Link's, as in BetterVR. Third person: the game's camera "
                           "behind him, in 3D.", VR_OPT_VIEW, k_vr_view, 2);
     view.label = [](const Item &, int x) { return tr(k_vr_view[x]); };

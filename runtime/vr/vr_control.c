@@ -55,6 +55,12 @@ static void cmd_vr(int argc, char **argv, ControlReply *r) {
         vr_pose_lead_reset();
         return;
     }
+    if (argc == 3 && !strcmp(argv[1], "head")) {   // (tests) vr head shown|materials|squeeze|config (vr_skel.c vr_head_mode)
+        extern int vr_head_mode;
+        vr_head_mode = !strcmp(argv[2], "shown") ? 0 : !strcmp(argv[2], "materials") ? 1 : !strcmp(argv[2], "squeeze") ? 2 : -1;
+        control_text(r, "head %d", vr_head_mode);
+        return;
+    }
     if (argc == 2 && !strcmp(argv[1], "recenter")) {
         vr_recenter();
         control_text(r, "recentring at the next camera update");
@@ -94,6 +100,7 @@ static void cmd_vr(int argc, char **argv, ControlReply *r) {
     control_field_bool(r, "world_view", vr_world_view());
     { extern uint64_t vr_spectator_frames; control_field_int(r, "spectator_frames", (int64_t)vr_spectator_frames); }
     { extern uint64_t vr_third_unpushed(void); control_field_int(r, "third_unpushed", (int64_t)vr_third_unpushed()); }
+    { extern uint64_t vk_fov_passes(void); control_field_int(r, "foveated_passes", (int64_t)vk_fov_passes()); }
     { extern uint64_t vr_head_shapes_hidden(void); control_field_int(r, "head_shapes_hidden", (int64_t)vr_head_shapes_hidden()); }
     {   // the 3D scene's size against the final image's (Video > Render scale, the upscaler's mode): tools/vr/test_vr_video.py
         extern void renderer_get_scale(float *sx, float *sy), renderer_get_scene_scale(float *sx, float *sy);

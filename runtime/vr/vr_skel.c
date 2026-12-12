@@ -746,11 +746,21 @@ static bool head_material(const char *m) {
     return !strcmp(m, "Mt_Face") || !strcmp(m, "Mt_Head") || !strcmp(m, "Mt_Eyeball_L") || !strcmp(m, "Mt_Eyeball_R") ||
            !strcmp(m, "Mt_Eyelashes");
 }
+// (tests) the `vr head` command: -1 as configured, 0 the head shown, 1 its materials out of the views (the default),
+// 2 its bones squeezed - switched live, so a test compares them seconds apart in one boot (the grass's sway between
+// boots moved the shadows more than a head does)
+int vr_head_mode = -1;
+static void head_by_materials_restore(uint64_t unit);
 // true when the unit's head shapes were found (hidden or shown again as asked)
 static bool head_by_materials(uint64_t unit, bool hide, bool every) {
     static int on = -1;
     if (on < 0) on = !(getenv("SAVAGEWIND_VR_HEAD_SHADOW") && *getenv("SAVAGEWIND_VR_HEAD_SHADOW") == '0');
-    if (!on || !GUEST_OK(unit)) return false;
+    bool use = vr_head_mode >= 0 ? vr_head_mode == 1 : on;
+    if (!GUEST_OK(unit)) return false;
+    if (!use) {   // (squeezing, or off: what this switched off goes back first)
+        if (hide) head_by_materials_restore(unit);
+        return false;
+    }
     int slot = -1, free_slot = -1;
     for (int i = 0; i < HEAD_UNITS; i++) {
         if (head_units[i].unit == unit) slot = i;
@@ -795,6 +805,17 @@ static bool head_by_materials(uint64_t unit, bool hide, bool every) {
     return found > 0;
 }
 uint64_t vr_head_shapes_hidden(void) { return head_shapes_hidden; }
+static void head_by_materials_restore(uint64_t unit) {
+    for (int slot = 0; slot < HEAD_UNITS; slot++) {
+        if (head_units[slot].unit != unit || !head_units[slot].hidden) continue;
+        for (int i = 0; i < head_units[slot].n; i++) {
+            uint8_t *b = (uint8_t *)(uintptr_t)(head_units[slot].shape[i] + 0x30);
+            if (!GUEST_OK(head_units[slot].shape[i]) || !shape_material(head_units[slot].shape[i])) continue;
+            b[0] = head_units[slot].b0[i], b[3] = head_units[slot].b3[i];
+        }
+        head_units[slot].hidden = false;
+    }
+}
 
 static void skel_calc(uint64_t model);
 static int pair_pose(uint64_t model);
@@ -903,7 +924,7 @@ static void skel_calc(uint64_t model) {
     // first person in play only: not in menus (the inventory shows Link as he is), not in third person or an event on
     // its own camera
     bool fp = vr_enabled() && vr_world_view() && vr_first_person_now();
-    bool hide = k.hide == 1 || (k.hide == 2 && fp), arms = k.arms && fp && !vr_event_anim_hands() &&   // (an event may leave his hands to its animation)
+    bool hide = vr_head_mode == 0 ? false : k.hide == 1 || (k.hide == 2 && fp), arms = k.arms && fp && !vr_event_anim_hands() &&   // (an event may leave his hands to its animation)
                                                        !vr_rune_aiming_now();   // (Magnesis takes its target with his hand as the game holds it)
     if (!hide && !arms && !vr_enabled()) return;   // (in VR the weapons are watched even when nothing is changed)
     uint64_t skel = rd64(model + 0x118);
