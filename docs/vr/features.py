@@ -250,7 +250,7 @@ ROWS = [
      'La flecha queda sobre el arco al tensar', 'Tensar: la flecha apunta al arco, no a cualquier lado'),
     ('R04', 'Mod', 'Y', 'Y', '', 'No arrow when letting go of a bow menu', 'Bows menu, let go: no shot',
      'Al soltar un menú de arco no sale flecha', 'Menú de arcos y soltar: no dispara'),
-    ('R05', 'SW', 'Y', 'N', '', 'Slow motion jumping with the bow (test_vr_bow_slowmo.py: drawn by hand in the air, Link falls 0.7 m in a second against 22 m)', 'Jump from high and draw: slow motion',
+    ('R05', 'SW', 'Y', 'Y', '', 'Slow motion jumping with the bow (test_vr_bow_slowmo.py: drawn by hand in the air, Link falls 0.7 m in a second against 22 m)', 'Jump from high and draw: slow motion',
      'Cámara lenta saltando con el arco (test_vr_bow_slowmo.py: tensado con la mano en el aire, Link cae 0,7 m en un segundo contra 22 m)', 'Saltar desde alto y tensar: cámara lenta'),
     ('R06', 'Mod', 'Y', 'Y', '', 'Aiming with the head', 'Options > VR > Aim the bow with your hands: off, arrows fly where you look',
      'Apuntar con la cabeza', 'Opciones > VR > Apuntar el arco con las manos: apagado, sale hacia donde mirás'),

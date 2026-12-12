@@ -13,7 +13,7 @@ En español: [FEATURES.es.md](FEATURES.es.md).
   the game window and `savagewind.log` if you can.
 - **Origin**: BVR from BetterVR, Mod this mod's own, SW Savage Wind's.
 
-Summary: 205 features; implemented 188, AI validated 173, human validated 4, failing in the headset 1.
+Summary: 205 features; implemented 188, AI validated 174, human validated 4, failing in the headset 1.
 
 ## V. Headset and picture
 
@@ -162,7 +162,7 @@ Summary: 205 features; implemented 188, AI validated 173, human validated 4, fai
 | R02 | Trajectory arc (yellow dots) and its modes | BVR | ✅ | ✅ | ⬜ | Draw: the dots show; Options > VR > Bow trajectory: Full, Faint, Aiming dot only, Off |
 | R03 | The arrow stays on the bow while drawing | Mod | ✅ | ✅ | ⬜ | Draw: the arrow points at the bow, not anywhere |
 | R04 | No arrow when letting go of a bow menu | Mod | ✅ | ✅ | ⬜ | Bows menu, let go: no shot |
-| R05 | Slow motion jumping with the bow (test_vr_bow_slowmo.py: drawn by hand in the air, Link falls 0.7 m in a second against 22 m) | SW | ✅ | ⬜ | ⬜ | Jump from high and draw: slow motion |
+| R05 | Slow motion jumping with the bow (test_vr_bow_slowmo.py: drawn by hand in the air, Link falls 0.7 m in a second against 22 m) | SW | ✅ | ✅ | ⬜ | Jump from high and draw: slow motion |
 | R06 | Aiming with the head | Mod | ✅ | ✅ | ⬜ | Options > VR > Aim the bow with your hands: off, arrows fly where you look |
 | R07 | The string follows the drawing hand | BVR | ✅ | ✅ | ⬜ | Draw: the string goes to your hand |
 | R08 | Multi-shot bows (Lynel, Savage Lynel): every arrow follows the hands' aim, the spread about the bow (test_vr_bow.py --others 2) | Mod | ✅ | ✅ | ⬜ | Shoot a Savage Lynel Bow with the head turned away: all arrows go along the bow |
