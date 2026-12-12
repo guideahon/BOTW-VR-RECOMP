@@ -13,7 +13,7 @@ En español: [FEATURES.es.md](FEATURES.es.md).
   the game window and `savagewind.log` if you can.
 - **Origin**: BVR from BetterVR, Mod this mod's own, SW Savage Wind's.
 
-Summary: 205 features; implemented 187, AI validated 170, human validated 4, failing in the headset 1.
+Summary: 205 features; implemented 188, AI validated 173, human validated 4, failing in the headset 1.
 
 ## V. Headset and picture
 
@@ -70,7 +70,7 @@ Summary: 205 features; implemented 187, AI validated 170, human validated 4, fai
 | B04 | Elbows down, no "chicken wings" | Mod | ✅ | ✅ | ⬜ | Hands ahead at chest height: elbows down |
 | B05 | Controller markers in menus and third person | Mod | ✅ | ✅ | ⬜ | In a menu: a pale blue disc at each hand. Options > VR > Show the controllers |
 | B06 | What Link holds is read from the game | Mod | ✅ | ✅ | ⬜ | Equip a sword, bow, shield: the gestures know what you hold |
-| B07 | Torches, Bokoblin arms and branches as weapons | BVR | ✅ | ⬜ | ⬜ | Pick up a torch or a Bokoblin arm: it is used as a sword |
+| B07 | Torches, Bokoblin arms and branches as weapons (test_vr_improvised.py: a torch and a tree branch in the hand, a cut turns their attack sensor on) | BVR | ✅ | ✅ | ⬜ | Pick up a torch or a Bokoblin arm: it is used as a sword |
 | B08 | Link's head hidden from the eyes in first person but not from the sun: its shadow keeps the head (the head's materials switched out of the views, as BetterVR's HeadVisibility; test_vr_head_shadow.py) | BVR | ✅ | ✅ | ⬜ | Stand in the sun in first person and look at your shadow: it has a head; look down: no hair or face under the eye |
 | B09 | Link and his weapon do not fade with the camera near | BVR | ➖ | ✅ | ⬜ | Not needed: in first-person captures the hands and weapons are solid |
 | B10 | Natural arm poses while moving and turning the hands (elbow, shoulder, forearm roll) | Mod | ✅ | ✅ | ⬜ | Move the hands around, raise them overhead, turn the palms up and down: the elbows and shoulders look natural, nothing snaps (SAVAGEWIND_VR_ARM_RIG=0: the first rig, to compare) |
@@ -246,7 +246,7 @@ Summary: 205 features; implemented 187, AI validated 170, human validated 4, fai
 | O04 | The VR options in Spanish | Mod | ✅ | ✅ | ⬜ | Language Spanish: all VR texts in Spanish |
 | O05 | The vr console command (status) | Mod | ✅ | ✅ | ⬜ | In-game console: vr |
 | O06 | Linux (AppImage with VR) | Mod | ✅ | 🟡 | ⬜ | Only with Linux and SteamVR / Monado / WiVRn |
-| O07 | Foveated rendering | BVR | ❌ | ⬜ | ⬜ | Not done (Virtual Desktop did not offer the extension) |
+| O07 | Foveated rendering (Options > VR > Foveated rendering: Off, Low, Medium, High; a restart; experimental): the eyes' full-size scene passes shaded coarser away from each eye's axis (VK_KHR_fragment_shading_rate's attachment, inside the game's own passes - no runtime extension needed); High: 12% at 1x1, 23% 2x2, 64% 4x4. RTX 3090: GPU busy 85.5% -> 76.5% at 2160-line eyes, 13.7 -> 16.0 fps GPU-bound at 3600 (test_vr_foveated.py: the edge in 4x4 blocks, the middle untouched, Multiview and Stereo) | BVR | ✅ | ✅ | ⬜ | On a GPU-bound headset (standalone, Steam Frame) or high eye resolution: try Medium; the edges should look softer, not the middle; compare the fps. The first minutes may stutter (shaders prepared again) |
 | O08 | Spectator view for recording (Options > VR > Spectator view): the monitor shows one eye without the HUD, its middle 16:9 across the window, black above and below (test_vr_spectator.py: the frames and the boxes; the picture itself not captured in play) | BVR | ✅ | 🟡 | ⬜ | Turn it on, look at the monitor while playing: the world without the HUD, 16:9; does the headset still run smoothly? |
 | O09 | Boot straight into the game | BVR | ➖ | ➖ | ⬜ | Not needed: the VR launcher starts the game directly |
 | O10 | A window the system keeps at another size (Steam Frame standalone, gamescope): the eyes at their own resolution, the eyes fused | Mod | ✅ | ✅ | ⬜ | Steam Frame: Options > VR > Eye resolution changes the sharpness; no eyestrain |
@@ -281,7 +281,7 @@ Summary: 205 features; implemented 187, AI validated 170, human validated 4, fai
 | S08 | Keyboard and mouse | SW | ➖ | ➖ | ➖ | Not for VR |
 | S09 | Gyro, Steam Input | SW | ➖ | ➖ | ➖ | Not for VR |
 | S10 | Save profiles, backups, Wii U / Cemu import | SW | ✅ | ⬜ | ⬜ | Load an imported save |
-| S11 | Photo mode | SW | ✅ | ⬜ | ⬜ | Does it work in VR? |
+| S11 | Photo mode (the free camera) in the headset: the head on the free camera as on the game's in third person, both eyes, Link seen whole (until 2026-12-12 its view went to the eyes with no head tracking); test_vr_photo.py | SW | ✅ | ✅ | ⬜ | Turn the free camera on in play: the view moves with your head, in 3D |
 | S12 | Cheats, assists and the teleport (test_vr_teleport.py) | SW | ✅ | ✅ | ⬜ | Teleport: the view arrives right |
 | S13 | amiibo | SW | ✅ | ⬜ | ⬜ | Use the amiibo rune |
 | S14 | Quick inventory drop and sort | SW | ✅ | ✅ | ⬜ | The drop gesture uses it |

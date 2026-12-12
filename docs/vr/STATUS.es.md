@@ -112,7 +112,7 @@ también en [BETTERVR-GAP.es.md](BETTERVR-GAP.es.md).
 | - | Más velocidad: el hilo que traduce es el límite en todos los modos (GPU 64-69%) | costos por draw (descriptor sets 1,2 ms, preparación 1,1 ms por cuadro); PGO contra PGO; medir una CPU más lenta |
 | O17 | ~~Estéreo sincrónico~~ | ya no hace falta: Multiview, el modo por defecto, es un cuadro del juego por par |
 | V15 | Profundidad para reproyección (encendida por defecto) | la profundidad de cada ojo ya va en Estéreo y Multiview (`test_vr_depth.py`, 2026-12-12); encenderla por defecto necesita un runtime que no pierda la GPU (Virtual Desktop la perdía): probar en el visor con SteamVR o Meta Link |
-| O07 | Renderizado foveado | variable rate shading dentro de los pases del juego (VDXR no ofrece `XR_FB_foveation`); sólo sirve cuando el límite es la GPU (standalone, Steam Frame) |
+| O07 | ~~Renderizado foveado~~: **hecho 2026-12-12** (Opciones > VR, apagado por defecto) | falta: el veredicto en un visor limitado por GPU (Steam Frame: Turnip tiene la tasa por adjunto en Adreno 7xx), si Medio debería venir encendido ahí |
 | - | Pruebas automáticas para las 28 filas sin control de IA (B07, A10, R05, I01-I03, I05, I07, H09, E05, S01-S16...; S07, V09, V17 y S02 hechas el 2026-12-10) | escenarios de fake_xr como los casos de regresión: tirar un objeto, montar a caballo, cocinar, prender pasto con una antorcha |
 
 ### Grande (código del juego por encontrar: ingeniería inversa)

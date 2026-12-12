@@ -111,7 +111,7 @@ What is not built yet, by size. A row with an ID is in [FEATURES.md](FEATURES.md
 | - | More speed: the translating thread is the limit in every mode (GPU 64-69%) | per-draw costs (descriptor sets 1.2 ms, prep 1.1 ms a frame); PGO against PGO; measure a slower CPU |
 | O17 | ~~Synchronous stereo~~ | not needed: Multiview, the default, is one game frame a pair |
 | V15 | Depth for reprojection (on by default) | each eye's depth now in Stereo and Multiview (`test_vr_depth.py`, 2026-12-12); on by default needs a runtime that keeps the GPU (Virtual Desktop lost it): a headset test with SteamVR or Meta Link |
-| O07 | Foveated rendering | variable rate shading inside the game's own passes (VDXR offers no `XR_FB_foveation`); only useful once GPU-bound (standalone, Steam Frame) |
+| O07 | ~~Foveated rendering~~: **done 2026-12-12** (Options > VR, off by default) | left: a GPU-bound headset's verdict (Steam Frame: Turnip has the attachment rate on Adreno 7xx), whether Medium should be on by default there |
 | - | Automated checks for the 28 rows with no AI check yet (B07, A10, R05, I01-I03, I05, I07, H09, E05, S01-S16...; S07, V09, V17 and S02 done 2026-12-10) | fake_xr scenarios like the regression cases: throw an object, ride a horse, cook, light grass with a torch |
 
 ### Large (game code to find: reverse engineering)

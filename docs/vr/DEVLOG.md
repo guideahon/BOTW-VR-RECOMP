@@ -5,7 +5,7 @@
 What was done, how it was tested and what is left, newest first. Settings and tests: [../VR.md](../VR.md); reverse
 engineering: [re-notes.md](re-notes.md); the state of every feature: [FEATURES.md](FEATURES.md).
 
-## 2026-12-12 (the translating thread +5%; Multiview the default; the eyes' depth in Multiview)
+## 2026-12-12 (the translating thread +5%; Multiview the default; the eyes' depth in Multiview; foveated rendering; photo mode)
 
 - **The translating thread, profiled on Linux** (`perf record` on the game in Stereo, fake_xr): the thread busy ~97%,
   the limit. ~5% of it went to asking, for nearly every draw, whether the headset shows play (`vr_world_view`: the
@@ -32,6 +32,31 @@ engineering: [re-notes.md](re-notes.md); the state of every feature: [FEATURES.m
   Stereo both eyes get depth with the world in it (82%), the right eye's is not the left one's and is the left one's
   seen from the right (on the fields' common grid: Multiview 15 steps, Stereo 12). Still off by default (Virtual
   Desktop lost the GPU with it).
+- **Foveated rendering (O07)**: Options > VR > Foveated rendering (`vr_foveated`, `SAVAGEWIND_VR_FOVEATED=low|medium|high`,
+  off by default, a restart, 14 languages). VK_KHR_fragment_shading_rate's attachment inside the game's own passes:
+  the eyes' full-size scene passes (a colour target of the scene's group at the frame's largest scene size) get a map
+  of 16x16 texels, 1x1 around where each eye's axis falls in its picture (Stereo: 0.62 / 0.38 across in fake_xr;
+  Multiview's union field: 0.50), 2x2 and 4x4 further out (High: 12 / 23 / 64%). A layer an eye; Multiview binds
+  both. Every graphics pipeline gets the rate state and flag only with it on, so the precompiled pipelines are
+  compiled again then. RTX 3090: at 1440-line eyes nothing changes (the CPU is the limit); at 2160 the GPU's busy
+  share 85.5% -> 79% (Low), 76.5% (Medium, High); at 3600 (GPU-bound) 13.7 -> 16.0 headset fps. `test_vr_foveated.py`
+  (suite `foveated`): the picture's edge in 4x4 blocks (the gradient at the block boundaries 15x, Stereo far more),
+  the middle the same as off, in Multiview and Stereo. Options > VR > Experimental features (nothing behind it now)
+  is no longer shown.
+- **Photo mode in the headset (S11)**: the free camera's view went to the eyes as it was - no head tracking, both
+  eyes the same picture, first person still on. Now the head is put on it as on the game's camera in third person
+  (first person off while it is on). Control `freecam on|off|toggle`; `tools/vr/test_vr_photo.py` (suite
+  `photo-mode`): the head turned 60 deg changes 92% of the picture, the eyes differ, first person back after.
+- **B07**: `tools/vr/test_vr_improvised.py` (suite `improvised-weapons`): a Torch (Weapon_Sword_043) and a Tree Branch
+  (044) equipped by `save_equip.py`, taken out by the shoulder grip and swung by hand: in the right hand, their attack
+  sensor on during the cut only.
+- **The suite on the new default**: 29 of 36 at first. The failures were the tests: `throw`, `ride-swim` and
+  `fire-light-stereo` fail now and then on the build from before today too (a wild horse's pace; Lurelin's torches at
+  4.1-4.4% against a 4% limit), `depth-multiview` passed on a second run (its Stereo reference moved 8-24% between
+  runs), `eyes-apart-multiview`'s margins were wrong (time's own differences below zero; the IPD floor) and are fixed.
+  `head-shadow` compares three boots and the grass sways between them by more than a head's shadow: it passes and
+  fails alike on the same build; `vr head shown|materials|squeeze` switches the head's hiding live so it can be
+  compared in one boot (to do: a measure that sees the head's shadow there).
 
 ## 2026-12-11 (third-person camera through walls, P14; a translating-thread try)
 

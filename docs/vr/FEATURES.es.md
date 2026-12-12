@@ -13,7 +13,7 @@ In English: [FEATURES.md](FEATURES.md).
   captura de la ventana del juego y el `savagewind.log` si podés.
 - **Origen**: BVR de BetterVR, Mod propio de este mod, SW de Savage Wind.
 
-Resumen: 205 features; implementadas 187, validadas por IA 170, validadas por humano 4, fallando en el visor 1.
+Resumen: 205 features; implementadas 188, validadas por IA 173, validadas por humano 4, fallando en el visor 1.
 
 ## V. Visor e imagen
 
@@ -70,7 +70,7 @@ Resumen: 205 features; implementadas 187, validadas por IA 170, validadas por hu
 | B04 | Codos abajo, sin "alas de pollo" | Mod | ✅ | ✅ | ⬜ | Manos adelante a la altura del pecho: codos hacia abajo |
 | B05 | Marcadores de los controles en menús y tercera persona | Mod | ✅ | ✅ | ⬜ | En un menú: un disco celeste en cada mano. Opciones > VR > Mostrar los controles |
 | B06 | Lo que Link tiene en la mano se lee del juego | Mod | ✅ | ✅ | ⬜ | Equipar espada, arco, escudo: los gestos saben qué tenés |
-| B07 | Antorchas, brazos de bokoblin y ramas como armas | BVR | ✅ | ⬜ | ⬜ | Agarrar una antorcha o un brazo de bokoblin: se usa como espada |
+| B07 | Antorchas, brazos de bokoblin y ramas como armas | BVR | ✅ | ✅ | ⬜ | Agarrar una antorcha o un brazo de bokoblin: se usa como espada |
 | B08 | La cabeza de Link oculta para los ojos en primera persona pero no para el sol: su sombra conserva la cabeza (los materiales de la cabeza fuera de las vistas, como el HeadVisibility de BetterVR; test_vr_head_shadow.py) | BVR | ✅ | ✅ | ⬜ | Parate al sol en primera persona y mirá tu sombra: tiene cabeza; mirá hacia abajo: ni pelo ni cara bajo el ojo |
 | B09 | Link y su arma no se vuelven transparentes con la cámara cerca | BVR | ➖ | ✅ | ⬜ | No hace falta: en las capturas de primera persona manos y armas se ven sólidas |
 | B10 | Poses naturales de los brazos al mover y girar las manos (codo, hombro, giro del antebrazo) | Mod | ✅ | ✅ | ⬜ | Mover las manos, subirlas sobre la cabeza, girar las palmas arriba y abajo: codos y hombros naturales, nada salta (SAVAGEWIND_VR_ARM_RIG=0: el rig anterior, para comparar) |
@@ -246,7 +246,7 @@ Resumen: 205 features; implementadas 187, validadas por IA 170, validadas por hu
 | O04 | Las opciones de VR en español | Mod | ✅ | ✅ | ⬜ | Idioma español: todo lo de VR en español |
 | O05 | El comando vr en la consola (estado) | Mod | ✅ | ✅ | ⬜ | Consola del juego: vr |
 | O06 | Linux (AppImage con VR) | Mod | ✅ | 🟡 | ⬜ | Solo si tenés Linux y SteamVR / Monado / WiVRn |
-| O07 | Renderizado foveado | BVR | ❌ | ⬜ | ⬜ | No hecho (Virtual Desktop no ofrecía la extensión) |
+| O07 | Renderizado foveado (Opciones > VR > Renderizado foveado: Apagado, Bajo, Medio, Alto; al reiniciar; experimental): las pasadas de la escena de los ojos a tamaño completo se sombrean más gruesas lejos del eje de cada ojo (el adjunto de VK_KHR_fragment_shading_rate, dentro de las pasadas del juego - no hace falta extensión del runtime); Alto: 12% a 1x1, 23% 2x2, 64% 4x4. RTX 3090: la GPU ocupada 85,5% -> 76,5% con ojos de 2160 líneas, 13,7 -> 16,0 fps limitado por GPU a 3600 (test_vr_foveated.py: el borde en bloques de 4x4, el centro intacto, Multiview y Estéreo) | BVR | ✅ | ✅ | ⬜ | En un visor limitado por la GPU (autónomo, Steam Frame) o con resolución alta: probar Medio; los bordes deberían verse más suaves, el centro no; comparar los fps. Los primeros minutos pueden trabarse (se preparan de nuevo los shaders) |
 | O08 | Vista de espectador para grabar (Opciones > VR > Vista de espectador): el monitor muestra un ojo sin el HUD, su centro 16:9 a lo ancho de la ventana, negro arriba y abajo (test_vr_spectator.py: los frames y los recuadros; la imagen misma no se captura en juego) | BVR | ✅ | 🟡 | ⬜ | Encendela y mirá el monitor mientras jugás: el mundo sin el HUD, 16:9; ¿el visor sigue fluido? |
 | O09 | Arrancar directo al juego | BVR | ➖ | ➖ | ⬜ | No hace falta: el lanzador de VR arranca el juego directo |
 | O10 | Ventana que el sistema deja de otro tamaño (Steam Frame standalone, gamescope): los ojos a su resolución y bien fusionados | Mod | ✅ | ✅ | ⬜ | Steam Frame: Opciones > VR > Resolución de los ojos cambia la nitidez; sin fatiga visual |
@@ -281,7 +281,7 @@ Resumen: 205 features; implementadas 187, validadas por IA 170, validadas por hu
 | S08 | Teclado y mouse | SW | ➖ | ➖ | ➖ | No aplica en VR |
 | S09 | Giroscopio, Steam Input | SW | ➖ | ➖ | ➖ | No aplica en VR |
 | S10 | Perfiles de guardado, backups, importar Wii U / Cemu | SW | ✅ | ⬜ | ⬜ | Cargar una partida importada |
-| S11 | Modo foto | SW | ✅ | ⬜ | ⬜ | ¿Funciona con VR puesto? |
+| S11 | Modo foto (la cámara libre) en el visor: la cabeza sobre la cámara libre como sobre la del juego en tercera persona, los dos ojos, Link entero (hasta 2026-12-12 su vista llegaba a los ojos sin seguimiento de la cabeza); test_vr_photo.py | SW | ✅ | ✅ | ⬜ | Activar la cámara libre en juego: la vista se mueve con la cabeza, en 3D |
 | S12 | Trucos, asistencias y teletransporte | SW | ✅ | ✅ | ⬜ | Teletransportarse: la vista llega bien |
 | S13 | amiibo | SW | ✅ | ⬜ | ⬜ | Usar la runa amiibo |
 | S14 | Soltar y ordenar en el inventario rápido | SW | ✅ | ✅ | ⬜ | El gesto de soltar lo usa |

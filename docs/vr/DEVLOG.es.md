@@ -7,7 +7,7 @@ en [../VR.md](../VR.md) (variables, tests) y la ingeniería inversa en [re-notes
 probar con el visor puesto, en [CHECKLIST.es.md](CHECKLIST.es.md); el estado de cada feature, en
 [FEATURES.es.md](FEATURES.es.md).
 
-## 2026-12-12 (el hilo que traduce +5%; Multiview por defecto; la profundidad de los ojos en Multiview)
+## 2026-12-12 (el hilo que traduce +5%; Multiview por defecto; la profundidad de los ojos en Multiview; renderizado foveado; modo foto)
 
 - **El hilo que traduce, perfilado en Linux** (`perf record` sobre el juego en Estéreo, fake_xr): el hilo ocupado ~97%,
   el límite. ~5% se iba en preguntar, casi en cada draw, si el visor muestra el juego (`vr_world_view`: recorría las
@@ -36,6 +36,33 @@ probar con el visor puesto, en [CHECKLIST.es.md](CHECKLIST.es.md); el estado de 
   `tools/vr/test_vr_depth.py` (caso `depth-per-eye`): en Multiview y Estéreo los dos ojos reciben profundidad con el
   mundo (82%), la del derecho no es la del izquierdo y es la del izquierdo vista desde el derecho (en la grilla común de
   los campos: Multiview 15 pasos, Estéreo 12). Sigue apagada por defecto (Virtual Desktop perdía la GPU con ella).
+- **Renderizado foveado (O07)**: Opciones > VR > Renderizado foveado (`vr_foveated`,
+  `SAVAGEWIND_VR_FOVEATED=low|medium|high`, apagado por defecto, al reiniciar, 14 idiomas). El adjunto de
+  VK_KHR_fragment_shading_rate dentro de las pasadas del juego: las pasadas de escena de los ojos a tamaño completo
+  reciben un mapa de celdas de 16x16, 1x1 alrededor de donde cae el eje de cada ojo en su imagen (Estéreo: 0,62 / 0,38
+  a lo ancho en fake_xr; el campo unión de Multiview: 0,50), 2x2 y 4x4 más afuera (Alto: 12 / 23 / 64%). Una capa por
+  ojo; Multiview usa las dos. Todos los pipelines gráficos llevan el estado de tasa solo con la opción encendida, así
+  que entonces los pipelines precompilados se compilan de nuevo. RTX 3090: con ojos de 1440 líneas no cambia nada (el
+  límite es la CPU); a 2160 la GPU ocupada baja de 85,5% a 79% (Bajo) y 76,5% (Medio, Alto); a 3600 (limitado por GPU)
+  13,7 -> 16,0 fps en el visor. `test_vr_foveated.py` (caso `foveated`): el borde de la imagen en bloques de 4x4 (el
+  gradiente en los bordes de bloque 15 veces, en Estéreo mucho más), el centro igual que apagado, en Multiview y
+  Estéreo. Opciones > VR > Funciones experimentales (ya no hay nada detrás) deja de mostrarse.
+- **Modo foto en el visor (S11)**: la vista de la cámara libre llegaba a los ojos tal cual - sin seguimiento de la
+  cabeza, la misma imagen en los dos ojos, primera persona activa. Ahora la cabeza se aplica sobre ella como sobre la
+  cámara del juego en tercera persona (primera persona apagada mientras está activa). Comando `freecam on|off|toggle`;
+  `tools/vr/test_vr_photo.py` (caso `photo-mode`): girar la cabeza 60 grados cambia el 92% de la imagen, los ojos
+  difieren, primera persona vuelve después.
+- **B07**: `tools/vr/test_vr_improvised.py` (caso `improvised-weapons`): una Antorcha (Weapon_Sword_043) y una Rama
+  (044) equipadas con `save_equip.py`, sacadas con el agarre del hombro y blandidas con la mano: en la mano derecha, su
+  sensor de ataque encendido solo durante el corte.
+- **La suite con el nuevo modo por defecto**: 29 de 36 al principio. Las fallas eran de las pruebas: `throw`,
+  `ride-swim` y `fire-light-stereo` fallan de vez en cuando también con el build de antes de hoy (el paso de un caballo
+  salvaje; las antorchas de Lurelin en 4,1-4,4% contra un límite de 4%), `depth-multiview` pasó en una segunda corrida
+  (su referencia de Estéreo se movió 8-24% entre corridas), los márgenes de `eyes-apart-multiview` estaban mal
+  (diferencias del tiempo por debajo de cero; el mínimo de IPD) y están corregidos. `head-shadow` compara tres
+  arranques y el pasto se mueve entre ellos más que la sombra de una cabeza: pasa y falla igual con el mismo build;
+  `vr head shown|materials|squeeze` cambia el ocultamiento de la cabeza en vivo para compararlo en un solo arranque
+  (pendiente: una medida que vea ahí la sombra de la cabeza).
 
 ## 2026-12-11 (cámara de tercera persona a través de paredes, P14; un intento con el hilo que traduce)
 
