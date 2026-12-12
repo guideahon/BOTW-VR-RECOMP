@@ -121,6 +121,8 @@ CASES = [
                                                               '{save}', '--out', '{out}']),
     ('improvised-weapons', True, 'a torch and a tree branch swung by hand hit as a sword does (B07; no bug yet)',
      [PY, 'tools/vr/test_vr_improvised.py', '--save', '{save}', '--out', '{out}']),
+    ('bow-slowmo', True, 'drawing the bow in the air slows the game (R05; no bug yet)',
+     [PY, 'tools/vr/test_vr_bow_slowmo.py', '--exe', '{exe}', '--save', '{save}', '--out', '{out}']),
     ('import-save', False, 'a Wii U (Cemu) save converted and played in the headset, its flags the original\'s (S10; no bug '
      'yet)', [PY, 'tools/vr/test_vr_import.py', '--exe', '{exe}', '--save', '{save}', '--out', '{out}']),
     ('foveated', False, 'Options > VR > Foveated rendering: the eyes\' edges shaded in 4x4 blocks, the middle at full rate, '

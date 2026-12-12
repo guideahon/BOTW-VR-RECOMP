@@ -162,7 +162,7 @@ Resumen: 205 features; implementadas 188, validadas por IA 173, validadas por hu
 | R02 | Arco de trayectoria (puntos amarillos) y sus modos | BVR | ✅ | ✅ | ⬜ | Tensar: se ven los puntos; Opciones > VR > Trayectoria del arco: Completa, Tenue, Solo el punto de mira, Desactivada |
 | R03 | La flecha queda sobre el arco al tensar | Mod | ✅ | ✅ | ⬜ | Tensar: la flecha apunta al arco, no a cualquier lado |
 | R04 | Al soltar un menú de arco no sale flecha | Mod | ✅ | ✅ | ⬜ | Menú de arcos y soltar: no dispara |
-| R05 | Cámara lenta saltando con el arco | SW | ✅ | ⬜ | ⬜ | Saltar desde alto y tensar: cámara lenta |
+| R05 | Cámara lenta saltando con el arco (test_vr_bow_slowmo.py: tensado con la mano en el aire, Link cae 0,7 m en un segundo contra 22 m) | SW | ✅ | ⬜ | ⬜ | Saltar desde alto y tensar: cámara lenta |
 | R06 | Apuntar con la cabeza | Mod | ✅ | ✅ | ⬜ | Opciones > VR > Apuntar el arco con las manos: apagado, sale hacia donde mirás |
 | R07 | La cuerda sigue a la mano que tensa | BVR | ✅ | ✅ | ⬜ | Tensar: la cuerda va a tu mano |
 | R08 | Arcos de disparo múltiple (de centaleón): todas las flechas siguen la puntería de las manos, la dispersión alrededor del arco (test_vr_bow.py --others 2) | Mod | ✅ | ✅ | ⬜ | Disparar un arco de centaleón salvaje con la cabeza girada: todas las flechas van por el arco |
