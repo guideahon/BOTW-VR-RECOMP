@@ -8,7 +8,7 @@ menos una vez por semana mientras publiquen seguido. Actualizar la línea "Últi
 
 | Upstream | Qué es para BOTW VR | Última revisión |
 |---|---|---|
-| [Savage Wind](https://github.com/Revivedx/SavageWindRecomp) | el recomp sobre el que está este fork (remoto git `upstream`) | **0.7.0-beta.1** (tag `v0.7.0-beta.1`, 9e6b1d6, 2026-11-28), y **0.7.1** (tag `v0.7.1-beta.1`, 28ddccb, 2026-12-09), más `test` hasta **3bdeeaa** (2026-12-14), revisado 2026-12-14; **mergeado en `main` hasta 3bdeeaa el 2026-12-15** (rama `merge-sw-3bdeeaa`); `test` siguió (c969683, 9 commits: parches de código .pchtxt/.ips, sin revisar) |
+| [Savage Wind](https://github.com/Revivedx/SavageWindRecomp) | el recomp sobre el que está este fork (remoto git `upstream`) | **0.7.0-beta.1** (tag `v0.7.0-beta.1`, 9e6b1d6, 2026-11-28), y **0.7.1** (tag `v0.7.1-beta.1`, 28ddccb, 2026-12-09), más `test` hasta **3bdeeaa** (2026-12-14), revisado 2026-12-14; **mergeado en `main` hasta 3bdeeaa el 2026-12-15** (rama `merge-sw-3bdeeaa`), y hasta **5ea9bbe** el mismo día (12 commits más, rama `try-upstream-test`) |
 | [BetterVR](https://github.com/Crementif/BotW-BetterVR) | el mod VR de Cemu (Wii U); la referencia del comportamiento VR ([BETTERVR-GAP.es.md](BETTERVR-GAP.es.md)) | **1.0.2** (07abe22, 2026-11-21), verificado 2026-12-14 |
 | [SWMM+](https://github.com/Revivedx/SWMMPlus) | el gestor de mods de Savage Wind (BNP, ports Wii U a Switch y 1.6.0 a 1.9.0) | **v1.2.0** (2026-12-13), revisado 2026-12-14, sin integrar |
 
@@ -227,6 +227,16 @@ fnprof.c, launch_flags_table.c, nvn/output_scale.c, nvn/vulkan/exec.c y los 14 `
 | Página simple de botones (9843a3c), marcas en la página de Controles, deriva de inclinación al apuntar con movimiento (d62450f), los sticks ya no le quitan el aparato del santuario al giroscopio (358de91) | **C** | otra vez hle/input.c y hle/motion.c: no deben reasignar ni pelear con los controles VR |
 | División de exec.c: descriptor sets a exec_desc.c (09f6e40), memoria del guest a exec_memory.c (a1c9dc7) | **C** | refactors debajo del código de render VR: el conflicto en exec.c; correr regress.py en todos los modos |
 | Vida de las imágenes del ray tracing (29442f9, #1686) | **B** | RT está apagado en VR; traerlo para el modo plano |
+
+**Hecho el 2026-12-15, más tarde:** `upstream/test` hasta 5ea9bbe (12 commits más: cuelgues en AMD, Intel y viaje
+rápido, precompilación de shaders sin tirones, optimizaciones de Steam Deck - hilo de render, despachador, generador de
+código -, parches de código .pchtxt/.ips, búsqueda en ajustes, Equip Set) mergeado, 9 conflictos: nuestros flags de VR
+junto a `-DSW_RUNTIME`, el hook de fnprof junto a las llamadas de cola del despachador, la creación de instancia y
+dispositivo de VR con la tasa de sombreado forzada de RADV descartada y `scalar_block`, el renderizado foveado junto a
+los borrados de cascada, las claves de programa multiview junto a `lean`, Snapdragon GSR junto al afilado único de FSR 1,
+el bucle del launcher en vivo con la medición de precompilación, la página VR junto a Búsqueda (sus filas se pueden
+buscar en la pantalla de inicio). El código del juego se regeneró (clang se cayó con -j32 en tres archivos generados:
+memoria; con -j12 compilaron).
 
 **Hecho el 2026-12-15 (con el OK del dueño):** `upstream/test` hasta 3bdeeaa mergeado (rama `merge-sw-3bdeeaa`, en
 `main`). Los 25 archivos con conflictos: las plantillas de issues y el README de BOTW VR se mantienen; settings y las 14

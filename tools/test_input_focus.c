@@ -20,12 +20,15 @@ uint64_t g_heap_max;
 void sheikah_cursor_use(SDL_Window *w) { (void)w; }
 int game_opt_get(int id) { (void)id; return 0; }  // (the game's defaults: no jump swap)
 Settings g_settings;
+bool rt_mirror(void) { return g_settings.mirrored_world; }  // (output_scale.c: Mirrored world as set; VR builds turn it off)
 int16_t g_bind_key[BIND_KEY_COUNT], g_bind_pad[BIND_KEY_COUNT];
 int16_t g_bind_key2[BIND_KEY_COUNT], g_bind_pad2[BIND_KEY_COUNT];  // (second bindings: none, as bindings.c act_init)
 __attribute__((constructor)) static void no_second_bindings(void) {
     for (int i = 0; i < BIND_KEY_COUNT; i++) g_bind_pad2[i] = -1;
 }
 uint64_t g_watch_lo, g_watch_hi;
+uint64_t rt_log_bytes;  // (rt.h's LOG: runtime/dispatch.c)
+void rt_log_capped(void) {}
 static bool captured;
 static int sensor_events;
 static bool vibrating;
@@ -71,6 +74,7 @@ uint64_t act_poll(bool live, uint64_t buttons, int crouch_mode, int scope_mode) 
 bool act_cycle_live(void) { return false; }
 bool act_sprint_custom(void) { return false; }
 void act_jump_swap(bool on) { (void)on; }
+void act_moving(bool on) { (void)on; }
 bool bench_active(void) { return false; }
 void motion_script(float p, float r, float ps, float ys) { (void)p; (void)r; (void)ps; (void)ys; unexpected_helper(); }
 // (the control endpoint, the virtual gyro and the DSU poll: off here)

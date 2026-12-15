@@ -62,6 +62,19 @@ PAD_QUERY = ('a9be7bfd a9014ff4 910003fd 7100a43f 90000008/9f00001f 91000108/ffc
 OPT_TWO_SITES = ('opt_two_redraw', 'opt_two_select', 'opt_two_state', 'opt_two_decide', 'opt_two_after', 'opt_two_row_state', 'opt_two_update_control', 'opt_two_initial_control', 'opt_two_left', 'opt_two_right', 'opt_two_text', 'opt_two_help', 'opt_two_pane_calc')
 
 SITES = [
+
+    # Inventory's armor popup: the two equip/remove builders share the three-row button layout.
+    Site('equip_set_open', 'code', 'f95b2663 f9427108 d63f0100 aa1303e0 a9414ff4 a8c27bfd 17fffc86', 2),
+    Site('equip_set_layout_equip', 'code', '5400000c/ff00001f 71000b1f 54000000/ff00001f 1e231000 d63f0100 d2800bc9 5286db88 2a1f03e0 f2c00b89 f8286a69 94000000/fc000000 2a0003f6', 0),
+    Site('equip_set_layout_remove', 'code', '5400000c/ff00001f 71000b1f 54000000/ff00001f 1e231000 d63f0100 d2800bc9 5286db88 2a1f03e0 f2c00b89 f8286a69 94000000/fc000000 2a0003f5', 0),
+    Site('equip_set_text_equip', 'code', 'd10203a2 a93c63a8 94000000/fc000000 90000000/9f00001f 91266000 d10183a1 d10203a2 94000000/fc000000 f95b3a60', 2),
+    Site('equip_set_text_remove', 'code', '9100c3e2 a90067e8 94000000/fc000000 90000000/9f00001f 91266000 910043e1 9100c3e2 94000000/fc000000 f95b3a60', 2),
+    Site('equip_set_choose', 'code', 'b9404688 51016508 7100191f 54000008/ff00001f d0004409 9109a129 1000008a 3868692b', 0),
+    Site('equip_set_answer', 'code', '94000000/fc000000 36000000/fff8001f 94000000/fc000000 51000c08 7100251f 54000008/ff00001f f00044c9 9106e929', 2),
+    Site('inventory_preview_owner', 'ref', '90000008/9f00001f 91000108/ffc003ff f9400114 b4000014/ff00001f f95b1660 94000000/fc000000 b81fc3a0 d10013a1 aa1403e0', 1),
+    Site('inventory_equip_preview', 'code', 'a9be7bfd a9014ff4 910003fd 90000008/9f00001f aa0003f4 f9453d08 aa0103f3 f9400100 94000000/fc000000 b4000000/ff00001f b9401a60', 0),
+    Site('pouch_equip_armor', 'code', 'a9bd7bfd a90157f6 a9024ff4 910003fd 9100a013 aa0003f4 2a0203f5 aa1303e0 2a0103f6', 0),
+    Site('armor_series', 'code', '90000003/9f00001f 90000002/9f00001f 91173c42 f9422c63 52800024 14000000/fc000000 f0002c42 910f5042', 0),
     # Text writer's elapsed-time accumulation (dialogue Fast multiplier).
     Site('dialogue_fast_tick', 'code', '1f000820 bd404a6a bd005660 f9401a68 2a1503f6 2a1503fb 1e204148 8b354515', 0),
     # While MessageDialog is revealing text, the native fast-reveal path is gated by a button.
@@ -555,6 +568,29 @@ SITES = [
     # the pouch taking arrows off for the player's bow (tools/patches.py _remove_arrows; Accessibility > Infinite arrows)
     Site('pouch_remove_arrows', 'code', 'd101c3ff a9017bfd a9026ffc a90367fa a9045ff8 a90557f6 a9064ff4 910043fd '
          '90000008/9f00001f aa0003f3 f9400108/ffc003ff aa0103e0', 0),
+    # the map's limit of 100 stamps (tools/patches.py _stamp*; runtime/map_stamps.c; Cheats > More map stamps): the map
+    # reading the save's markers as the world loads (before and after), writing them to the save's flags, being taken
+    # apart, and putting one marker on the map (map, icon, position); whether one more can be placed, and the stamp
+    # window's numbers (left, at most)
+    Site('stamps_load', 'code', 'b946d268 7100051f 5400000b/ff00001f 90000008/9f00001f 2a1f03f4 bd400108/ffc003ff '
+         '910013e0 2a1403e1', 0),
+    Site('stamps_loaded', 'code', '94000000/fc000000 14000000/fc000000 fd400be8 a9444ff4 a94357f6 f94017f7 a941fbfd '
+         '910143ff', 3),
+    Site('stamps_store', 'code', 'd10103ff a9017bfd a90257f6 a9034ff4 910043fd b946b008 aa0003f3 7100011f', 0),
+    Site('stamps_free', 'code', 'a9bd7bfd a90157f6 a9024ff4 910003fd b9824008 aa0003f3 91090014 34000008/ff00001f', 0),
+    Site('stamp_add', 'code', 'd10103ff a9027bfd a9034ff4 910083fd b9000be1 528005a9 aa0203f3 b9400be8', 0),
+    # how many icons the map screen makes for stamps, giving one to a marker, and the screen's look at the stamps
+    Site('stamps_icons', 'code', 'd2800c88 f2c000a8 b9020e75 b9023675 f9010a76 f9011668', 0),
+    Site('stamp_icon', 'code', 'a9be7bfd a9014ff4 910003fd aa0103f3 aa0003f4 b40001e1 f9400668 f9000e74', 0),
+    Site('stamps_view', 'code', 'f9431515 91188109 eb0902bf 54000000/ff00001f 91186117', 0),
+    Site('stamp_next', 'code', 'f9432809 aa0003e8 f100013f b978e10a 1a9f07e0 3400000a/ff00001f 7100055f '
+         '54000001/ff00001f', 0),
+    Site('stamps_left', 'code', '2a1f03e9 4b090100 d65f03c0 b9461400 d65f03c0', 1),
+    Site('stamps_max', 'code', '2a1f03e9 4b090100 d65f03c0 b9461400 d65f03c0', 3),
+    Site('stamps_text', 'code', 'd101c3ff fd0023e8 a9057bfd a9064ff4 910143fd 90000008/9f00001f aa0003f3 '
+         'f9400108/ffc003ff', 0),
+    Site('stamps_text_max', 'code', 'd10183ff a9047bfd f9002bf3 910103fd 90000008/9f00001f aa0003f3 '
+         'f9400108/ffc003ff f9400100', 0),
     # the amiibo once-a-day limit (tools/patches.py _amiibo_new_day; amiibo > Unlimited amiibo usage)
     Site('amiibo_new_day', 'code', 'd10183ff a9047bfd a9054ff4 910103fd d10063a0 94000000/fc000000 910083e0 f90013ff '
          '94000000/fc000000 90000001/9f00001f 91000021/ffc003ff', 0),
@@ -778,6 +814,13 @@ SITES = [
     # ... and the 20 MB it is made with again at "Quit to Start Screen" (mov w9, #0x1400000), Pack/Title.pack alone
     Site('game_starter_pack_title', 'code', '52a1c208 52a02809 9a881120 94000000/fc000000 aa0003e1 f9012e60 52802000 '
          '52800102', 1),
+    # the save manager's buffer for game_data.sav and its heap: mov x9, #0x300000 / movk x9, #0x10, lsl #48
+    Site('game_save_buffer', 'code', 'd2a00609 f2e00209 a93927a8 d2804008 f2e00028', 1),
+    # the texture streamer's buffer shrine packs load into (movk w0, #0x1e0, lsl #16: 30 MB), and DungeonPackMgr's heap
+    # in it, its size two streamers' buffers together (add x1, x9, x8)
+    Site('game_shrine_buffer', 'code', '52820000 72a03c00 52800102 94000000/fc000000 aa0003e1 f901eaa0 f941dea0 52a03c02', 1),
+    Site('game_shrine_heap', 'code', '8b080121 f940014a/ffc003ff 91004156 a901d7f6 94000000/fc000000 f900ae60 '
+         'b4000000/ff00001f', 0),
     # ... and the smaller heaps the HD texture pack's own emulator patch (for 1.6.0) also enlarges: UiHeap (28 MB, or
     # 27 MB in the mode the branch before it picks), Havok's HavokMainHeap (45 MB), PhysicsSystem (0x24000: mov w0,
     # #0x4000 / movk w0, #2, lsl #16), PhysicsTempDefault / PhysicsTempLow (384 / 192 KB), GameDataWork (4 MB, in
@@ -802,6 +845,17 @@ SITES = [
     # Linkle) gives index 0xff: both read past their arrays (SWMMPlus #8)
     Site('mat_texture_get', 'call', '94000000/fc000000 39400308 f8687a69 f100013f 9a890009 b4000009/ff00001f f94002ca d1006301', 0),
     Site('mat_texture_override', 'code', '39400308 f8687a69 f100013f 9a890009 b4000009/ff00001f f94002ca d1006301 d10013a2', 1),
+    # Radar target evaluation and the Korok Mask's live actor search (Switch 1.9.0).
+    Site('korok_radar_begin', 'code', 'b9405c08 7100011f 5400004d d65f03c0 d10303ff 6d0433ed f90043f9', 0),
+    Site('korok_panel_focus', 'code', 'd10203ff a9067bfd a9074ff4 910183fd b9410408 52800029 7100191f 1ac82128', 0),
+    Site('korok_panel_select', 'code', '54000060 d65f03c0 14000088 14000001 a9bc7bfd a9015ff8 a90257f6 a9034ff4 910003fd f9409413 aa0103f5 aa0003f4', 4),
+    Site('korok_panel_set_text', 'call', '910023e1 910063e2 a900d7f6 f9401100 9402ca9a f940ca68 f00042a1 9137b821', 4),
+    Site('korok_panel_messages', 'ref', 'b0008240 9124c000 910023e1 a900a3f6 910063e2 9402ca6c f940ca68', 1),
+    Site('korok_slate_state', 'ref', '2a1f03f5 b0008228 913be108 f9400100 97fee956 6b0002bf 54000080', 2),
+    Site('korok_radar_update', 'code', '1e212000 1a9fd7e1 aa1303e0 9400016e 91030260 97e8c892 f9006a60', 3),
+    Site('korok_search', 'code', '9000b348 91062108 f9400108 b4002c68 d10483ff fd005be8 a90c7bfd', 0),
+    Site('korok_search_npc', 'code', '54ffe6c8 52800028 39012268 f943e6a8 f9402108 b4ffe628 f9402d18', 2),
+    Site('korok_search_linked', 'code', '3707d360 52800028 39012268 17fffe98 aa1a03fc 3607d2cc 17fffff5', 2),
     Site('main_data', 'data', '', 0),
     Site('main_end', 'end', '', 0),
 ]
@@ -813,6 +867,11 @@ SITES = [
 # second group it turns it without the game's camera inversion options. Without the pause System page's sites it
 # has no Achievements button (Achievements are still in Options).
 OPTIONAL_GROUPS = [
+    ('equip_set_open', 'equip_set_layout_equip', 'equip_set_layout_remove', 'equip_set_text_equip',
+     'equip_set_text_remove', 'equip_set_choose', 'equip_set_answer', 'pouch_equip_armor', 'armor_series',
+     'inventory_equip_preview', 'inventory_preview_owner'),
+    ('korok_radar_begin', 'korok_radar_update', 'korok_search', 'korok_search_npc', 'korok_search_linked',
+     'korok_panel_focus', 'korok_panel_select', 'korok_panel_set_text', 'korok_panel_messages', 'korok_slate_state'),
     ('native_history_tick', 'native_history_focus', 'native_history_mode', 'native_history_open',
      'native_history_pick', 'native_history_button', 'native_history_accept'),
     ('history_pause_poll', 'history_title_update', 'history_slot_info', 'history_save_manager', 'history_dialog_row',
@@ -885,6 +944,9 @@ OPTIONAL_GROUPS = [
     ('tree_start',),  # (without it: distant trees drawn over near ones after loading, #1369)
     ('act_hold', 'act_trig', 'act_masks'),
     ('pouch_remove_arrows',),
+    ('stamps_load', 'stamps_loaded', 'stamps_store', 'stamps_free', 'stamp_add', 'stamps_icons', 'stamp_icon',
+     'stamps_view', 'stamp_next', 'stamps_left',
+     'stamps_max', 'stamps_text', 'stamps_text_max'),
     ('amiibo_new_day', 'amiibo_touched'),
     ('no_wear_store',),
     ('no_wear_hit', 'no_wear_ret'),
@@ -909,6 +971,8 @@ OPTIONAL_GROUPS = [
     ('game_heap_size', 'game_root_heap_size'),  # (both or neither: the root heap must fit in the heap)
     ('game_fixed_heap_size', 'game_texarc_heap_size'),  # (both or neither: TexArcWork is made inside FixedHeap)
     ('game_texture_pool', 'game_texture_pool_b'),
+    ('game_save_buffer',),
+    ('game_shrine_buffer', 'game_shrine_heap'),  # (both or neither: the heap is the buffer's whole size)
     ('game_resource_s', 'game_resource_l', 'game_starter_pack', 'game_starter_pack_title'),  # (StarterPackMgr grows inside ForResourceL)
     ('game_ui_heap', 'game_ui_heap_b'),
     ('game_havok_heap', 'game_physics_system', 'game_physics_temp', 'game_physics_temp_low'),
@@ -979,6 +1043,17 @@ KNOWN = {
         'quick_drop_tick': 0x7000e68168,
         'quick_drop_actor_call': 0x7001223f50,
         'player_drop_forbidden': 0x7000cc0334,
+        'equip_set_open': 0x7000e409ac,
+        'equip_set_layout_equip': 0x7000e5835c,
+        'equip_set_layout_remove': 0x7000e58984,
+        'equip_set_text_equip': 0x7000e586a8,
+        'equip_set_text_remove': 0x7000e58cc8,
+        'equip_set_choose': 0x7000e59984,
+        'equip_set_answer': 0x7000e40a28,
+        'pouch_equip_armor': 0x7000d96fd8,
+        'inventory_equip_preview': 0x7000e3c2d0,
+        'inventory_preview_owner': 0x7001e15fb8,
+        'armor_series': 0x700108d000,
         'actor_info_lookup': 0x700108dc0c,
         'actor_info_has_tag': 0x700108e7a0,
         'pouch_discard': 0x7000d9784c,
@@ -1191,6 +1266,9 @@ KNOWN = {
         'game_resource_l': 0x700155fde0,
         'game_starter_pack': 0x7001209a8c,
         'game_starter_pack_title': 0x7001209a90,
+        'game_save_buffer': 0x700112b228,
+        'game_shrine_buffer': 0x700156087c,
+        'game_shrine_heap': 0x7000d0389c,
         'game_ui_heap': 0x7000e612ec,
         'game_ui_heap_b': 0x7000e61348,
         'game_havok_heap': 0x700156dfc8,
@@ -1206,6 +1284,19 @@ KNOWN = {
         'act_trig': 0x7000d16f74,
         'act_masks': 0x70016d89b4,
         'pouch_remove_arrows': 0x7000d93814,
+        'stamps_load': 0x7000d86bc4,
+        'stamps_loaded': 0x7000d86c40,
+        'stamps_store': 0x7000d8a034,
+        'stamps_free': 0x7000d86cf4,
+        'stamp_add': 0x7000d8b6b8,
+        'stamps_icons': 0x7000d844e0,
+        'stamp_icon': 0x7000d7b438,
+        'stamps_view': 0x7000db0000,
+        'stamp_next': 0x7000d8a8c4,
+        'stamps_left': 0x7000d8b1a4,
+        'stamps_max': 0x7000d8b1ac,
+        'stamps_text': 0x7000dd9700,
+        'stamps_text_max': 0x7000dd96a0,
         'amiibo_new_day': 0x7000b0b33c,
         'amiibo_touched': 0x7000b0a4b4,
         'no_wear_store': 0x7000d93d50,

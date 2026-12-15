@@ -53,97 +53,111 @@ def main():
         env['SAVAGEWIND_VR_MAGNESIS_SPIN'] = '0'
     if a.stuck:
         env['SAVAGEWIND_VR_SPIN_DRY'] = '1'
-    sim = handsim.Sim(a.save, out, env)
-    g, r = sim.game, sim.run
-    ok = True
-
-    def check(c, what):
+    def session(attempt, xoff):
         nonlocal ok
-        ok &= bool(c)
-        print('{:4} {}'.format('ok' if c else 'FAIL', what), flush=True)
+        sim = handsim.Sim(a.save, out, env)
+        g, r = sim.game, sim.run
+        ok = True
 
-    def vr():
-        return g.cmd('vr', ok=False, timeout=60)
+        def check(c, what):
+            nonlocal ok
+            ok &= bool(c)
+            print('{:4} {}'.format('ok' if c else 'FAIL', what), flush=True)
 
-    try:
-        r('pose ahead')
-        time.sleep(2)
-        g.cmd('teleport', '%.2f' % BOX[0], '%.2f' % (BOX[1] + 1.0), '%.2f' % (BOX[2] + 5), ok=False)
-        time.sleep(3)
-        r('button %s 1' % Y)   # (the rune menu: Magnesis, one push right from its row's start)
-        time.sleep(1.0)
-        for _ in range(6):
-            r('stick right -1 0'); time.sleep(0.15); r('stick right 0 0'); time.sleep(0.25)
-        r('stick right 1 0'); time.sleep(0.05); r('stick right 0 0'); time.sleep(0.6)
-        r('button %s 0' % Y); time.sleep(1.5)
-        r('button %s 1' % Y); time.sleep(0.15); r('button %s 0' % Y); time.sleep(1.5)   # (used: L)
-        cam = g.cmd('camera', ok=False)
-        dx, dy, dz = BOX[0] - cam['x'], BOX[1] + 0.3 - cam['y'], BOX[2] - cam['z']
-        hy = -(((math.degrees(math.atan2(dx, dz)) - cam['yaw']) + 180) % 360 - 180)
-        hp = max(math.degrees(math.atan2(dy, math.hypot(dx, dz))), -60)
-        r('head 0 1.66 -0.03 %.1f %.1f 0' % (hy, hp))
-        r('hand right 0.2 1.35 -0.4 %.1f %.1f 0' % (hy, hp)); time.sleep(1.5)
-        for it in range(6):   # (aimed on the picture: the box's magenta highlight to the middle, yellow when targeted)
-            r('shot aim%d' % it); time.sleep(0.8)
-            im = np.asarray(Image.open(os.path.join(out, 'aim%d.png' % it)).convert('RGB')).astype(int)
-            yel = (im[..., 0] > 200) & (im[..., 1] > 170) & (im[..., 2] < 80)
-            mag = (im[..., 0] > 180) & (im[..., 2] > 120) & (im[..., 1] < 110)
-            if yel.sum() > 300 or mag.sum() < 30:
-                break
-            ys, xs = np.nonzero(mag)
-            h, w = mag.shape
-            f = w / 2.74
-            hy -= math.degrees(math.atan((xs.mean() - w / 2) / f)) * 0.8
-            hp -= math.degrees(math.atan((ys.mean() - h / 2) / f)) * 0.8
+        def vr():
+            return g.cmd('vr', ok=False, timeout=60)
+
+        try:
+            r('pose ahead')
+            time.sleep(2)
+            g.cmd('teleport', '%.2f' % (BOX[0] + xoff), '%.2f' % (BOX[1] + 1.0), '%.2f' % (BOX[2] + 5), ok=False)
+            time.sleep(3)
+            r('button %s 1' % Y)   # (the rune menu: Magnesis, one push right from its row's start)
+            time.sleep(1.0)
+            for _ in range(6):
+                r('stick right -1 0'); time.sleep(0.15); r('stick right 0 0'); time.sleep(0.25)
+            r('stick right 1 0'); time.sleep(0.05); r('stick right 0 0'); time.sleep(0.6)
+            r('button %s 0' % Y); time.sleep(1.5)
+            r('button %s 1' % Y); time.sleep(0.15); r('button %s 0' % Y); time.sleep(1.5)   # (used: L)
+            cam = g.cmd('camera', ok=False)
+            dx, dy, dz = BOX[0] - cam['x'], BOX[1] + 0.3 - cam['y'], BOX[2] - cam['z']
+            hy = -(((math.degrees(math.atan2(dx, dz)) - cam['yaw']) + 180) % 360 - 180)
+            hp = max(math.degrees(math.atan2(dy, math.hypot(dx, dz))), -60)
             r('head 0 1.66 -0.03 %.1f %.1f 0' % (hy, hp))
-            r('hand right 0.2 1.35 -0.4 %.1f %.1f 0' % (hy, hp)); time.sleep(1.0)
-        r('button %s 1' % A); time.sleep(0.15); r('button %s 0' % A); time.sleep(1.5)   # (grabbed: A)
-        held = vr().get('magnesis_action', 0)
-        check(held, 'Magnesis holds the box')
-        if not held:
-            return 1
-        r('grip right 1'); time.sleep(0.3)
-        r('move right 0.2 1.6 -0.4 %.1f %.1f 0 0.6' % (hy, hp)); time.sleep(2.0)   # (lifted, the grip held)
-        v = vr()
-        y0 = v.get('magnesis_body_yaw')
-        check(y0 is not None, 'the held body found (its heading %s)' % y0)
-        if y0 is None:
-            return 1
-        y0 = float(y0)
-        r('shot 1_before')
-        r('move right 0.2 1.6 -0.4 %.1f %.1f 0 1.0' % (hy + a.turn, hp)); time.sleep(2.5)   # (the hand turned left)
-        v = vr()
-        y1 = float(v.get('magnesis_body_yaw', y0))
-        r('shot 2_turned')
-        d1 = turned(y0, y1)
-        print('     the box %.1f -> %.1f deg (%.1f) with the hand turned %.0f, spin %.2f rad/s'
-              % (y0, y1, d1, a.turn, float(v.get('magnesis_spin_rate', 0))), flush=True)
-        if a.stuck:   # (nothing written: the box stays and the spin gives up within a second)
+            r('hand right 0.2 1.35 -0.4 %.1f %.1f 0' % (hy, hp)); time.sleep(1.5)
+            for it in range(6):   # (aimed on the picture: the box's magenta highlight to the middle, yellow when targeted)
+                r('shot aim%d' % it); time.sleep(0.8)
+                im = np.asarray(Image.open(os.path.join(out, 'aim%d.png' % it)).convert('RGB')).astype(int)
+                yel = (im[..., 0] > 200) & (im[..., 1] > 170) & (im[..., 2] < 80)
+                mag = (im[..., 0] > 180) & (im[..., 2] > 120) & (im[..., 1] < 110)
+                if yel.sum() > 300 or mag.sum() < 30:
+                    break
+                ys, xs = np.nonzero(mag)
+                h, w = mag.shape
+                f = w / 2.74
+                hy -= math.degrees(math.atan((xs.mean() - w / 2) / f)) * 0.8
+                hp -= math.degrees(math.atan((ys.mean() - h / 2) / f)) * 0.8
+                r('head 0 1.66 -0.03 %.1f %.1f 0' % (hy, hp))
+                r('hand right 0.2 1.35 -0.4 %.1f %.1f 0' % (hy, hp)); time.sleep(1.0)
+            r('button %s 1' % A); time.sleep(0.15); r('button %s 0' % A); time.sleep(1.5)   # (grabbed: A)
+            held = vr().get('magnesis_action', 0)
+            check(held, 'Magnesis holds the box')
+            if not held:
+                return 1, False
+            r('grip right 1'); time.sleep(0.3)
+            r('move right 0.2 1.6 -0.4 %.1f %.1f 0 0.6' % (hy, hp)); time.sleep(2.0)   # (lifted, the grip held)
+            v = vr()
+            y0 = v.get('magnesis_body_yaw')
+            check(y0 is not None, 'the held body found (its heading %s)' % y0)
+            if y0 is None:
+                return 1, False
+            y0 = float(y0)
+            r('shot 1_before')
+            r('move right 0.2 1.6 -0.4 %.1f %.1f 0 1.0' % (hy + a.turn, hp)); time.sleep(2.5)   # (the hand turned left)
+            v = vr()
+            y1 = float(v.get('magnesis_body_yaw', y0))
+            r('shot 2_turned')
+            d1 = turned(y0, y1)
+            print('     the box %.1f -> %.1f deg (%.1f) with the hand turned %.0f, spin %.2f rad/s'
+                  % (y0, y1, d1, a.turn, float(v.get('magnesis_spin_rate', 0))), flush=True)
+            if a.stuck:   # (nothing written: the box stays and the spin gives up within a second)
+                log = open(os.path.join(out, 'game.log'), errors='replace').read()
+                check(d1 < 5, 'the stuck object did not turn (%.1f deg)' % d1)
+                check('does not turn' in log and float(v.get('magnesis_spin_rate', 1)) == 0,
+                      'the spin gave up on it (logged; asking %.2f rad/s now)' % float(v.get('magnesis_spin_rate', 1)))
+                print('PASS' if ok else 'FAIL', flush=True)
+                return (0 if ok else 1), False
             log = open(os.path.join(out, 'game.log'), errors='replace').read()
-            check(d1 < 5, 'the stuck object did not turn (%.1f deg)' % d1)
-            check('does not turn' in log and float(v.get('magnesis_spin_rate', 1)) == 0,
-                  'the spin gave up on it (logged; asking %.2f rad/s now)' % float(v.get('magnesis_spin_rate', 1)))
-            print('PASS' if ok else 'FAIL', flush=True)
-            return 0 if ok else 1
-        check(d1 > a.turn * 0.6, 'the box turns with the wrist (%.1f deg)' % d1)
-        r('grip right 0')
-        trail = []
-        for k in range(8):
-            time.sleep(0.25)
-            trail.append(vr().get('magnesis_body_yaw'))
-            if k == 1:
-                r('move right 0.2 1.6 -0.4 %.1f %.1f 0 1.0' % (hy, hp))   # (the grip let go, the hand back)
-        print('     after letting go: ' + ' '.join('%.1f' % float(t) if t is not None else '-' for t in trail), flush=True)
-        time.sleep(0.5)
-        y2 = vr().get('magnesis_body_yaw')
-        if y2 is not None:
-            d2 = turned(y1, float(y2))
-            print('     with the grip let go, the hand back: the box %.1f -> %.1f deg (%.1f)' % (y1, float(y2), d2),
-                  flush=True)
-            check(d2 < 15 or d1 <= a.turn * 0.6, 'the grip let go, the box stays (%.1f deg)' % d2)
-        r('shot 3_after')
-    finally:
-        sim.stop()
+            if d1 < 5 and 'does not turn' in log and attempt == 0:   # (an object that does not turn was picked: another)
+                print('     the object picked does not turn (the spin gave it up): once more from a step aside', flush=True)
+                return 1, True
+            check(d1 > a.turn * 0.6, 'the box turns with the wrist (%.1f deg)' % d1)
+            r('grip right 0')
+            trail = []
+            for k in range(8):
+                time.sleep(0.25)
+                trail.append(vr().get('magnesis_body_yaw'))
+                if k == 1:
+                    r('move right 0.2 1.6 -0.4 %.1f %.1f 0 1.0' % (hy, hp))   # (the grip let go, the hand back)
+            print('     after letting go: ' + ' '.join('%.1f' % float(t) if t is not None else '-' for t in trail), flush=True)
+            time.sleep(0.5)
+            y2 = vr().get('magnesis_body_yaw')
+            if y2 is not None:
+                d2 = turned(y1, float(y2))
+                print('     with the grip let go, the hand back: the box %.1f -> %.1f deg (%.1f)' % (y1, float(y2), d2),
+                      flush=True)
+                check(d2 < 15 or d1 <= a.turn * 0.6, 'the grip let go, the box stays (%.1f deg)' % d2)
+            r('shot 3_after')
+        finally:
+            sim.stop()
+
+        return (0 if ok else 1), False
+
+    for attempt, xoff in enumerate((0.0, 3.0)):
+        ok = True
+        rc, again = session(attempt, xoff)
+        if not again:
+            break
     print('PASS' if ok else 'FAIL')
     return 0 if ok else 1
 

@@ -19,6 +19,8 @@ bool input_cam_live(void) { return false; }
 static bool g_rt_card = true;
 bool rtr_supported(void) { return g_rt_card; }  // (settings.c: the ray-traced presets are offered with it)
 uint64_t rt_log_bytes;  // (rt.h's LOG: runtime/dispatch.c)
+uint64_t plat_now_ns(void) { return 0; }   // (settings.c's watcher of savagewind.ini, BOTW VR's live settings)
+void plat_sleep_until_ns(uint64_t t) { (void)t; }
 void rt_log_capped(void) {}
 
 int main(int argc, char **argv) {
