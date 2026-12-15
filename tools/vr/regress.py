@@ -69,7 +69,8 @@ CASES = [
     ('ride-swim', False, 'riding a horse (mount, walk, spur, brake) and swimming in VR (I05, I06; no bug yet; ~20 min)',
      [PY, 'tools/vr/test_vr_ride_swim.py', '--save', '{save}']),
     ('head-shadow', True, 'first person: Link\'s head hidden from the eyes by squeezing its bones took its shadow too; '
-     'now its materials leave the views and the shadow keeps the head (B08, 2026-12-11)',
+     'now its materials leave the views and nothing of it is left under the eye (B08, 2026-12-11; its shadow\'s head, to do: '
+     'measured and printed, 2026-12-15)',
      [PY, 'tools/vr/test_vr_head_shadow.py', '--exe', '{exe}', '--save', '{save}', '--out', '{out}']),
     ('through-walls', True, 'third person, Camera through walls: the game\'s camera pulled in by a rock behind Link is put '
      'back at its free distance; off, left as the game has it (P14, 2026-12-11)',
@@ -133,6 +134,9 @@ CASES = [
     ('glide', True, 'the paraglider opened by the Quest layout\'s jump in the air (the right stick up), slow down, steered, '
      'the eye in Link\'s head (I06; no bug yet, 2026-12-14)', [PY, 'tools/vr/test_vr_glide.py', '--exe', '{exe}', '--save',
                                                               '{save}', '--out', '{out}']),
+    ('mirror-off', True, 'Savage Wind 0.7.2\'s Mirrored world flipped each eye\'s picture in VR (the parallax swapped, '
+     'the world inside out; found by this test on the merge, 2026-12-15): off in VR whatever the setting',
+     [PY, 'tools/vr/test_vr_mirror_off.py', '--exe', '{exe}', '--save', '{save}', '--out', '{out}']),
     ('menu-text', True, 'menus\' and dialogues\' text on the virtual screen: the pause menu leaves the world, at least '
      '1280x720 and sharp (H09; no bug yet)', [PY, 'tools/vr/test_vr_text.py', '--exe', '{exe}', '--save', '{save}', '--out', '{out}']),
     ('bow-slowmo', True, 'drawing the bow in the air slows the game (R05; no bug yet)',
@@ -186,6 +190,8 @@ def main():
     env['SAVAGEWIND_TEST_EXE'] = os.path.abspath(a.exe)   # (the tests without --exe: test_vr_game.py EXE)
     # (no sound: with a headset connected the default output is WiVRn's, and the game waited on it at boot, 2026-11-28)
     env.setdefault('SDL_AUDIO_DRIVER', 'dummy')
+    # (Savage Wind 0.7.2 runs code mods, exefs/subsdk*, from the mods folder: the suite checks BOTW VR, not a mod)
+    env.setdefault('SAVAGEWIND_NO_CODE_MODS', '1')
     os.makedirs(a.out, exist_ok=True)
     # (another game or a headset session on this PC shares the GPU: the fps floors mean nothing then - a run made while
     # the game was being played measured half the speed, 2026-11-26)

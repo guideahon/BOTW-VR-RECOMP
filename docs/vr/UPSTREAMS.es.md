@@ -8,7 +8,7 @@ menos una vez por semana mientras publiquen seguido. Actualizar la línea "Últi
 
 | Upstream | Qué es para BOTW VR | Última revisión |
 |---|---|---|
-| [Savage Wind](https://github.com/Revivedx/SavageWindRecomp) | el recomp sobre el que está este fork (remoto git `upstream`) | **0.7.0-beta.1** (tag `v0.7.0-beta.1`, 9e6b1d6, 2026-11-28), y **0.7.1** (tag `v0.7.1-beta.1`, 28ddccb, 2026-12-09), más `test` hasta **3bdeeaa** (2026-12-14), revisado 2026-12-14; `test` hasta 1a7f10e mergeado en la rama `merge-beta1`, **todavía no en `main`** |
+| [Savage Wind](https://github.com/Revivedx/SavageWindRecomp) | el recomp sobre el que está este fork (remoto git `upstream`) | **0.7.0-beta.1** (tag `v0.7.0-beta.1`, 9e6b1d6, 2026-11-28), y **0.7.1** (tag `v0.7.1-beta.1`, 28ddccb, 2026-12-09), más `test` hasta **3bdeeaa** (2026-12-14), revisado 2026-12-14; **mergeado en `main` hasta 3bdeeaa el 2026-12-15** (rama `merge-sw-3bdeeaa`); `test` siguió (c969683, 9 commits: parches de código .pchtxt/.ips, sin revisar) |
 | [BetterVR](https://github.com/Crementif/BotW-BetterVR) | el mod VR de Cemu (Wii U); la referencia del comportamiento VR ([BETTERVR-GAP.es.md](BETTERVR-GAP.es.md)) | **1.0.2** (07abe22, 2026-11-21), verificado 2026-12-14 |
 | [SWMM+](https://github.com/Revivedx/SWMMPlus) | el gestor de mods de Savage Wind (BNP, ports Wii U a Switch y 1.6.0 a 1.9.0) | **v1.2.0** (2026-12-13), revisado 2026-12-14, sin integrar |
 
@@ -228,11 +228,18 @@ fnprof.c, launch_flags_table.c, nvn/output_scale.c, nvn/vulkan/exec.c y los 14 `
 | División de exec.c: descriptor sets a exec_desc.c (09f6e40), memoria del guest a exec_memory.c (a1c9dc7) | **C** | refactors debajo del código de render VR: el conflicto en exec.c; correr regress.py en todos los modos |
 | Vida de las imágenes del ray tracing (29442f9, #1686) | **B** | RT está apagado en VR; traerlo para el modo plano |
 
-**Recomendación (espera el OK del dueño):** mergear `upstream/test` (3bdeeaa) en `merge-beta1` antes de que pase a
-`main`: los arreglos de caídas de fps, discos rígidos e Intel importan en VR. En la misma rama: ocultar y forzar apagado
-el Mundo espejado en VR, escalar las capturas de texto nítido al panel VR, decidir qué hacer con los mods de código en VR
-y pasar toda ruta "extracted" de VR a `rt_game_dir`. Después, builds en las tres plataformas y tools/vr/regress.py en
-todos los modos.
+**Hecho el 2026-12-15 (con el OK del dueño):** `upstream/test` hasta 3bdeeaa mergeado (rama `merge-sw-3bdeeaa`, en
+`main`). Los 25 archivos con conflictos: las plantillas de issues y el README de BOTW VR se mantienen; settings y las 14
+traducciones toman los dos lados; las sondas VR de fnprof pasan a las nuevas banderas de perfil/hooks; main.c toma
+`rt_game_dir`; el foveado de device.c con la nueva compuerta de pipelines; exec.c: `cbuf_info` se movió a exec_desc.c y
+los buffers de constantes de los ojos son ahora un hook que consulta primero (`vk_exec_cbuf_vr`); las imágenes del Mundo
+espejado pasan de 38-44 a 51-57 (VR usa 38-50) y las de generación de cuadros a 6/7. En VR: **Mundo espejado apagado y
+su fila oculta** (`rt_mirror()` falso en VR; todo lector del ajuste lo consulta; `test_vr_mirror_off.py`, en la suite:
+sin el bloqueo los dos ojos salían espejados); el juego en vivo de Configuración pasa `rt_game_dir`; un mod de código
+cargado en VR deja una nota en el log (siguen permitidos) y la suite corre con `SAVAGEWIND_NO_CODE_MODS=1`. Las
+capturas de texto nítido van al tamaño de la ventana, que en VR es el del ojo (1374x1440): lo verifica `menu-text`. El
+build plano vuelve a enlazar (una llamada de VR sin su `#ifdef`, desde el 2026-12-11). Tests unitarios: los mismos 47 de
+58 targets del Makefile pasan antes y después (los otros 11 tampoco enlazan en `main`).
 
 ## BetterVR
 

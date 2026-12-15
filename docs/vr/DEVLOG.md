@@ -5,6 +5,32 @@
 What was done, how it was tested and what is left, newest first. Settings and tests: [../VR.md](../VR.md); reverse
 engineering: [re-notes.md](re-notes.md); the state of every feature: [FEATURES.md](FEATURES.md).
 
+## 2026-12-15 (Savage Wind's test branch to 3bdeeaa merged; B08's shadow had no head)
+
+- **Merge**: Savage Wind `upstream/test` to 3bdeeaa (0.7.2: dialogue and hard-disk stutter fixes, Mirrored world, code
+  mods, `rt_game_dir`, the `cache_gate` pipeline gate, achievement notices with no overlay, a longer Savage draw
+  distance), 24 files in conflict, resolved on `merge-sw-3bdeeaa`. VR's post images keep 38-50 and the mirror's moved to
+  51-57; frame generation's image 5 is VR's, 6/7 the mirror's. Builds VR and flat (`vr_sync_mode` guarded by SW_VR).
+- **Mirrored world off in VR**: `rt_mirror()` is false in VR whatever the setting (each eye flipped swaps the parallax
+  and fights the head's pose and the hands); the row is left out of Options in the headset. Test
+  `tools/vr/test_vr_mirror_off.py` (suite `mirror-off`): each eye before and after `set mirrored_world 1` correlates
+  with itself, not with itself flipped. Code mods (`exefs/subsdk*`) load in VR with a note in the log; the suite runs
+  with `SAVAGEWIND_NO_CODE_MODS=1`.
+- **The suite on the merge**: 45 of 47. `depth-multiview` passed on a second run (its Stereo reference 24% then 7.8%,
+  known). `head-shadow` failed twice and, looked at, had been passing by chance: **B08's shadow had no head**, on main
+  too. The shape's switches at +0x30 and +0x33 were taken for the two views'; one at a time, +0x33 alone leaves a
+  headless shadow and +0x30 alone keeps the head in the shadow but leaves the head's outline under the eye in the
+  tunic's colours (a depth pass of the camera's goes with +0x33). Both stay zeroed (nothing under the eye) and B08 is
+  partly done in FEATURES; `SAVAGEWIND_VR_HEAD_SWITCHES 1|2|3` picks them to compare, `SAVAGEWIND_VR_TRACE_HEAD` logs
+  the shapes hidden (Link's pouches are among them, from an `_Extra_` model: to look at).
+- **head-shadow rewritten**: the weather held clear (a cloud over the sun in one boot left no shadow), the shadow's
+  top measured on the blurred picture (shown 125-144, squeezed 207-270, the shadow's switch kept 154-161: `--switches 1`
+  is that measure's positive control), the head not drawn under the eye as before; the shadow's head is printed, a
+  check only with `--want-shadow`. The outline +0x30 alone leaves under the eye was seen in the pictures: across boots
+  Link's idle and the light change more than it does, so no measure caught it reliably. The live `vr head` switch changes nothing on screen (to look at).
+- **Left**: B08's shadow (a pass that draws only the shadow, or BetterVR's view options at +0x58 together with
+  +0x30); Windows and Steam Frame builds of the merge; a headset test.
+
 ## 2026-12-14 (three more AI checks: roomscale at a rock, the quick menu's view, the paraglider)
 
 - **Roomscale against a rock (K07)**: `tools/vr/test_vr_roomscale_wall.py` (written 2026-12-12, run now): a 50 cm step

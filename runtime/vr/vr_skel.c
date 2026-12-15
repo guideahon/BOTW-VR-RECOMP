@@ -718,12 +718,16 @@ static void hide_head(uint64_t world, const skel_info *s, bool every) {
 }
 
 // B08, the head hidden from the eyes but not from the sun (BetterVR's HeadVisibility: the head's materials out of the
-// camera's passes, its shadow kept). Squeezing the head's bones (hide_head) took its shadow away too. The model unit
+// camera's passes, its shadow kept; here the shadow is not kept yet, see below). Squeezing the head's bones (hide_head)
+// took its shadow away too. The model unit
 // (the object vr_skel_calc gets: vtable, the FMDL at +0xe0) holds its draw shapes, one per material: the count at +0x10,
 // the array at +0x20; a shape's material wrapper at +0x28 points (+0x10) at its FMAT, whose name is at FMAT+0x10 (a
-// 2-byte length first). A shape's bytes at +0x30 and +0x33 are its two views' draw switches: both 0, the shape is not
-// drawn in the views, while Link's shadow still has his head (fake_xr, 2026-12-11; the materials' view options at the
-// unit's +0x58, as BetterVR writes them on the Wii U, changed nothing on their own). Link's own: the face, the head (the
+// 2-byte length first). A shape's bytes at +0x30 and +0x33 are two draw switches, both 0 here: the head is not drawn in
+// the eyes. Its shadow has no head either, as with the bones squeezed (2026-12-15, one at a time in the field at noon:
+// +0x33 alone, a headless shadow; +0x30 alone, the shadow keeps the head but under the eye the head's outline is left in
+// the picture with the tunic's colours, so +0x33 covers a depth pass of the camera's too: B08's shadow is still to do;
+// SAVAGEWIND_VR_HEAD_SWITCHES 1|2|3 picks them to compare). (The materials' view options at the
+// unit's +0x58, as BetterVR writes them on the Wii U, changed nothing on their own, 2026-12-11.) Link's own: the face, the head (the
 // hair), the eyeballs and the eyelashes; a head armor's: every shape. Put back when the head is shown again.
 // SAVAGEWIND_VR_HEAD_SHADOW=0: the bones squeezed, as before.
 #define HEAD_UNITS 8
@@ -798,8 +802,18 @@ static bool head_by_materials(uint64_t unit, bool hide, bool every) {
             if (j >= HEAD_SHAPES) continue;
             head_units[slot].shape[j] = sh, head_units[slot].b0[j] = b[0], head_units[slot].b3[j] = b[3];
             head_units[slot].n++;
+            static int trace = -1;
+            if (trace < 0) trace = getenv("SAVAGEWIND_VR_TRACE_HEAD") != NULL;
+            if (trace) LOG("[vr-head] unit %llx shape %s: switches %02x %02x %02x %02x\n", (unsigned long long)unit, m,
+                           b[0], b[1], b[2], b[3]);
         }
-        if (b[0] || b[3]) b[0] = b[3] = 0, head_shapes_hidden++;
+        static int which = -1;   // (SAVAGEWIND_VR_HEAD_SWITCHES 1: +0x30; 2: +0x33; 3, the default: both)
+        if (which < 0) which = getenv("SAVAGEWIND_VR_HEAD_SWITCHES") ? atoi(getenv("SAVAGEWIND_VR_HEAD_SWITCHES")) : 3;
+        if (((which & 1) && b[0]) || ((which & 2) && b[3])) {
+            if (which & 1) b[0] = 0;
+            if (which & 2) b[3] = 0;
+            head_shapes_hidden++;
+        }
     }
     head_units[slot].hidden = found > 0;
     return found > 0;
@@ -1016,7 +1030,7 @@ static void skel_calc(uint64_t model) {
             bool mats = head_by_materials(model, true, false);
             if (!mats) hide_head(world, s, false);
             if (!k.said_head)
-                LOG("[vr] Link's head hidden (first person; %s)\n", mats ? "its materials out of the views, its shadow kept"
+                LOG("[vr] Link's head hidden (first person; %s)\n", mats ? "its materials out of the views"
                                                                          : "its bones squeezed"), k.said_head = true;
         } else {
             head_by_materials(model, false, false);
