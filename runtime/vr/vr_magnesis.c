@@ -59,6 +59,10 @@ static struct {
     vr_quat spin_hand0, spin_body0;
     float spin_rate;              // the last angular velocity given (rad/s), for the `vr` command
     float body_yaw;               // the held body's heading (rad), for the `vr` command
+    bool spin_blocked;            // the object did not follow the spin (on a constraint: a door, a sliding block): not
+    float stuck_err;              // driven again until another grab; stuck_err / stuck_ns: the error when a stall began
+    uint64_t stuck_ns;
+    uint64_t spin_acc;            // the accessor the spin began on (another one: not the same body any more)
     bool spin_hold;               // the grip let go after a spin: the object kept as it was then (spin_hold_q), not left to
     vr_quat spin_hold_q;          // the game, which puts it back at the nearest quarter turn from how it was grabbed
     bool body_ok;
@@ -177,6 +181,8 @@ static void spin_live(uint64_t acc, const float w[3]) {
 // behind times MAG_SPIN_GAIN, at most MAG_SPIN_MAX. SAVAGEWIND_VR_MAGNESIS_SPIN=0: off.
 #define MAG_SPIN_GAIN 15.0f
 #define MAG_SPIN_MAX 20.0f
+#define MAG_STUCK_ERR 0.35f       // rad: behind more than this ...
+#define MAG_STUCK_S 0.6f          // s: ... for this long, no nearer: held by something
 static void mag_spin(uint64_t act, bool grip, vr_quat hand) {
     static int enabled = -1;
     if (enabled < 0) enabled = !(getenv("SAVAGEWIND_VR_MAGNESIS_SPIN") && *getenv("SAVAGEWIND_VR_MAGNESIS_SPIN") == '0');
@@ -184,7 +190,7 @@ static void mag_spin(uint64_t act, bool grip, vr_quat hand) {
     vr_quat body;
     m.body_ok = mag_body(act, &acc, &body);
     if (m.body_ok) m.body_yaw = atan2f(2 * (body.w * body.y + body.x * body.z), 1 - 2 * (body.y * body.y + body.x * body.x));
-    if (!m.body_ok || ((m.spin_on || m.spin_hold) && acc != atomic_load(&spin_acc_live))) {   // (the body gone or another: not ours to write)
+    if (!m.body_ok || ((m.spin_on || m.spin_hold) && acc != m.spin_acc)) {   // (the body gone or another: not ours to write)
         atomic_store(&spin_acc_live, 0);
         if (m.spin_on || m.spin_hold) LOG("[vr] magnesis: the wrist's spin lost its body\n");
         m.spin_on = m.spin_hold = false, m.spin_rate = 0;
@@ -206,22 +212,41 @@ static void mag_spin(uint64_t act, bool grip, vr_quat hand) {
         target = m.spin_hold_q;
     } else {
         if (!m.spin_on) {
-            m.spin_on = true, m.spin_hold = false, m.spin_hand0 = hand, m.spin_body0 = body;
+            m.spin_on = true, m.spin_hold = false, m.spin_hand0 = hand, m.spin_body0 = body, m.stuck_ns = 0;
+            m.spin_acc = acc;
             LOG("[vr] magnesis: the wrist's spin held (the object at %.1f deg)\n", m.body_yaw * 57.29578f);
         }
         target = vr_quat_mul(vr_quat_mul(hand, vr_quat_conj(m.spin_hand0)), m.spin_body0);
     }
+    if (m.spin_blocked) return;
     vr_quat err = vr_quat_normalize(vr_quat_mul(target, vr_quat_conj(body)));
     if (err.w < 0) err.x = -err.x, err.y = -err.y, err.z = -err.z, err.w = -err.w;
     float len = sqrtf(err.x * err.x + err.y * err.y + err.z * err.z);
     float w[3] = {0, 0, 0};
     m.spin_rate = 0;
+    // (BetterVR leaves doors and sliding blocks alone by a Magnesis manager flag, not found on the Switch yet: here an
+    // object that does not come any nearer the turn asked of it for MAG_STUCK_S is let be until it is grabbed again)
+    float ang_now = len > 1e-4f ? 2 * atan2f(len, err.w) : 0;
+    uint64_t now = plat_now_ns();
+    if (ang_now < MAG_STUCK_ERR || ang_now < m.stuck_err - 0.05f) m.stuck_err = ang_now, m.stuck_ns = now;
+    else if (m.stuck_ns && now - m.stuck_ns > (uint64_t)(MAG_STUCK_S * 1e9f)) {
+        LOG("[vr] magnesis: the object does not turn (%.0f deg behind for %.1f s: held by something), the spin left off "
+            "until the next grab\n", ang_now * 57.29578f, MAG_STUCK_S);
+        m.spin_blocked = true, m.spin_on = m.spin_hold = false;
+        static const float zero[3] = {0, 0, 0};
+        spin_live(acc, zero);
+        atomic_store(&spin_acc_live, 0);
+        return;
+    }
     if (len > 1e-4f) {
-        float ang = 2 * atan2f(len, err.w), rate = ang * MAG_SPIN_GAIN;
+        float ang = ang_now, rate = ang * MAG_SPIN_GAIN;
         rate = rate > MAG_SPIN_MAX ? MAG_SPIN_MAX : rate;
         w[0] = err.x / len * rate, w[1] = err.y / len * rate, w[2] = err.z / len * rate;
         m.spin_rate = rate;
     }
+    static int dry = -1;   // (tests: SAVAGEWIND_VR_SPIN_DRY=1 asks for the turn but never writes it: a stuck object)
+    if (dry < 0) dry = getenv("SAVAGEWIND_VR_SPIN_DRY") && *getenv("SAVAGEWIND_VR_SPIN_DRY") == '1';
+    if (dry) return;
     float *av = f32(acc + 0x140);
     av[0] = w[0], av[1] = w[1], av[2] = w[2];
     spin_live(acc, w);
@@ -262,6 +287,7 @@ bool vr_magnesis_drive(int hand, float pull, bool grip) {
         m.hand0 = m.hand_sm = rel;
         m.scale = 1;
         m.on = true, m.act = act, m.frames = 0;
+        m.spin_blocked = false, m.stuck_ns = 0, m.stuck_err = 0;
         LOG("[vr] magnesis by hand: on, %.2f m out, %.2f m up\n", *dist, *height);
     }
     m.frames++;

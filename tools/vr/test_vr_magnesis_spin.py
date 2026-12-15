@@ -8,6 +8,8 @@ degrees), and with the grip let go the hand turning back must leave it (under 15
 
   python tools/vr/test_vr_magnesis_spin.py --save <scratch save> [--exe build/native-vr/savagewind] [--out build/vr/magnesis_spin]
   --no-spin: SAVAGEWIND_VR_MAGNESIS_SPIN=0 (the negative control: must fail)
+  --stuck: SAVAGEWIND_VR_SPIN_DRY=1, an object that does not turn: the spin must give up on it (doors, sliding blocks)
+  --turn <deg>: the hand's turn (default 60)
 """
 import argparse
 import math
@@ -40,6 +42,8 @@ def main():
     ap.add_argument('--port', type=int, default=7875)
     ap.add_argument('--no-spin', action='store_true')
     ap.add_argument('--turn', type=float, default=60)
+    ap.add_argument('--stuck', action='store_true', help='SAVAGEWIND_VR_SPIN_DRY=1: an object that does not turn; the '
+                    'spin must give up on it (the watchdog for doors and sliding blocks)')
     a = ap.parse_args()
     T.EXE = os.path.abspath(a.exe)
     re_run._next_port = a.port
@@ -47,6 +51,8 @@ def main():
     env = {'SAVAGEWIND_VR_STEREO': '1'}
     if a.no_spin:
         env['SAVAGEWIND_VR_MAGNESIS_SPIN'] = '0'
+    if a.stuck:
+        env['SAVAGEWIND_VR_SPIN_DRY'] = '1'
     sim = handsim.Sim(a.save, out, env)
     g, r = sim.game, sim.run
     ok = True
@@ -112,6 +118,13 @@ def main():
         d1 = turned(y0, y1)
         print('     the box %.1f -> %.1f deg (%.1f) with the hand turned %.0f, spin %.2f rad/s'
               % (y0, y1, d1, a.turn, float(v.get('magnesis_spin_rate', 0))), flush=True)
+        if a.stuck:   # (nothing written: the box stays and the spin gives up within a second)
+            log = open(os.path.join(out, 'game.log'), errors='replace').read()
+            check(d1 < 5, 'the stuck object did not turn (%.1f deg)' % d1)
+            check('does not turn' in log and float(v.get('magnesis_spin_rate', 1)) == 0,
+                  'the spin gave up on it (logged; asking %.2f rad/s now)' % float(v.get('magnesis_spin_rate', 1)))
+            print('PASS' if ok else 'FAIL', flush=True)
+            return 0 if ok else 1
         check(d1 > a.turn * 0.6, 'the box turns with the wrist (%.1f deg)' % d1)
         r('grip right 0')
         trail = []
