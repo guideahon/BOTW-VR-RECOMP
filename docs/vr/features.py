@@ -85,8 +85,8 @@ ROWS = [
      'Puertas de santuario y actores LinkTag en estéreo', 'Entrar a un santuario: la puerta se abre normal'),
     ('P14', 'Mod', 'Y', 'Y', '', 'Third-person camera through walls (Options > VR > Camera through walls, off by default): when the game pulls its camera in toward Link for a wall, a tree or the ground behind him, it keeps its free distance (test_vr_through_walls.py: 2.1 m pulled in by a rock, 6.8 m with it on)', 'Third person, back up against a wall or a cliff: the camera stays where it was instead of jumping to his back',
      'Cámara de tercera persona a través de paredes (Opciones > VR > Cámara a través de paredes, apagada por defecto): cuando el juego acerca su cámara a Link por una pared, un árbol o el suelo detrás, mantiene su distancia libre (test_vr_through_walls.py: 2,1 m acercada por una roca, 6,8 m con la opción)', 'Tercera persona, de espaldas contra una pared o un acantilado: la cámara se queda donde estaba en vez de saltar a su espalda'),
-    ('P15', 'BVR', 'N', 'N', '', 'The camera riding a sand seal', 'Not done',
-     'La cámara montando una foca de arena', 'No hecho'),
+    ('P15', 'BVR', 'P', 'P', '', 'The camera riding a sand seal (the eye follows Link\'s head as on foot; the grip does not grab there - A would jump, as BetterVR; test_vr_gestures: unit only, a seal is never in the same place to test in the game)', 'Grab a sand seal\'s harness in the Gerudo Desert: the view stays in Link\'s head, the grips do not make him jump',
+     'La cámara montando una foca de arena (el ojo sigue la cabeza de Link como a pie; el grip no agarra ahí - A lo haría saltar, como BetterVR; test_vr_gestures: solo unitario, una foca nunca está en el mismo lugar para probarla en el juego)', 'Agarrá el arnés de una foca de arena en el desierto Gerudo: la vista queda en la cabeza de Link, los grips no lo hacen saltar'),
     ('P16', 'Mod', 'Y', 'Y', '', 'Third person with the head turned: the view turned once, not twice (our camera told apart from the game\'s by eye and direction)', 'Third person, look to a side and turn with the right stick: both eyes join, the view does not swing',
      'Tercera persona con la cabeza girada: la vista girada una vez, no dos (nuestra cámara reconocida por ojo y dirección)', 'Tercera persona, mirar a un costado y girar con el stick derecho: los dos ojos se juntan, la vista no se bambolea'),
     # ---- B. Body and hands
@@ -273,8 +273,8 @@ ROWS = [
      'Magnesis: la vista no gira sola', 'Mover el objeto: la vista queda quieta'),
     ('U07', 'SW', 'Y', 'P', '', 'Stasis, Cryonis, bombs', 'Use them as usual',
      'Stasis, Cryonis, bombas', 'Usarlas normal'),
-    ('U08', 'BVR', 'N', 'N', '', 'Magnesis: twist the wrist to spin the object', 'Not done',
-     'Magnesis: girar el objeto con la muñeca', 'No hecho'),
+    ('U08', 'BVR', 'Y', 'Y', '', 'Magnesis: twist the wrist to spin the object (the grip held: it turns as the hand does; let go, it stays as left; test_vr_magnesis_spin.py)', 'Hold something with Magnesis, squeeze the grip and turn the wrist: it turns with the hand; let go of the grip: it stays turned (SAVAGEWIND_VR_MAGNESIS_SPIN=0: off)',
+     'Magnesis: girar el objeto con la muñeca (con el grip apretado gira como la mano; al soltarlo queda como se dejó; test_vr_magnesis_spin.py)', 'Sostené algo con Magnesis, apretá el grip y girá la muñeca: gira con la mano; soltá el grip: queda girado (SAVAGEWIND_VR_MAGNESIS_SPIN=0: apagado)'),
     # ---- I. Objects
     ('I01', 'SW', 'Y', 'Y', '', 'Lifting objects (test_vr_throw.py)', 'A at a pot or a small rock: he lifts it',
      'Levantar objetos', 'A frente a una maceta o roca chica: la levanta'),

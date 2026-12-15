@@ -153,6 +153,8 @@ typedef struct {
     bool seated;                // the player sits: the hips' slots further forward
     bool climbing;              // Link climbs a wall or glides (the player's movement flags)
     bool riding;                // Link is on a horse
+    bool seal;                  // Link rides a sand seal on his shield (BetterVR counts it as riding for the grab: the
+                                // grip's A would make him jump; the horse's spur, brake, pat and soothing are not for it)
     bool quest;                 // the Quest layout (above)
     bool quick_ui;              // the game's quick selector is open (including the rune menu)
     bool trigger_menus;         // ... its triggers held open the hands' quick menus (off: BetterVR's triggers, the menus
@@ -270,7 +272,7 @@ static inline uint64_t vr_gestures(vr_gesture_state *s, const vr_gesture_in *in)
             // (not with a rune out: the grip steers Magnesis, and A would let go of what it holds - BetterVR 1.0.1)
             if (!whistle && !slotted && s->grip_slot[h] != VR_SLOT_ARROWGRIP && slot[h] != VR_SLOT_MOUTH &&
                 slot[h] != VR_SLOT_RWAIST && slot[h] != VR_SLOT_LWAIST && !in->no_grab[h] && s->held != VR_HELD_RUNE &&
-                !in->riding)
+                !in->riding && !in->seal)
                 vr_g_tap(s, VRB_A, now);   // grab / interact
         }
         // a short press over a slot (let go before the quick menu): its item out, or put away when it is out

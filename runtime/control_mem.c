@@ -389,6 +389,10 @@ typedef struct {
     uint64_t lo, hi;      // ptr mode when hi > lo
     bool mtx;             // mtx mode: 3x4 float matrices (rows orthogonal, any scale) translated near (mx, my, mz)
     bool view;            // view mode: the same, but a view matrix (rotation rows) whose eye, -R^T t, is near it
+    int nf;               // near mode: nf floats in a row (4-aligned), each within ftol of fv[]
+    float fv[8], ftol;
+    bool hkt;             // hkt mode: Havok's hkTransform, 16 floats 16-aligned: three unit orthogonal columns (x, y, z,
+                          // w) then the translation, near (mx, my, mz) - a rigid body's place (Magnesis's spin, U08)
     float mx, my, mz, mr;
     uint64_t base;        // the guest address of the run being searched
     uint64_t *out;
@@ -397,6 +401,30 @@ typedef struct {
 static size_t find_run(const void *p, size_t n, void *vctx) {
     FindCtx *c = vctx;
     const uint8_t *b = p;
+    if (c->nf) {
+        for (size_t i = (4 - (c->base & 3)) & 3; i + 4 * (size_t)c->nf <= n && c->found < c->max; i += 4) {
+            const float *f = (const float *)(b + i);
+            int k = 0;
+            while (k < c->nf && fabsf(f[k] - c->fv[k]) <= c->ftol) k++;
+            if (k == c->nf) c->out[c->found++] = c->base + i;
+        }
+        return 0;
+    }
+    if (c->hkt) {
+        for (size_t i = (16 - (c->base & 15)) & 15; i + 64 <= n && c->found < c->max; i += 16) {
+            const float *m = (const float *)(b + i);
+            float tx = m[12] - c->mx, ty = m[13] - c->my, tz = m[14] - c->mz;
+            if (!(tx * tx + ty * ty + tz * tz <= c->mr * c->mr)) continue;
+            float n0 = m[0] * m[0] + m[1] * m[1] + m[2] * m[2], n1 = m[4] * m[4] + m[5] * m[5] + m[6] * m[6],
+                  n2 = m[8] * m[8] + m[9] * m[9] + m[10] * m[10];
+            if (!(fabsf(n0 - 1) < 0.02f && fabsf(n1 - 1) < 0.02f && fabsf(n2 - 1) < 0.02f)) continue;
+            float d01 = m[0] * m[4] + m[1] * m[5] + m[2] * m[6], d02 = m[0] * m[8] + m[1] * m[9] + m[2] * m[10],
+                  d12 = m[4] * m[8] + m[5] * m[9] + m[6] * m[10];
+            if (!(fabsf(d01) < 0.02f && fabsf(d02) < 0.02f && fabsf(d12) < 0.02f)) continue;
+            c->out[c->found++] = c->base + i;
+        }
+        return 0;
+    }
     if (c->mtx) {
         for (size_t i = 0; i + 48 <= n && c->found < c->max; i += 4) {
             const float *m = (const float *)(b + i);
@@ -437,13 +465,21 @@ static size_t find_run(const void *p, size_t n, void *vctx) {
 static int hexval(char ch) { return ch >= '0' && ch <= '9' ? ch - '0' : ch >= 'a' && ch <= 'f' ? ch - 'a' + 10 : ch >= 'A' && ch <= 'F' ? ch - 'A' + 10 : -1; }
 static void find_cmd(int argc, char **argv, ControlReply *r) {
     if (argc < 3 || argc > 4) {
-        control_fail(r, "Usage: mem find <text> | hex:<bytes> | ptr:<lo>[-<hi>] | mtx:<x>,<y>,<z>,<r> [max 1-500]");
+        control_fail(r, "Usage: mem find <text> | hex:<bytes> | ptr:<lo>[-<hi>] | mtx:<x>,<y>,<z>,<r> | hkt:<x>,<y>,<z>,<r> | near:<tol>,<f0>,... [max 1-500]");
         return;
     }
     static uint8_t pat[256];
     FindCtx c = {.pat = pat, .max = 50};
     const char *q = argv[2];
-    if (!strncmp(q, "mtx:", 4) || !strncmp(q, "view:", 5)) {   // mtx:<x>,<y>,<z>,<radius> (view: the same, as an eye)
+    if (!strncmp(q, "near:", 5)) {   // near:<tol>,<f0>,<f1>... (up to 8 floats in a row, each within tol)
+        char *e = (char *)q + 5;
+        c.ftol = strtof(e, &e);
+        while (*e == ',' && c.nf < 8) c.fv[c.nf++] = strtof(e + 1, &e);
+        if (!c.nf || !(c.ftol >= 0)) { control_fail(r, "mem find: near:tol,f0,f1,..."); return; }
+    } else if (!strncmp(q, "hkt:", 4)) {   // hkt:<x>,<y>,<z>,<radius>
+        c.hkt = true;
+        if (sscanf(q + 4, "%f,%f,%f,%f", &c.mx, &c.my, &c.mz, &c.mr) != 4) { control_fail(r, "mem find: hkt:x,y,z,r"); return; }
+    } else if (!strncmp(q, "mtx:", 4) || !strncmp(q, "view:", 5)) {   // mtx:<x>,<y>,<z>,<radius> (view: the same, as an eye)
         c.mtx = true;
         c.view = q[0] == 'v';
         if (c.view) q++;
@@ -463,7 +499,7 @@ static void find_cmd(int argc, char **argv, ControlReply *r) {
         if (c.n > sizeof pat) c.n = sizeof pat;
         memcpy(pat, q, c.n);
     }
-    if (c.hi <= c.lo && !c.n && !c.mtx) { control_fail(r, "mem find: nothing to find"); return; }
+    if (c.hi <= c.lo && !c.n && !c.mtx && !c.hkt && !c.nf) { control_fail(r, "mem find: nothing to find"); return; }
     if (argc == 4) c.max = (size_t)strtoul(argv[3], NULL, 10);
     if (c.max < 1 || c.max > 500) c.max = 50;
     static uint64_t hits[500];

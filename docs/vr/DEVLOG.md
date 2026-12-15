@@ -5,6 +5,30 @@
 What was done, how it was tested and what is left, newest first. Settings and tests: [../VR.md](../VR.md); reverse
 engineering: [re-notes.md](re-notes.md); the state of every feature: [FEATURES.md](FEATURES.md).
 
+## 2026-12-15, later still (Magnesis: the wrist turns the held object, U08)
+
+- **U08 done**: with something held by Magnesis, the main hand's grip held turns it as the hand turns (BetterVR's
+  GetMagnesisHeldBodySpin: an angular velocity toward the rotation at the grip times the hand's turn since, 15 per
+  radian behind, at most 20 rad/s); let go, it stays as it was left while Magnesis holds it (left to the game it went
+  back to the nearest quarter turn from the grab). `SAVAGEWIND_VR_MAGNESIS_SPIN=0`: off. `vr` gives
+  magnesis_body_yaw and magnesis_spin_rate.
+- **How** (docs/vr/re-notes.md): the held body from the action (+0x250, +0x48, +0x190: ksys's RigidBody, checked by
+  its hkpRigidBody's user data), its rotation from the hkpRigidBody's motion, the angular velocity into the RigidBody's
+  motion accessor (+0x140) by a thread of its own every 100 us while it spins or holds: written once a frame from the
+  game's thread it was always written over before Havok took it. The thread stops the moment Magnesis lets go or the
+  body no longer checks out.
+- **Tools**: `mem find hkt:` (Havok transforms near a point) and `mem find near:` (floats in a row).
+- **Test** `tools/vr/test_vr_magnesis_spin.py` (suite `magnesis-spin`): the iron box grabbed, the hand turned 60
+  degrees with the grip held: the box turns 60.0; the grip let go and the hand back: it stays (0.0). 30 and 45 alike.
+  `--no-spin` is the negative control (fails: 0.0).
+- **The sand seal (P15, partly)**: the move flags' 1 << 17 (BetterVR's IS_RIDING_SAND_SEAL) is read as `seal`: on a
+  seal the grip away from the slots no longer grabs (A would make Link jump; BetterVR counts the seal as riding there),
+  and none of the horse's controls apply. `test_vr_gestures` (188 checks; without the change 2 fail). The view on a
+  seal follows Link's head as everywhere. Not seen in the game: sand seals are placed by the game's automatic
+  placement, never at one place a test can go to.
+- **Left**: objects on constraints (doors, sliding blocks: BetterVR skips them by a Magnesis manager flag not found
+  here yet); the headset.
+
 ## 2026-12-15, later (B08 fixed: the head's shadow kept through the materials' view options)
 
 - **Found** (one boot, the head's bytes written by hand with `mem write` and shot between, in the field at noon):

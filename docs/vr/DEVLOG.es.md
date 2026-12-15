@@ -7,6 +7,30 @@ en [../VR.md](../VR.md) (variables, tests) y la ingeniería inversa en [re-notes
 probar con el visor puesto, en [CHECKLIST.es.md](CHECKLIST.es.md); el estado de cada feature, en
 [FEATURES.es.md](FEATURES.es.md).
 
+## 2026-12-15, más tarde todavía (Magnesis: la muñeca gira el objeto sostenido, U08)
+
+- **U08 hecho**: con algo sostenido por Magnesis, apretar el grip de la mano principal lo gira como gira la mano
+  (GetMagnesisHeldBodySpin de BetterVR: una velocidad angular hacia la rotación del momento del grip por el giro de la
+  mano desde entonces, 15 por radián de atraso, a lo sumo 20 rad/s); al soltarlo queda como se dejó mientras Magnesis lo
+  sostenga (librado al juego, volvía al cuarto de vuelta más cercano al del agarre). `SAVAGEWIND_VR_MAGNESIS_SPIN=0`:
+  apagado. `vr` da magnesis_body_yaw y magnesis_spin_rate.
+- **Cómo** (docs/vr/re-notes.md): el cuerpo sostenido desde la acción (+0x250, +0x48, +0x190: el RigidBody de ksys,
+  comprobado con el user data de su hkpRigidBody), su rotación desde el movimiento del hkpRigidBody, la velocidad
+  angular en el accesor de movimiento del RigidBody (+0x140) desde un hilo propio cada 100 us mientras gira o sostiene:
+  escrita una vez por cuadro desde el hilo del juego siempre quedaba pisada antes de que Havok la tomara. El hilo para
+  en cuanto Magnesis suelta o el cuerpo deja de comprobarse.
+- **Herramientas**: `mem find hkt:` (transformaciones de Havok cerca de un punto) y `mem find near:` (floats seguidos).
+- **Test** `tools/vr/test_vr_magnesis_spin.py` (caso `magnesis-spin`): la caja de hierro agarrada, la mano girada 60
+  grados con el grip apretado: la caja gira 60,0; soltado el grip y la mano de vuelta: queda (0,0). Con 30 y 45 igual.
+  `--no-spin` es el control negativo (falla: 0,0).
+- **La foca de arena (P15, en parte)**: el bit 1 << 17 de los flags de movimiento (IS_RIDING_SAND_SEAL de BetterVR) se
+  lee como `seal`: sobre una foca, el grip lejos de los slots ya no agarra (A haría saltar a Link; BetterVR cuenta la
+  foca como montar ahí), y no se aplica ningún control del caballo. `test_vr_gestures` (188 comprobaciones; sin el
+  cambio fallan 2). La vista sobre la foca sigue la cabeza de Link como en todos lados. No se vio en el juego: las
+  focas las pone la ubicación automática del juego, nunca en un lugar fijo al que un test pueda ir.
+- **Queda**: objetos con restricciones (puertas, bloques que se deslizan: BetterVR los saltea por un flag del gestor
+  de Magnesis que acá todavía no encontré); el visor.
+
 ## 2026-12-15, más tarde (B08 arreglado: la sombra conserva la cabeza con las opciones de vista de los materiales)
 
 - **Hallazgo** (un solo arranque, los bytes de la cabeza escritos a mano con `mem write` y capturas entre medio, en el

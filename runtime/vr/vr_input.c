@@ -614,7 +614,9 @@ static uint64_t gestures(const vr_pad_in *p, double now) {
     {   // what Link is doing (vr_skel.c vr_player_flags): climbing a wall or gliding, on a horse
         extern bool vr_player_flags(uint32_t *f);
         uint32_t mf;
-        if (vr_player_flags(&mf)) g.climbing = (mf & ((1u << 7) | (1u << 15))) != 0, g.riding = (mf & (1u << 20)) != 0;
+        if (vr_player_flags(&mf))
+            g.climbing = (mf & ((1u << 7) | (1u << 15))) != 0, g.riding = (mf & (1u << 20)) != 0,
+            g.seal = (mf & (1u << 17)) != 0;   // (a sand seal: BetterVR's IS_RIDING_SAND_SEAL, not seen in a test yet)
     }
     XrTime t = vr_next_display_time();
     XrSpace local = vr_xr_local(), view = vr_xr_view();
@@ -901,8 +903,9 @@ void vr_input_apply(uint64_t *b, int32_t *lx, int32_t *ly, int32_t *rx, int32_t 
     int32_t pull = in.raw_ry;
     pthread_mutex_unlock(&in.lock);
     // Magnesis holding something: moved by the main hand, the right stick's up-down nearer / further (vr_magnesis.c)
-    extern bool vr_magnesis_drive(int hand, float pull);
-    if (lx) in.magnesis = vr_magnesis_drive(in.left_handed ? 0 : 1, (float)pull / 32767.0f);
+    extern bool vr_magnesis_drive(int hand, float pull, bool grip);
+    int mh = in.left_handed ? 0 : 1;
+    if (lx) in.magnesis = vr_magnesis_drive(mh, (float)pull / 32767.0f, in.grip_now[mh]);
     if (in.magnesis) o.buttons &= ~(1ull << VRB_UP | 1ull << VRB_DOWN);
     *b |= o.buttons;
     if (!lx) return;

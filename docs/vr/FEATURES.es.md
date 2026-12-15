@@ -13,7 +13,7 @@ In English: [FEATURES.md](FEATURES.md).
   captura de la ventana del juego y el `savagewind.log` si podés.
 - **Origen**: BVR de BetterVR, Mod propio de este mod, SW de Savage Wind.
 
-Resumen: 205 features; implementadas 188, validadas por IA 177, validadas por humano 4, fallando en el visor 1.
+Resumen: 205 features; implementadas 189, validadas por IA 178, validadas por humano 4, fallando en el visor 1.
 
 ## V. Visor e imagen
 
@@ -57,7 +57,7 @@ Resumen: 205 features; implementadas 188, validadas por IA 177, validadas por hu
 | P12 | La mira (tableta sheikah) en la pantalla virtual, con zoom | BVR | ✅ | ✅ | ⬜ | Clic del stick derecho mantenido: la mira en la pantalla plana; soltar: el mundo |
 | P13 | Puertas de santuario y actores LinkTag en estéreo | BVR | ✅ | ✅ | ⬜ | Entrar a un santuario: la puerta se abre normal |
 | P14 | Cámara de tercera persona a través de paredes (Opciones > VR > Cámara a través de paredes, apagada por defecto): cuando el juego acerca su cámara a Link por una pared, un árbol o el suelo detrás, mantiene su distancia libre (test_vr_through_walls.py: 2,1 m acercada por una roca, 6,8 m con la opción) | Mod | ✅ | ✅ | ⬜ | Tercera persona, de espaldas contra una pared o un acantilado: la cámara se queda donde estaba en vez de saltar a su espalda |
-| P15 | La cámara montando una foca de arena | BVR | ❌ | ⬜ | ⬜ | No hecho |
+| P15 | La cámara montando una foca de arena (el ojo sigue la cabeza de Link como a pie; el grip no agarra ahí - A lo haría saltar, como BetterVR; test_vr_gestures: solo unitario, una foca nunca está en el mismo lugar para probarla en el juego) | BVR | 🟡 | 🟡 | ⬜ | Agarrá el arnés de una foca de arena en el desierto Gerudo: la vista queda en la cabeza de Link, los grips no lo hacen saltar |
 | P16 | Tercera persona con la cabeza girada: la vista girada una vez, no dos (nuestra cámara reconocida por ojo y dirección) | Mod | ✅ | ✅ | ⬜ | Tercera persona, mirar a un costado y girar con el stick derecho: los dos ojos se juntan, la vista no se bambolea |
 
 ## B. Cuerpo y manos
@@ -178,7 +178,7 @@ Resumen: 205 features; implementadas 188, validadas por IA 177, validadas por hu
 | U05 | Magnesis: el stick acerca o aleja | Mod | ✅ | ✅ | ⬜ | Stick derecho arriba y abajo |
 | U06 | Magnesis: la vista no gira sola | Mod | ✅ | ✅ | ⬜ | Mover el objeto: la vista queda quieta |
 | U07 | Stasis, Cryonis, bombas | SW | ✅ | 🟡 | ⬜ | Usarlas normal |
-| U08 | Magnesis: girar el objeto con la muñeca | BVR | ❌ | ⬜ | ⬜ | No hecho |
+| U08 | Magnesis: girar el objeto con la muñeca (con el grip apretado gira como la mano; al soltarlo queda como se dejó; test_vr_magnesis_spin.py) | BVR | ✅ | ✅ | ⬜ | Sostené algo con Magnesis, apretá el grip y girá la muñeca: gira con la mano; soltá el grip: queda girado (SAVAGEWIND_VR_MAGNESIS_SPIN=0: apagado) |
 
 ## I. Objetos
 
