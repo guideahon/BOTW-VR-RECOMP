@@ -11,6 +11,7 @@ uint64_t quick_drop_action_filter_buttons(uint64_t b) { return b; }
 #include "test_pointer_disabled.h"
 bool settings_steam_deck(void) { return false; }
 Settings g_settings;
+bool rt_mirror(void) { return g_settings.mirrored_world; }  // (output_scale.c: Mirrored world as set; VR builds turn it off)
 static int pitch,roll,yaw;static bool center,captured,paused,apparatus;
 void motion_keyboard(int p,int r,int y,bool c){pitch=p;roll=r;yaw=y;center=c;}
 void motion_tilt_held(bool h){(void)h;}

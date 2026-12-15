@@ -12,6 +12,7 @@
 #include "../runtime/pc_cursor.c"
 
 Settings g_settings = {.pc_cursor = true};
+bool rt_mirror(void) { return g_settings.mirrored_world; }  // (output_scale.c: Mirrored world as set; VR builds turn it off)
 GameSites g_site;
 uint64_t rt_log_bytes;  // (rt.h's LOG: runtime/dispatch.c)
 void rt_log_capped(void){}

@@ -7,6 +7,25 @@ en [../VR.md](../VR.md) (variables, tests) y la ingeniería inversa en [re-notes
 probar con el visor puesto, en [CHECKLIST.es.md](CHECKLIST.es.md); el estado de cada feature, en
 [FEATURES.es.md](FEATURES.es.md).
 
+## 2026-12-15, a la noche (rama test de Savage Wind hasta 5ea9bbe integrada; pasan todos los tests unitarios)
+
+- **Merge**: 12 commits más de `upstream/test` (hasta 5ea9bbe: cuelgues en AMD, Intel y viaje rápido, precompilación de
+  shaders sin tirones, el hilo de render, el despachador y el generador de código de la Steam Deck, parches de código
+  .pchtxt/.ips, búsqueda en ajustes, Equip Set), 9 conflictos (docs/vr/UPSTREAMS.es.md). El código del juego se
+  regeneró; con -j32 clang se cayó en tres archivos generados (memoria), con -j12 compilaron. Las filas de la página VR
+  están en la nueva búsqueda de ajustes de la pantalla de inicio (en el juego son las Opciones > VR del juego).
+- **La suite rápida**: 36 de 39; `eyes-stereo` (la primera imagen después del menú -, una vez) y `fire-light-stereo`
+  (conocido) pasaron al repetirlos; `magnesis-spin` había agarrado una placa de hierro grande, que no gira con el giro
+  (su peso o una restricción; el giro la soltó como debe): el test ahora prueba otra vez desde un paso al costado
+  cuando pasa eso.
+- **Pasan todos los objetivos `test-*` (61; fallaban 18, igual en main)**: los tests que enlazan SDL3 lo toman de DEPS
+  (`TEST_SDL`: suponían un SDL3 del sistema; se corren con LD_LIBRARY_PATH=$DEPS/lib, un rpath se rompe con un espacio
+  en la ruta); stubs propios de BOTW VR para lo que los tests no enlazan (`rt_mirror` en ocho, `control_settings_live`,
+  el reloj del vigilante de ajustes en vivo); `test-two-button-rows` encuentra imgui; `gen_collectibles.py` lee las
+  unidades Static del campo principal desde Pack/TitleBG.pack como el runtime (un RomFS extraído las tiene solo ahí:
+  encontraba 7 Koroks de 900); `test-sw-update` avisa que es solo de Windows en otros sistemas. `test-cli` (compila el
+  juego entero antes): su script contra el binario ya compilado, 0 fallas.
+
 ## 2026-12-15, más tarde todavía (Magnesis: la muñeca gira el objeto sostenido, U08)
 
 - **U08 hecho**: con algo sostenido por Magnesis, apretar el grip de la mano principal lo gira como gira la mano

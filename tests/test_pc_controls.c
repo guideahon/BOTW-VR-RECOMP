@@ -13,6 +13,7 @@ uint64_t quick_drop_action_filter_buttons(uint64_t b) { return b; }
 #include "../runtime/hle/bindings.c"
 
 Settings g_settings = {.mouse_camera = true, .pc_cursor = true};
+bool rt_mirror(void) { return g_settings.mirrored_world; }  // (output_scale.c: Mirrored world as set; VR builds turn it off)
 static bool pointer_ui, map_pointer, captured, freed, visible = true, relative, rotate_drag;
 static bool gyro_active, game_menu, title_menu, motion_tilt, gyro_reset;
 static int gyro_pitch, gyro_roll, gyro_yaw;

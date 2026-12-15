@@ -21,6 +21,7 @@ uint64_t plat_now_ns(void) { return 1; }
 uint64_t rt_log_bytes;  // (rt.h's LOG: runtime/dispatch.c)
 void rt_log_capped(void) {}
 float output_window_shape(void) { return 1; }  // (16:9: the scope's frame check stays off)
+bool rt_mirror(void) { return g_settings.mirrored_world; }  // (output_scale.c: Mirrored world as set; VR builds turn it off)
 bool nvn_timeline(void) { return false; }
 void rt_fatal(const char *fmt, ...) { (void)fmt; abort(); }
 void guest_call(Cpu *c, uint64_t address) { (void)c; (void)address; assert(!"unexpected guest callback"); }

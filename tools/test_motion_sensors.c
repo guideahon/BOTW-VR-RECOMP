@@ -8,6 +8,7 @@ uint64_t rt_log_bytes;  // (rt.h's LOG: runtime/dispatch.c)
 void rt_log_capped(void) {}
 
 Settings g_settings = {.motion_sens = 1, .motion_sens_y = 1};
+bool rt_mirror(void) { return g_settings.mirrored_world; }  // (output_scale.c: Mirrored world as set; VR builds turn it off)
 static uint64_t clock_ns = 1000000000ull;
 uint64_t plat_now_ns(void) { return clock_ns; }
 static bool in_apparatus;

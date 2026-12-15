@@ -21,6 +21,7 @@ void ach_cheat_used(void) {}
 void bench_frame(void) {}
 bool bench_active(void) { return false; }
 void control_tp_frame(void) {}
+void control_settings_live(void) {}  // (control_settings.c: savagewind.ini read again when changed, BOTW VR)
 bool assists_no_fall_damage_enabled(void) { return false; }
 bool control_tp_link_pos(float pos[3]) { (void)pos; return false; }
 int control_cell_player_fall_top, control_cell_player_fall_top2;

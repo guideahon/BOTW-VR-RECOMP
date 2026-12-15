@@ -5,6 +5,25 @@
 What was done, how it was tested and what is left, newest first. Settings and tests: [../VR.md](../VR.md); reverse
 engineering: [re-notes.md](re-notes.md); the state of every feature: [FEATURES.md](FEATURES.md).
 
+## 2026-12-15, evening (Savage Wind's test to 5ea9bbe merged; every unit test target passes)
+
+- **Merge**: 12 more commits of `upstream/test` (to 5ea9bbe: crashes on AMD, Intel and fast travel, shader
+  precompiling without stutter, the Steam Deck's render thread, dispatcher and game code generator, code patches
+  .pchtxt/.ips, settings search, Equip Set), 9 conflicts (docs/vr/UPSTREAMS.md). The game code regenerated; at -j32
+  clang crashed on three generated files (memory), -j12 built them. The VR page's rows are in the new settings search
+  on the start screen (in game they are the game's own Options > VR).
+- **The quick suite on it**: 36 of 39; `eyes-stereo` (the first picture after the - menu, once) and
+  `fire-light-stereo` (known) passed again; `magnesis-spin` had picked a big iron slab, which does not turn under
+  the spin (its weight or a constraint; the spin gave it up as meant): the test now tries once more from a step aside
+  when that happens.
+- **Every `test-*` target passes (61; 18 failed before, the same on main)**: the tests linking SDL3 take it from
+  DEPS (`TEST_SDL`: they assumed a system SDL3; run them with LD_LIBRARY_PATH=$DEPS/lib, an rpath breaks on a path with
+  a space); stubs of BOTW VR's own for what the tests do not link (`rt_mirror` in eight, `control_settings_live`, the
+  live settings watcher's clock); `test-two-button-rows` finds imgui; `gen_collectibles.py` reads the main field's
+  Static units from Pack/TitleBG.pack as the runtime does (an extracted RomFS has them only there: it found 7 Koroks
+  of 900); `test-sw-update` says it is Windows only elsewhere. `test-cli` (it builds the whole game first): its script
+  against the built binary, 0 failures.
+
 ## 2026-12-15, later still (Magnesis: the wrist turns the held object, U08)
 
 - **U08 done**: with something held by Magnesis, the main hand's grip held turns it as the hand turns (BetterVR's

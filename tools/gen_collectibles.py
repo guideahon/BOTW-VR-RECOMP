@@ -82,11 +82,20 @@ def main():
             sys.exit(f'{what} at {x:.0f} {z:.0f}: in no tower region')
         return r, x, z
 
-    koroks = {}
+    # the main field's units: loose files, and in Pack/TitleBG.pack (where the game reads the Static ones: an extracted
+    # RomFS has them only there - runtime/collectibles_table.c reads them the same way)
+    units = {}
     for path in sorted(glob.glob(os.path.join(romfs, 'Map', 'MainField', '*', '*_*.smubin'))):
-        if not path.endswith(('_Static.smubin', '_Dynamic.smubin')):
-            continue
-        for o in byml(open(path, 'rb').read()).get('Objs', []):
+        if path.endswith(('_Static.smubin', '_Dynamic.smubin')):
+            units[os.path.relpath(path, romfs).replace(os.sep, '/')] = open(path, 'rb').read()
+    title_bg = os.path.join(romfs, 'Pack', 'TitleBG.pack')
+    if os.path.exists(title_bg):
+        for name, data in sarc_files(open(title_bg, 'rb').read()).items():
+            if name.startswith('Map/MainField/') and name.endswith(('_Static.smubin', '_Dynamic.smubin')):
+                units.setdefault(name, data)
+    koroks = {}
+    for name_, data in sorted(units.items()):
+        for o in byml(data).get('Objs', []):
             if o.get('UnitConfigName') in KOROKS:
                 name = f'MainField_{o["UnitConfigName"]}_{o["HashId"]}'
                 koroks[name] = (*region(o['Translate'], name), flag(name, 'bool_data'))
