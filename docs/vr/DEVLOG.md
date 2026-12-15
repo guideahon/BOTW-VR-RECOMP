@@ -5,6 +5,25 @@
 What was done, how it was tested and what is left, newest first. Settings and tests: [../VR.md](../VR.md); reverse
 engineering: [re-notes.md](re-notes.md); the state of every feature: [FEATURES.md](FEATURES.md).
 
+## 2026-12-15, later (B08 fixed: the head's shadow kept through the materials' view options)
+
+- **Found** (one boot, the head's bytes written by hand with `mem write` and shot between, in the field at noon):
+  the unit's +0x58 table holds each material's options for two views, 12 bytes each; byte 0 is 0x09 and **bit 0 of
+  view 0 puts the material in the camera's passes**. Cleared for the face, head, eyeballs, eyelashes and the hair's
+  materials, the head is drawn in neither eye (Stereo's and Multiview's) and the sun's pass still has it: the shadow
+  keeps its head. Bit 3, or view 1's byte, changed nothing; the shape switches (+0x30, +0x33) are no longer touched
+  (`SAVAGEWIND_VR_HEAD_SWITCHES` 1|2|3 brings them back to compare, 0 hides nothing).
+- **`vr head shown` left the head hidden**: with the materials' way not in use, what it had cleared went back only
+  when hiding. Now it goes back whenever that way is not in use, so the live switch works (and a test can compare in
+  one boot). A unit freed and made again at the same address is started afresh (its +0x58 compared).
+- **Belt pouches** no longer hidden with the hair (an `_Extra_` armor model carries both; `Mt_Pouch*` skipped).
+- **Test** `test_vr_head_shadow.py` rewritten to one boot: materials, shown, squeezed and materials again through
+  `vr head`, each shot waiting for the sun (up to four tries; a cloud stayed once even with `weather clear`). Under the
+  eye it counts the hair's colours (hidden 0.00%, drawn 11-21%, +0x30's outline 1.0%: Link's idle moves the head between
+  shots, so place-by-place comparisons failed); the shadow's top within 40 rows of the shown shot's (squeezed: over 50
+  lower). Suite cases `head-shadow` and `head-shadow-multiview`; `--switches 0` and `--switches 3` are the negative
+  controls (they fail).
+
 ## 2026-12-15 (Savage Wind's test branch to 3bdeeaa merged; B08's shadow had no head)
 
 - **Merge**: Savage Wind `upstream/test` to 3bdeeaa (0.7.2: dialogue and hard-disk stutter fixes, Mirrored world, code
@@ -28,8 +47,7 @@ engineering: [re-notes.md](re-notes.md); the state of every feature: [FEATURES.m
   is that measure's positive control), the head not drawn under the eye as before; the shadow's head is printed, a
   check only with `--want-shadow`. The outline +0x30 alone leaves under the eye was seen in the pictures: across boots
   Link's idle and the light change more than it does, so no measure caught it reliably. The live `vr head` switch changes nothing on screen (to look at).
-- **Left**: B08's shadow (a pass that draws only the shadow, or BetterVR's view options at +0x58 together with
-  +0x30); Windows and Steam Frame builds of the merge; a headset test.
+- **Left**: B08's shadow (done later the same day, above); Windows and Steam Frame builds of the merge; a headset test.
 
 ## 2026-12-14 (three more AI checks: roomscale at a rock, the quick menu's view, the paraglider)
 

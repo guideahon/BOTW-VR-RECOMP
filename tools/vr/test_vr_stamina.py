@@ -24,10 +24,16 @@ def wheel(path):
     a = np.asarray(Image.open(path).convert('RGB')).astype(int)
     h, w, _ = a.shape
     r, g, b = a[..., 0], a[..., 1], a[..., 2]
-    m = (g > 170) & (r < 110) & (b < 150) & (g - r > 90)
+    # (the wheel's green has blue in it, 72-141; sunlit leaves none: a tree by the hearts once stretched the box to the
+    # picture's edge, 2026-12-15)
+    m = (g > 170) & (r < 110) & (b > 40) & (b < 150) & (g - r > 90)
     m[:, w // 2:] = False
     m[int(h * 0.75):, :] = False   # (the hands, below)
     ys, xs = np.nonzero(m)
+    if len(xs) < 40:
+        return None
+    near = (np.abs(xs - np.median(xs)) < 0.05 * w) & (np.abs(ys - np.median(ys)) < 0.05 * h)   # (stray pixels away)
+    xs, ys = xs[near], ys[near]
     if len(xs) < 40:
         return None
     return xs.min() / w, ys.min() / h, xs.max() / w, ys.max() / h
