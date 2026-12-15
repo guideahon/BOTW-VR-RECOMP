@@ -698,7 +698,7 @@ static void inventory_rotate(Cpu *c,float dx) {
     if(!ptr(actor)||!isfinite(dx)||dx==0)return;
     float *yaw=(float*)(uintptr_t)0x7001e15fa8ull;
     if(!isfinite(yaw[0])||!isfinite(yaw[1]))return;
-    if(g_settings.mirrored_world)dx=-dx;  // (his model is drawn flipped: exec.c pause_link_mirror)
+    if(rt_mirror())dx=-dx;  // (his model is drawn flipped: exec.c pause_link_mirror)
     if(!preview_defaults_saved) {
         memcpy(preview_defaults,yaw,sizeof preview_defaults);preview_defaults_saved=true;
     }
@@ -1024,7 +1024,7 @@ static bool native_special(Cpu *c,uint64_t screens,uint64_t bounds) {
     // ui_layout.c moves the icons and the cursor to their mirrored places), while everything below works in the game's
     // own layout: the pointer is taken at its mirrored x here (the cursor sent, the icons snapped to, drags, the wheel's
     // anchor and the edge pan), and given back at the end. The prompt bar and the sensor's panel above aren't mirrored.
-    bool mirrored=g_settings.mirrored_world;
+    bool mirrored=rt_mirror();
     if(mirrored)point[0]=-point[0];
     // Wheel-zoom diagnostics (SAVAGEWIND_PC_CURSOR_LOG): the world point under the pointer as the game left the view last frame.
     float zoom_in_world[2]={(point[0]-*(float*)(d+0x870))/zoom,(point[1]-*(float*)(d+0x874))/zoom};

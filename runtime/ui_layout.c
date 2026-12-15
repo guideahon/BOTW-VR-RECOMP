@@ -326,7 +326,7 @@ bool rt_ui_layout_pane_draw(Cpu *c, void (*native)(Cpu *)) {
     return false;
 #else
     uint64_t pane = c->x[0];
-    if (g_settings.mirrored_world) ui_mirror_rotate_note(pane);
+    if (rt_mirror()) ui_mirror_rotate_note(pane);
     // (a speech bubble's pane: its offset off the speaker's point, which the renderer keeps out of Wide view's widening, #1479)
     if (layout_bubbles && ui_range(pane, 0xf8) && ui_range(c->x[2], 0xb8)) {
         const float *global = (const float *)(uintptr_t)(pane + 0x70);  // (nn::ui2d::Pane's global matrix, 3x4)
@@ -468,7 +468,7 @@ uint64_t ui_layout_begin(Cpu *c) {
     return 0;
 #else
     bool scope_needed = g_settings.hud_edges || g_settings.hud_size != 100 || g_settings.dynamic_hud || g_settings.wide_view ||
-                        g_settings.mirrored_world ||
+                        rt_mirror() ||
                         (g_settings.text_size >= 85 && g_settings.text_size <= 150 && g_settings.text_size != 100);
     if ((!scope_needed && !any_hud_hidden()) || !g_site.screen_mgr || strcmp(g_game_version, "1.9.0")) return 0;
     uint64_t manager = *(uint64_t *)(uintptr_t)g_site.screen_mgr;
@@ -533,7 +533,7 @@ uint64_t ui_layout_begin(Cpu *c) {
     bool world_3d = kind == UI_LAYOUT_HUD && screen_is_named(screen, "MainScreen3D_00");
     bool world_map = screen == slots[0x2a] && kind == UI_LAYOUT_MENU;
     uint64_t root = 0;
-    if ((world_3d || world_map || is_minimap) && g_settings.mirrored_world && ui_range(screen, 0x38)) {
+    if ((world_3d || world_map || is_minimap) && rt_mirror() && ui_range(screen, 0x38)) {
         uint64_t layout = *(uint64_t *)(uintptr_t)(screen + 0x30);
         if (ui_range(layout, 0x20)) root = *(uint64_t *)(uintptr_t)(layout + 0x18);
         if (!ui_range(root, 0xf8)) root = 0;

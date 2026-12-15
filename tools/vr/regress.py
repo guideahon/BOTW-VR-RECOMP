@@ -133,6 +133,9 @@ CASES = [
     ('glide', True, 'the paraglider opened by the Quest layout\'s jump in the air (the right stick up), slow down, steered, '
      'the eye in Link\'s head (I06; no bug yet, 2026-12-14)', [PY, 'tools/vr/test_vr_glide.py', '--exe', '{exe}', '--save',
                                                               '{save}', '--out', '{out}']),
+    ('mirror-off', True, 'Savage Wind 0.7.2\'s Mirrored world flipped each eye\'s picture in VR (the parallax swapped, '
+     'the world inside out; found by this test on the merge, 2026-12-15): off in VR whatever the setting',
+     [PY, 'tools/vr/test_vr_mirror_off.py', '--exe', '{exe}', '--save', '{save}', '--out', '{out}']),
     ('menu-text', True, 'menus\' and dialogues\' text on the virtual screen: the pause menu leaves the world, at least '
      '1280x720 and sharp (H09; no bug yet)', [PY, 'tools/vr/test_vr_text.py', '--exe', '{exe}', '--save', '{save}', '--out', '{out}']),
     ('bow-slowmo', True, 'drawing the bow in the air slows the game (R05; no bug yet)',

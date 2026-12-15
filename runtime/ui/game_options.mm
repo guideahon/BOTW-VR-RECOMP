@@ -510,6 +510,11 @@ void build_vr_items(std::vector<Item> &v) {
         for (size_t i = v.size(); i-- > 0;)
             for (const char *t : flat_only)
                 if (v[i].page == P_VIDEO && v[i].title && !strcmp(v[i].title, t)) { v.erase(v.begin() + (long)i); break; }
+        // Gameplay > Mirrored world (Savage Wind 0.7.2): flipping each eye's picture swaps the parallax - the world
+        // turns inside out - and fights the head's pose and the controllers. Off in VR (rt_mirror), its row left out;
+        // the setting is kept for flat play
+        for (size_t i = v.size(); i-- > 0;)
+            if (v[i].page == P_GAMEPLAY && v[i].title && !strcmp(v[i].title, "Mirrored world")) v.erase(v.begin() + (long)i);
     }
     Item comfort = choice(P_VR, "Comfort preset", "Sets turning, the vignette, cutscenes, the bow's arc and one hit per "
                           "swing at once (BetterVR's presets). Change any of them after and it says Custom.",

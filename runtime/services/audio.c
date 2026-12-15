@@ -17,6 +17,7 @@
 #include "../prof.h"
 #include "../shrine_sensor.h"
 #include "../music_volume.h"
+#include "../nvn/output_scale.h"  // (rt_mirror: Mirrored world, off in VR)
 
 // ------------------------------------------------------------------ audren: a CPU mixer modelled on
 // Ryujinx's AudioRenderer (VoiceState / DataSourceHelper / StateUpdater, copies in notes/ryujinx_audio).
@@ -1265,7 +1266,7 @@ static void sdk_take_sink(SdkRen *r, uint64_t list) {
                 for (uint32_t k = 0; k < inputs; k++) v[k] = ch[k] ? (float)ch[k][s] * (1.0f / 32768.0f) : 0.0f;
                 float *in = v;
                 float m[6];
-                if (g_settings.mirrored_world && inputs >= 2) {
+                if (rt_mirror() && inputs >= 2) {
                     memcpy(m, v, sizeof(float) * inputs);
                     float t = m[0]; m[0] = m[1]; m[1] = t;
                     if (inputs >= 6) {

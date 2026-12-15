@@ -57,6 +57,7 @@
 #include "../dsu.h"
 #ifdef __linux__
 #include "../deck_imu.h"
+#include "../nvn/output_scale.h"  // (rt_mirror: Mirrored world, off in VR)
 #endif
 
 #define PI 3.14159265358979323846
@@ -1268,7 +1269,7 @@ static void fill(SixAxisState *st, Mat m, const double gyro[3], const double lin
         st->angle[i] = (float)s.angle[i];
         for (int k = 0; k < 3; k++) st->dir[i][k] = (float)m[k][i];
     }
-    if (g_settings.mirrored_world) mirror(st);
+    if (rt_mirror()) mirror(st);
     // (an identity direction means "no data" to the game: lying exactly flat and facing ahead, turn it a hair)
     static const float id[3][3] = {{1, 0, 0}, {0, 1, 0}, {0, 0, 1}};
     if (!memcmp(st->dir, id, sizeof id)) st->dir[0][1] = 1e-6f, st->dir[1][0] = -1e-6f;

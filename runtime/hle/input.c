@@ -5,6 +5,7 @@
 // the camera (the right stick) while the cursor is held in the window, or tilts the controller while the tilt key is
 // held (motion controls: runtime/hle/motion.c, which also takes the controller's gyroscope and accelerometer).
 #include <SDL3/SDL.h>
+#include "../nvn/output_scale.h"  // (rt_mirror: Mirrored world, off in VR)
 #include <ctype.h>
 #include <math.h>
 #include <stdatomic.h>
@@ -422,7 +423,7 @@ void input_cam_frame(float ratio) {
         cam_mouse = false;
         return;
     }
-    if (g_settings.mirrored_world && !pc_menu_active) dx = -dx;
+    if (rt_mirror() && !pc_menu_active) dx = -dx;
     double k = CAM_DEG_PER_COUNT * g_settings.mouse_sens / (CAM_DEG_PER_TILT * (ratio > 0.05f ? ratio : 0.05f));
     cam_vx = (float)(dx * k);
     cam_vy = (float)(-dy * k * CAM_YAW_PER_PITCH * g_settings.mouse_sens_y * (g_settings.mouse_invert_y ? -1 : 1));  // (Controls > Mouse vertical sensitivity)
@@ -1526,7 +1527,7 @@ static void fill_state(Cpu *c) {
     // play left and right on the sticks, the keys and the mouse go the other way; the game's menus and the overlay
     // are not flipped (the gyroscope: runtime/hle/motion.c mirror)
     extern bool ui_layout_mirror_rotate(void);  // runtime/ui_layout.c
-    if (g_settings.mirrored_world &&
+    if (rt_mirror() &&
         ((!in_menu && !framepace_quick_ui() && !framepace_menu_ui() && !framepace_title_ui()) ||
          framepace_map_ui() || map_keys || ui_layout_mirror_rotate()))  // (in play, on the map and turning Link in the
                                                                        //  inventory: those are flipped)
