@@ -344,7 +344,8 @@ def wait_world(game, proc, seconds):
             raise RuntimeError('the game exited during boot (exit code {:#x})'.format(proc.returncode & 0xffffffff))
         try:
             r = game.cmd('pos', ok=False)
-        except OSError:  # (a boot can sit on one frame for more than the command timeout: a new connection, again)
+        except (OSError, ValueError):  # (a boot can sit on one frame for more than the command timeout, or the reply
+            # can be cut off (ValueError, seen 2026-12-14): a new connection, again)
             game.close()
             game.conn = swctl.connect('127.0.0.1', game.port, 5, 30)
             continue
@@ -691,8 +692,8 @@ def stop_game(game, proc, log):
         else:
             try:
                 os.killpg(proc.pid, signal.SIGKILL)  # (its own process group: the AppImage runtime and the game)
-            except OSError:
-                pass
+            except OSError:  # (not a group of its own (test_vr_game.launch): the process alone; an orphan kept the port)
+                proc.kill()
         proc.wait(10)
     MY_PROCESSES.discard(proc.pid)
     MY_SESSIONS.discard(proc.pid)
