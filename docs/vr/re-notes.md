@@ -18,6 +18,29 @@ BetterVR also carries Link's skeleton (bone names, rest positions, hierarchy) as
 can't come into this repository (AGENTS.md: no game data): it would have to be read from the player's own files at
 run time, or from the model in memory.
 
+## Magnesis: the held object's rigid body and its spin (U08, 2026-12-15)
+
+- **The body** (fake_xr, the iron box near Oman Au): `mem find hkt:x,y,z,r` (new: Havok's hkTransform, three unit
+  orthogonal columns then the place, 16 bytes each, 16-aligned) near the pulled point finds the held body's motion
+  among the transforms that rise with the hand: an hkTransform, then the swept transform (centres at +0x40 / +0x50,
+  rotations at +0x60 / +0x70 - 0.092 in y for the box's 10.5 degrees), the linear velocity at +0xc0 (rising: 0, 1.1, 0),
+  the angular at +0xd0. Pointers into it point at its start - 0x170: the hkpRigidBody (the motion embedded at +0x170),
+  whose +0x18 (user data) is the game's ksys::phys::RigidBody, allocated right after it.
+- **The way from the Magnesis action** (`mem path`): action + 0x250, then + 0x48, then + 0x190: the RigidBody; its
+  + 0x78 the hkpRigidBody (whose + 0x18 points back: the check), + 0x40 the motion accessor (RigidBody + 0x1e8, not an
+  object with a vtable of its own): the linear velocity at + 0x130, the angular at + 0x140 (written by the game and
+  read again within one stretch of the frame: their values show sinking at -7.4 m/s).
+- **What turns it**: Havok's own velocities and rotations written are put back each step (from the accessor). The
+  accessor's + 0x140 turns it - written from the control port, at any moment, 1 s at 2 rad/s gave 10 degrees - but
+  written once a frame from the game's thread (as input is read, as models are posed, as bound actors update) it was
+  always written over first. A thread of its own writing it every 100 us turns it to the degree (vr_magnesis.c).
+- **The game's own hold**: left alone, the game turns the held object back to the nearest quarter turn from how it was
+  grabbed (10.5 + k x 90 degrees: turned 30, it went back to 10.5; 60, on to 100.3; 90, it stayed). So after the grip
+  the spin keeps the object as it was left for as long as Magnesis holds it.
+- **Not found**: the function that writes the accessor's + 0x140 (the RigidBody's virtual calls hide it; no float
+  reads at +0x140 in its code at main+0x12c0000..0x1300000; the write watch logs no writer on Linux). `mem find
+  near:tol,f0,...` (new) finds floats in a row; the 39 copies of the box's quaternion are not the game's target.
+
 ## Magnesis: a reliable grab, the held object's structures (2026-12-12; the wrist's spin, U08, not done)
 
 - **The grab in a test** (`tools/vr/play_magnesis_box.py`): Link put a few metres from an iron box near Oman Au Shrine

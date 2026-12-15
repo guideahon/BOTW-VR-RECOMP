@@ -346,6 +346,34 @@ int main(void) {
         CHECK(!(b & BIT(VRB_L)));
     }
 
+    VR_TEST("on a sand seal the grip away from the slots does not grab (A would jump), over a slot it still works (P15)");
+    for (int quest = 0; quest < 2; quest++) {
+        vr_gesture_state ss = {0};
+        in = base(1);
+        in.quest = quest;
+        in.seal = true;
+        in.grip[0] = true;                               // left grip, away from the slots
+        b = run(&ss, in, 1, 1.2);
+        in.grip[0] = false;
+        b |= run(&ss, in, 1.2, 1.6);
+        CHECK(!(b & BIT(VRB_A)));
+        CHECK(!(b & BIT(VRB_B)));                        // (not the horse's brake either)
+        in.hand[1] = RSHOULDER;                          // over the shoulder: the weapon out (Y)
+        in.grip[1] = true;
+        b = run(&ss, in, 1.6, 1.7);
+        in.grip[1] = false;
+        b |= run(&ss, in, 1.7, 2.0);
+        CHECK(b & BIT(VRB_Y));
+        vr_gesture_state fs = {0};                       // (the control: on foot the same grip grabs)
+        in = base(3);
+        in.quest = quest;
+        in.grip[0] = true;
+        b = run(&fs, in, 3, 3.2);
+        in.grip[0] = false;
+        b |= run(&fs, in, 3.2, 3.6);
+        CHECK(b & BIT(VRB_A));
+    }
+
     VR_TEST("riding with nothing in hand: the right trigger soothes the horse (L), no weapon drawn (BetterVR 1.0.2)");
     for (int quest = 0; quest < 2; quest++) {
         vr_gesture_state s = {0};

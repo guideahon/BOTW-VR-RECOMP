@@ -13,7 +13,7 @@ En español: [FEATURES.es.md](FEATURES.es.md).
   the game window and `savagewind.log` if you can.
 - **Origin**: BVR from BetterVR, Mod this mod's own, SW Savage Wind's.
 
-Summary: 205 features; implemented 188, AI validated 177, human validated 4, failing in the headset 1.
+Summary: 205 features; implemented 189, AI validated 178, human validated 4, failing in the headset 1.
 
 ## V. Headset and picture
 
@@ -57,7 +57,7 @@ Summary: 205 features; implemented 188, AI validated 177, human validated 4, fai
 | P12 | The scope (Sheikah Slate) on the virtual screen, with its zoom | BVR | ✅ | ✅ | ⬜ | Right stick click held: the scope on the flat screen; let go: the world |
 | P13 | Shrine doors and LinkTag actors in stereo | BVR | ✅ | ✅ | ⬜ | Enter a shrine: the door opens normally |
 | P14 | Third-person camera through walls (Options > VR > Camera through walls, off by default): when the game pulls its camera in toward Link for a wall, a tree or the ground behind him, it keeps its free distance (test_vr_through_walls.py: 2.1 m pulled in by a rock, 6.8 m with it on) | Mod | ✅ | ✅ | ⬜ | Third person, back up against a wall or a cliff: the camera stays where it was instead of jumping to his back |
-| P15 | The camera riding a sand seal | BVR | ❌ | ⬜ | ⬜ | Not done |
+| P15 | The camera riding a sand seal (the eye follows Link's head as on foot; the grip does not grab there - A would jump, as BetterVR; test_vr_gestures: unit only, a seal is never in the same place to test in the game) | BVR | 🟡 | 🟡 | ⬜ | Grab a sand seal's harness in the Gerudo Desert: the view stays in Link's head, the grips do not make him jump |
 | P16 | Third person with the head turned: the view turned once, not twice (our camera told apart from the game's by eye and direction) | Mod | ✅ | ✅ | ⬜ | Third person, look to a side and turn with the right stick: both eyes join, the view does not swing |
 
 ## B. Body and hands
@@ -178,7 +178,7 @@ Summary: 205 features; implemented 188, AI validated 177, human validated 4, fai
 | U05 | Magnesis: the stick brings it near or far | Mod | ✅ | ✅ | ⬜ | Right stick up and down |
 | U06 | Magnesis: the view does not turn by itself | Mod | ✅ | ✅ | ⬜ | Move the object: the view stays |
 | U07 | Stasis, Cryonis, bombs | SW | ✅ | 🟡 | ⬜ | Use them as usual |
-| U08 | Magnesis: twist the wrist to spin the object | BVR | ❌ | ⬜ | ⬜ | Not done |
+| U08 | Magnesis: twist the wrist to spin the object (the grip held: it turns as the hand does; let go, it stays as left; test_vr_magnesis_spin.py) | BVR | ✅ | ✅ | ⬜ | Hold something with Magnesis, squeeze the grip and turn the wrist: it turns with the hand; let go of the grip: it stays turned (SAVAGEWIND_VR_MAGNESIS_SPIN=0: off) |
 
 ## I. Objects
 
