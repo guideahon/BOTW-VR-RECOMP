@@ -7,6 +7,28 @@ en [../VR.md](../VR.md) (variables, tests) y la ingeniería inversa en [re-notes
 probar con el visor puesto, en [CHECKLIST.es.md](CHECKLIST.es.md); el estado de cada feature, en
 [FEATURES.es.md](FEATURES.es.md).
 
+## 2026-12-15, más tarde (B08 arreglado: la sombra conserva la cabeza con las opciones de vista de los materiales)
+
+- **Hallazgo** (un solo arranque, los bytes de la cabeza escritos a mano con `mem write` y capturas entre medio, en el
+  campo al mediodía): la tabla en +0x58 de la unidad tiene las opciones de cada material para dos vistas, 12 bytes cada
+  una; el byte 0 vale 0x09 y **el bit 0 de la vista 0 pone al material en las pasadas de la cámara**. Apagado para la
+  cara, la cabeza, los ojos, las pestañas y los materiales del pelo, la cabeza no se dibuja en ningún ojo (en Stereo ni
+  en Multiview) y la pasada del sol la sigue teniendo: la sombra conserva la cabeza. El bit 3, o el byte de la vista 1,
+  no cambiaron nada; los interruptores de las formas (+0x30, +0x33) ya no se tocan (`SAVAGEWIND_VR_HEAD_SWITCHES`
+  1|2|3 los vuelve a usar para comparar, 0 no oculta nada).
+- **`vr head shown` dejaba la cabeza oculta**: con la vía de los materiales sin usar, lo apagado se restauraba solo
+  al ocultar. Ahora se restaura siempre que esa vía no se usa, así que el cambio en vivo funciona (y un test puede
+  comparar en un arranque). Una unidad liberada y vuelta a crear en la misma dirección empieza de cero (se compara su
+  +0x58).
+- **Las bolsas del cinturón** ya no se ocultan con el pelo (un modelo de armadura `_Extra_` lleva las dos cosas; se
+  saltean los `Mt_Pouch*`).
+- **Test** `test_vr_head_shadow.py` reescrito a un solo arranque: materiales, mostrada, aplastada y materiales otra vez
+  con `vr head`, cada captura esperando al sol (hasta cuatro intentos; una vez quedó una nube aun con `weather clear`).
+  Bajo el ojo cuenta los colores del pelo (oculta 0,00%, dibujada 11-21%, el contorno de +0x30 1,0%: la pose de reposo
+  mueve la cabeza entre capturas y las comparaciones píxel a píxel fallaban); la parte más alta de la sombra a menos de
+  40 filas de la de la captura mostrada (aplastada: más de 50 por debajo). Casos de la suite `head-shadow` y
+  `head-shadow-multiview`; `--switches 0` y `--switches 3` son los controles negativos (fallan).
+
 ## 2026-12-15 (rama test de Savage Wind hasta 3bdeeaa integrada; la sombra de B08 no tenía cabeza)
 
 - **Merge**: `upstream/test` de Savage Wind hasta 3bdeeaa (0.7.2: arreglos de tirones en diálogos y en discos rígidos,
@@ -33,8 +55,7 @@ probar con el visor puesto, en [CHECKLIST.es.md](CHECKLIST.es.md); el estado de 
   dibujada bajo el ojo como antes; la cabeza de la sombra se informa y se exige solo con `--want-shadow`. El contorno
   que deja +0x30 solo bajo el ojo se vio en las capturas: entre arranques la pose de reposo de Link y la luz cambian más
   que él, así que ninguna medida lo detectó de forma fiable. El cambio en vivo `vr head` no cambia nada en pantalla (a revisar).
-- **Queda**: la sombra de B08 (una pasada que dibuje solo la sombra, o las opciones de vista de BetterVR en +0x58
-  junto con +0x30); builds de Windows y Steam Frame del merge; prueba con el visor.
+- **Queda**: la sombra de B08 (hecha más tarde el mismo día, arriba); builds de Windows y Steam Frame del merge; prueba con el visor.
 
 ## 2026-12-14 (tres verificaciones más por IA: roomscale contra una roca, la vista con el menú rápido, el planeador)
 

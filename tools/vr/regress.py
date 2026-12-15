@@ -69,9 +69,11 @@ CASES = [
     ('ride-swim', False, 'riding a horse (mount, walk, spur, brake) and swimming in VR (I05, I06; no bug yet; ~20 min)',
      [PY, 'tools/vr/test_vr_ride_swim.py', '--save', '{save}']),
     ('head-shadow', True, 'first person: Link\'s head hidden from the eyes by squeezing its bones took its shadow too; '
-     'now its materials leave the views and nothing of it is left under the eye (B08, 2026-12-11; its shadow\'s head, to do: '
-     'measured and printed, 2026-12-15)',
+     'then zeroing its shapes\' draw switches did as well, the test passing by chance (2026-12-15); now its materials '
+     'leave the camera\'s passes and the shadow keeps the head (B08), shown and hidden again live',
      [PY, 'tools/vr/test_vr_head_shadow.py', '--exe', '{exe}', '--save', '{save}', '--out', '{out}']),
+    ('head-shadow-multiview', True, 'B08 in Multiview: the head out of both eyes\' one pass, its shadow kept (2026-12-15)',
+     [PY, 'tools/vr/test_vr_head_shadow.py', '--exe', '{exe}', '--save', '{save}', '--out', '{out}', '--mode', 'multiview']),
     ('through-walls', True, 'third person, Camera through walls: the game\'s camera pulled in by a rock behind Link is put '
      'back at its free distance; off, left as the game has it (P14, 2026-12-11)',
      [PY, 'tools/vr/test_vr_through_walls.py', '--exe', '{exe}', '--save', '{save}', '--out', '{out}']),
