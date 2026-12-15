@@ -585,6 +585,10 @@ void settings_load(void) {
             int x = atoi(val);
             g_settings.frame_gen_mult = x < FG_MULT_MIN ? FG_MULT_MIN : x > FG_MULT_MAX ? FG_MULT_MAX : x;
         }
+        else if (!strcmp(key, "frame_generation_base_fps")) {  // (0/auto, or 30..240)
+            int x = atoi(val);
+            g_settings.fg_base_fps = (!strcmp(val, "auto") || x <= 0) ? 0 : x < 30 ? 30 : x > 240 ? 240 : x;
+        }
         else if (!strcmp(key, "reflex")) {  // (0 off, 1 on, 2 on + boost)
             int x = atoi(val);
             g_settings.reflex = x > REFLEX_OFF && x < REFLEX_COUNT ? x : REFLEX_OFF;
@@ -605,6 +609,7 @@ void settings_load(void) {
             g_settings.quick_replace_ground = on;
         }
         else if (!strcmp(key, "quick_replace_chests")) g_settings.quick_replace_chests = atoi(val) != 0;
+        else if (!strcmp(key, "equip_armor_sets")) g_settings.equip_armor_sets = atoi(val) != 0;
         else if (!strcmp(key, "quick_replace_ground")) g_settings.quick_replace_ground = atoi(val) != 0;
         else if (!strcmp(key, "day_cycle_length")) {
             char *end;
@@ -618,6 +623,7 @@ void settings_load(void) {
             g_settings.storm_frequency = forecast_option(val, k_forecast_frequency, FORECAST_FREQUENCY_COUNT);
         else if (!strcmp(key, "rain_intensity"))
             g_settings.rain_intensity = forecast_option(val, k_rain_intensity, RAIN_INTENSITY_COUNT);
+        else if (!strcmp(key, "show_durability")) g_settings.show_durability = atoi(val) != 0;
         else if (!strcmp(key, "quick_drop")) g_settings.quick_drop = atoi(val) != 0;
         else if (!strncmp(key, "vr_", 3)) {   // (the VR options: an inverted one stores the ini's 1 as 0)
             static const struct { const char *key; int inv; } vr_keys[] = {
@@ -647,6 +653,7 @@ void settings_load(void) {
         else if (!strcmp(key, "manual_reward_claim")) g_settings.manual_reward_claim = atoi(val) != 0;
         else if (!strcmp(key, "achievement_rewards")) g_settings.achievement_rewards = atoi(val) != 0;
         else if (!strcmp(key, "autosave_achievements")) g_settings.autosave_achievements = atoi(val) != 0;
+        else if (!strcmp(key, "ach_pause_on_cheats")) g_settings.ach_pause_on_cheats = atoi(val) != 0;
         else if (!strcmp(key, "camera_keep_stealth")) g_settings.camera_keep_stealth = atoi(val) != 0;
         else if (!strcmp(key, "dpad_move")) g_settings.dpad_move = atoi(val) != 0;
         else if (!strcmp(key, "menu_wrap")) g_settings.menu_wrap = atoi(val) != 0;
@@ -864,6 +871,7 @@ void settings_load(void) {
         else if (!strcmp(key, "infinite_rupees")) g_settings.infinite_rupees = atoi(val) != 0;
         else if (!strcmp(key, "item_multiplier")) g_settings.item_multiplier = atoi(val);
         else if (!strcmp(key, "free_sprint")) g_settings.free_sprint = atoi(val) != 0;
+        else if (!strcmp(key, "more_stamps")) g_settings.more_stamps = atoi(val) != 0;
         else if (!strcmp(key, "show_all_places")) g_settings.show_all_places = atoi(val) != 0;
         else if (!strcmp(key, "map_clear_rate")) g_settings.map_clear_rate = atoi(val) != 0;
         else if (!strcmp(key, "skip_travel_anim")) g_settings.skip_travel_anim = atoi(val) != 0;
@@ -891,6 +899,7 @@ void settings_load(void) {
         else if (!strcmp(key, "god_mode")) g_settings.god_mode = atoi(val) != 0;
         else if (!strcmp(key, "health_regen")) g_settings.health_regen = atoi(val) != 0;
         else if (!strcmp(key, "show_health")) g_settings.show_health = atoi(val) != 0;
+        else if (!strcmp(key, "korok_sensor")) g_settings.korok_sensor = atoi(val) != 0;
         else if (!strcmp(key, "no_fall_damage")) g_settings.no_fall_damage = atoi(val) != 0;
         else if (!strcmp(key, "game_speed")) {
             int v = atoi(val);
@@ -1151,6 +1160,7 @@ bool settings_save_to(const char *path) {
     // (a number: builds that knew only FSR 3 read any non-zero value as it)
     fprintf(f, "frame_generation = %d\n", g_settings.frame_gen >= 0 && g_settings.frame_gen < FG_COUNT ? g_settings.frame_gen : FG_OFF);
     fprintf(f, "frame_generation_multiplier = %d\n", g_settings.frame_gen_mult >= FG_MULT_MIN ? g_settings.frame_gen_mult : FG_MULT_MIN);
+    fprintf(f, "frame_generation_base_fps = %d\n", g_settings.fg_base_fps > 0 ? g_settings.fg_base_fps : 0);
     fprintf(f, "reflex = %d\n", g_settings.reflex > REFLEX_OFF && g_settings.reflex < REFLEX_COUNT ? g_settings.reflex : REFLEX_OFF);
     fprintf(f, "rumble = %d\n", g_settings.rumble);
     fprintf(f, "rumble_strength = %d\n", g_settings.rumble_strength);
@@ -1160,10 +1170,12 @@ bool settings_save_to(const char *path) {
     fprintf(f, "disable_keyboard = %d\n", g_settings.disable_keyboard);
     fprintf(f, "quick_replace_chests = %d\n", g_settings.quick_replace_chests);
     fprintf(f, "quick_replace_ground = %d\n", g_settings.quick_replace_ground);
+    fprintf(f, "equip_armor_sets = %d\n", g_settings.equip_armor_sets);
     fprintf(f, "day_cycle_length = %d\n", g_settings.day_cycle_length);
     fprintf(f, "rain_frequency = %s\n", k_forecast_frequency[g_settings.rain_frequency]);
     fprintf(f, "storm_frequency = %s\n", k_forecast_frequency[g_settings.storm_frequency]);
     fprintf(f, "rain_intensity = %s\n", k_rain_intensity[g_settings.rain_intensity]);
+    fprintf(f, "show_durability = %d\n", g_settings.show_durability);
     fprintf(f, "quick_drop = %d\n", g_settings.quick_drop);
 #define VR_OPT_SAVE(id, k, inv) fprintf(f, "%s = %d\n", k, inv ? !g_settings.vr[id] : g_settings.vr[id]);
     VR_OPTIONS(VR_OPT_SAVE)
@@ -1183,6 +1195,7 @@ bool settings_save_to(const char *path) {
     fprintf(f, "manual_reward_claim = %d\n", g_settings.manual_reward_claim ? 1 : 0);
     fprintf(f, "achievement_rewards = %d\n", g_settings.achievement_rewards ? 1 : 0);
     fprintf(f, "autosave_achievements = %d\n", g_settings.autosave_achievements ? 1 : 0);
+    fprintf(f, "ach_pause_on_cheats = %d\n", g_settings.ach_pause_on_cheats ? 1 : 0);
     fprintf(f, "dpad_move = %d\n", g_settings.dpad_move);
     fprintf(f, "menu_wrap = %d\n", g_settings.menu_wrap);
     fprintf(f, "menu_xbox_ab = %d\n", g_settings.menu_xbox_ab ? 1 : 0);
@@ -1296,6 +1309,7 @@ bool settings_save_to(const char *path) {
     fprintf(f, "infinite_rupees = %d\n", g_settings.infinite_rupees);
     fprintf(f, "item_multiplier = %d\n", g_settings.item_multiplier);
     fprintf(f, "free_sprint = %d\n", g_settings.free_sprint);
+    fprintf(f, "more_stamps = %d\n", g_settings.more_stamps);
     fprintf(f, "show_all_places = %d\n", g_settings.show_all_places);
     fprintf(f, "map_clear_rate = %d\n", g_settings.map_clear_rate);
     fprintf(f, "skip_travel_anim = %d\n", g_settings.skip_travel_anim);
@@ -1312,6 +1326,7 @@ bool settings_save_to(const char *path) {
     fprintf(f, "god_mode = %d\n", g_settings.god_mode);
     fprintf(f, "health_regen = %d\n", g_settings.health_regen);
     fprintf(f, "show_health = %d\n", g_settings.show_health);
+    fprintf(f, "korok_sensor = %d\n", g_settings.korok_sensor);
     fprintf(f, "no_fall_damage = %d\n", g_settings.no_fall_damage);
     fprintf(f, "game_speed = %d\n", g_settings.game_speed ? g_settings.game_speed : 100);
     fprintf(f, "one_hit_kill = %d\n", g_settings.one_hit_kill);

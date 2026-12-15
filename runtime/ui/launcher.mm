@@ -1897,6 +1897,7 @@ static int g_refocus = MAIN;  // (unused since the sidebar: kept for the older p
 // A big menu line: gold + a marker when focused / hovered (keyboard, gamepad or mouse), grey when disabled
 static bool g_menu_small;  // sub pages: buttons in the small font
 int menu_settings_pages(UiNavPage *out, int max);                                                    // menu.mm
+int menu_page_goto_take(void);  // menu.mm: the page a result of the Search page opens, or -999
 void menu_page_draw(int id, float scale, ImFont *font, ImFont *font_big, ImFont *font_semi, bool enter,  // menu.mm
                     void (*before)(int id, float scale));
 void menu_tabs_focus(bool first_tab);
@@ -3354,6 +3355,20 @@ extern "C" void launcher_run(const char *root, int mode) {
         fprintf(stderr, "[launcher] delete %.1f GB: %s -> %s\n", gb, ok ? "ok" : "refused", status.c_str());
         if (!status.empty()) page = SETUP;
     }
+    // SAVAGEWIND_LAUNCHER_PRECOMPILE=1 (test): the shaders precompiled at once, with the overlay's frames timed into the log
+    // (a progress bar that stutters), then exit
+    const bool pc_test = getenv("SAVAGEWIND_LAUNCHER_PRECOMPILE") != NULL;
+    int pc_st = SP_IDLE, pc_frames = 0, pc_slow = 0;
+    uint64_t pc_last = 0, pc_worst = 0, pc_t0 = 0;
+#ifndef SW_METAL
+    if (pc_test) {
+        page = SETUP;
+        g_busy = true;
+        pthread_t th;
+        pthread_create(&th, NULL, precompile_thread, NULL);
+        pthread_detach(th);
+    }
+#endif
     bool was_busy = false;
     pthread_mutex_lock(&g_lock);
     uint64_t shown_failure_serial = g_job_failure_serial - (g_job_failed ? 1 : 0);
@@ -3366,6 +3381,19 @@ extern "C" void launcher_run(const char *root, int mode) {
         live_start_game(g_root.c_str());
     }
     while (!play || live_mode()) {
+#ifndef SW_METAL
+        if (pc_test) {
+            uint64_t now = SDL_GetTicksNS(), dt = pc_last ? now - pc_last : 0;
+            pc_frames++, pc_slow += dt > 100000000, pc_worst = dt > pc_worst ? dt : pc_worst, pc_last = now;
+            if (int st = atomic_load(&g_pc.state); st != pc_st) {
+                if (pc_st != SP_IDLE)
+                    fprintf(stderr, "[launcher] precompile step %d: %.1f s, %d frames, %d over 100 ms, the longest %.0f ms\n", pc_st,
+                            (now - pc_t0) / 1e9, pc_frames, pc_slow, pc_worst / 1e6);
+                pc_st = st, pc_t0 = now, pc_frames = pc_slow = 0, pc_worst = 0;
+                if (st >= SP_DONE) exit(0);
+            }
+        }
+#endif
         if (play) {   // (kept open beside the game: PLAY starts it again once it has ended)
             play = false;
             live_start_game(g_root.c_str());
@@ -3806,6 +3834,7 @@ extern "C" void launcher_run(const char *root, int mode) {
             } else if (nav >= 0) {
                 g_bc_ready = status.empty(), g_bc_busy = busy;
                 menu_page_draw(nav, sc, g_ui.body, g_ui.bold, g_ui.semibold, enter, page_before);
+                if (int p = menu_page_goto_take(); p != -999) nav = p;
                 content_focus = ImGui::IsWindowFocused(ImGuiFocusedFlags_ChildWindows);
             } else {
                 // ---- Game files: choose the folder with the game files, set up; once set up, delete or set up

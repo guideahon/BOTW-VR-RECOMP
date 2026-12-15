@@ -5,11 +5,11 @@
 #include <string.h>
 #include <unistd.h>
 
-// (runtime/platform/linux.c's, which this tool doesn't link: the AppImage check compares this program with $APPDIR)
-bool plat_exe_path(char *out, size_t n) {
-    ssize_t l = readlink("/proc/self/exe", out, n - 1);
-    if (l <= 0) return false;
-    out[l] = 0;
+// (runtime/platform/linux.c's, which brings the whole game: the AppImage check compares it with APPDIR)
+bool plat_exe_path(char *buf, size_t size) {
+    ssize_t n = readlink("/proc/self/exe", buf, size - 1);
+    if (n <= 0) return false;
+    buf[n] = 0;
     return true;
 }
 

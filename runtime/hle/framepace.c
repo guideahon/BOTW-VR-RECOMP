@@ -213,6 +213,9 @@ bool framepace_map_ui(void) {
     uint64_t map = VF(uint64_t, arr, 8 * 0x2a);
     return map && VF(uint8_t, map, 0xfe) == 2;  // same active map screen as pc_cursor.c
 }
+// The Sheikah Slate is up: the map, the runes, the album or the compendium (screen 0x2c is drawn for as long, between its
+// pages too)
+bool framepace_slate_ui(void) { return framepace_map_ui() || screen_draws(screen_at(0x2c)); }
 bool framepace_quick_ui(void) { return *(uint32_t *)(uintptr_t)PAUSE_STATE == 4; }
 // A shop's panes, where they are (#599): ShopInfo_00 over a counter, ShopBtnList5_00 / ShopBtnList20_00 and ShopBG_00
 // at a merchant, ShopHorse_00 at a stable, and the list's selection box (BoxCursorTV) while one is up. The game makes
@@ -366,7 +369,10 @@ uint64_t framepace_period_ns(void) {
     int target = framepace_target();
     double fps = target > 0 ? target : FPS_CEILING, cap = vsync_cap();
     if (cap > 0 && fps > cap) fps = cap;
-    return (uint64_t)((1 + fg_count()) * 1e9 / on_refresh(fps) + 0.5);
+    int fg = fg_count();
+    double base = on_refresh(fps) / (1 + fg);
+    if (fg > 0 && g_settings.fg_base_fps > 0 && base > g_settings.fg_base_fps) base = g_settings.fg_base_fps;
+    return (uint64_t)(1e9 / base + 0.5);
 }
 
 // The frame loop's vsync wait: the present keeps the pace instead (1: skipped; 0: the game's own wait).

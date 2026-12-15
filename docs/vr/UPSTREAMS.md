@@ -8,7 +8,7 @@ least once a week while the upstreams release often. Update the "Last reviewed" 
 
 | Upstream | What it is to BOTW VR | Last reviewed |
 |---|---|---|
-| [Savage Wind](https://github.com/Revivedx/SavageWindRecomp) | the recomp this fork is built on (git remote `upstream`) | **0.7.0-beta.1** (tag `v0.7.0-beta.1`, 9e6b1d6, 2026-11-28), and **0.7.1** (tag `v0.7.1-beta.1`, 28ddccb, 2026-12-09), plus `test` to **3bdeeaa** (2026-12-14), reviewed 2026-12-14; **merged into `main` to 3bdeeaa on 2026-12-15** (branch `merge-sw-3bdeeaa`); `test` has moved on (c969683, 9 commits: code patches .pchtxt/.ips, not reviewed yet) |
+| [Savage Wind](https://github.com/Revivedx/SavageWindRecomp) | the recomp this fork is built on (git remote `upstream`) | **0.7.0-beta.1** (tag `v0.7.0-beta.1`, 9e6b1d6, 2026-11-28), and **0.7.1** (tag `v0.7.1-beta.1`, 28ddccb, 2026-12-09), plus `test` to **3bdeeaa** (2026-12-14), reviewed 2026-12-14; **merged into `main` to 3bdeeaa on 2026-12-15** (branch `merge-sw-3bdeeaa`), then to **5ea9bbe** the same day (12 more commits, branch `try-upstream-test`) |
 | [BetterVR](https://github.com/Crementif/BotW-BetterVR) | Cemu's Wii U VR mod; the reference for the VR behaviour ([BETTERVR-GAP.md](BETTERVR-GAP.md)) | **1.0.2** (07abe22, 2026-11-21), checked 2026-12-14 |
 | [SWMM+](https://github.com/Revivedx/SWMMPlus) | Savage Wind's mod manager (BNP, Wii U to Switch and 1.6.0 to 1.9.0 ports) | **v1.2.0** (2026-12-13), reviewed 2026-12-14, not integrated |
 
@@ -271,6 +271,15 @@ launch_flags_table.c, nvn/output_scale.c, nvn/vulkan/exec.c and the 14 `i18n/*.i
 | Simple buttons page (9843a3c), Controls page marks, motion aim tilt drift (d62450f), shrine sticks off the gyro (358de91) | **C** | hle/input.c and hle/motion.c again: the VR controllers must not be remapped or fought by them |
 | exec.c split: descriptor sets to exec_desc.c (09f6e40), guest memory to exec_memory.c (a1c9dc7) | **C** | refactors under the VR render code: the conflict in exec.c; rerun every mode of regress.py |
 | Ray tracing image lifetime (29442f9, #1686) | **B** | RT is off in VR; take it for the flat mode |
+
+**Done 2026-12-15, later:** `upstream/test` to 5ea9bbe (12 more commits: crashes on AMD, Intel and fast travel, shader
+precompiling without stutter, Steam Deck optimisations - render thread, dispatcher, game code generator -, code
+patches .pchtxt/.ips, settings search, Equip Set) merged, 9 conflicts: our VR flags beside `-DSW_RUNTIME`, the
+fnprof dispatch hook beside the dispatcher's tail calls, the VR instance and device creation with RADV's forced shading
+rate dropped and `scalar_block`, foveated rendering beside the cascade clears, the multiview program keys beside
+`lean`, Snapdragon GSR beside FSR 1's single sharpening, the live launcher's loop with the precompile timing, the VR
+page beside Search (the VR page's rows searchable on the start screen). The game code regenerated (clang crashed at
+-j32 on three generated files: memory; -j12 built them).
 
 **Done 2026-12-15 (the owner's OK):** `upstream/test` to 3bdeeaa merged (branch `merge-sw-3bdeeaa`, into `main`).
 The 25 conflicted files: BOTW VR's issue templates and README kept; settings and the 14 translations take both sides;
