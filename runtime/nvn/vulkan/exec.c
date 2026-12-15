@@ -12622,8 +12622,12 @@ static void exec_list(uint64_t handle, int depth) {
     if (depth == 0) { tex_gen[0]++; tex_gen[1]++; }
     if (lst_on < 0) lst_on = getenv("SAVAGEWIND_VK_LIST_STATS") != NULL;
     if (lst_on) lst_begin(depth);
+#ifdef SW_VR
     extern bool vr_sync_mode(void);
     const bool sync_mode = vr_sync_mode();   // (asked once a list, not for each of its commands)
+#else
+    const bool sync_mode = false;   // (a build without VR: no synchronous stereo; the flat build failed to link, 2026-12-15)
+#endif
     for (int guard = 0; guard < 10000000; guard++) {
         CmdRec *r = (CmdRec *)(uintptr_t)p;
         void *x = r->extra;
