@@ -130,7 +130,7 @@ What is not built yet, by size. A row with an ID is in [FEATURES.md](FEATURES.md
 |---|---|
 | K07 | Simple roomscale: checked by the AI 2026-12-14 (`test_vr_roomscale_wall.py`, in the suite: a step in the open followed, a step into a rock gives up and the view comes back over Link); left: a headset test |
 | C32, I06, O06, S12 | Validation only: Meta's Oculus runtime, gliding / climbing / swimming in a headset, Linux runtimes (SteamVR, Monado, WiVRn), the teleport |
-| V18, H10, U07, C35 | the AI check covers part (see their rows) |
+| V18, H10, U07 | the AI check covers part (see their rows) |
 
 ## Known test caveats
 

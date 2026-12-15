@@ -175,6 +175,7 @@ static void cmd_vr(int argc, char **argv, ControlReply *r) {
     control_field_int(r, "weapons_moved", (int64_t)vr_weapons_moved());
     control_field_int(r, "swing_hits", (int64_t)vr_swing_hits());
     { extern uint64_t vr_kept_turns(void); control_field_int(r, "kept_turns", (int64_t)vr_kept_turns()); }
+    { extern float vr_view_yaw(void); control_field_num(r, "view_yaw", vr_view_yaw() * 57.29578f); }
     { extern uint32_t vr_swings_ignored(void); control_field_int(r, "swings_ignored", (int64_t)vr_swings_ignored()); }
     { extern uint32_t vr_swing_attacks(void); control_field_int(r, "swing_attacks", (int64_t)vr_swing_attacks()); }
     { extern uint32_t vr_no_shake(void); control_field_int(r, "no_shake", (int64_t)vr_no_shake()); }

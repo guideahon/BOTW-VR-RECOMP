@@ -52,6 +52,7 @@ static struct {
     float turn;            // snap turning's turns so far (radians, +: to the left), on top of the game camera's heading
     float yaw_prev;        // the game camera's heading at the last camera (radians), and when (plat_now_ns)
     uint64_t yaw_prev_ns;
+    float view_yaw;        // the heading the view was last drawn with (the game camera's plus c.turn; `vr` view_yaw)
     uint64_t kept_turns;   // cameras whose own fast turn was kept off the view (the left trigger's recentre)
     float window_aspect;   // the window image's width / height
     float out[9];          // the last eye / at / up written
@@ -759,6 +760,7 @@ void vr_camera_lookat(float *f) {
             fabsf(remainderf(yaw_used - c.anchor_turn_yaw, 2 * VR_PI)) < 0.35f)   // (a cut, a lock-on snap: fresh)
             yaw_used = c.anchor_turn_yaw;
     }
+    c.view_yaw = yaw_used;
     double lp[3];
     c.fp_now = false;
     if (fp && control_cell_get(&control_cell_player_pos, lp)) {
@@ -1202,6 +1204,7 @@ float vr_climb_eye(void) { return c.climb_eye; }
 // vr_skel.c: the way the head looks in the game's world, flat (radians, the game's yaw: x = sin, z = cos), from the
 // last camera - first person only
 uint64_t vr_kept_turns(void) { return c.kept_turns; }
+float vr_view_yaw(void) { return c.view_yaw; }
 
 bool vr_view_heading(float *yaw) {
     pthread_mutex_lock(&lock);

@@ -127,6 +127,9 @@ CASES = [
     ('roomscale-wall', True, 'roomscale: Link follows a step in the open; a step into a rock gives up and the view comes '
      'back over him, not inside the rock (K07/K09; no bug yet, 2026-12-14)', [PY, 'tools/vr/test_vr_roomscale_wall.py',
                                                                             '--exe', '{exe}', '--save', '{save}', '--out', '{out}']),
+    ('quickmenu-view', True, 'a quick menu picked with the right stick and closed with the stick still pushed: the game\'s '
+     'camera turn kept from the view (C35; the turn came on closing, 2026-11-24)', [PY, 'tools/vr/test_vr_quickmenu_view.py',
+                                                                                 '--exe', '{exe}', '--save', '{save}', '--out', '{out}']),
     ('menu-text', True, 'menus\' and dialogues\' text on the virtual screen: the pause menu leaves the world, at least '
      '1280x720 and sharp (H09; no bug yet)', [PY, 'tools/vr/test_vr_text.py', '--exe', '{exe}', '--save', '{save}', '--out', '{out}']),
     ('bow-slowmo', True, 'drawing the bow in the air slows the game (R05; no bug yet)',

@@ -131,7 +131,7 @@ también en [BETTERVR-GAP.es.md](BETTERVR-GAP.es.md).
 |---|---|
 | K07 | Roomscale simple: verificado por la IA el 2026-12-14 (`test_vr_roomscale_wall.py`, en la suite: un paso en lo abierto lo sigue Link, un paso contra una roca se abandona y la vista vuelve sobre Link); falta: prueba en el visor |
 | C32, I06, O06, S12 | Sólo validación: runtime Oculus de Meta, planear / escalar / nadar en el visor, runtimes de Linux (SteamVR, Monado, WiVRn), el teletransporte |
-| V18, H10, U07, C35 | el control de IA cubre una parte (ver sus filas) |
+| V18, H10, U07 | el control de IA cubre una parte (ver sus filas) |
 
 ## Avisos sobre los tests
 

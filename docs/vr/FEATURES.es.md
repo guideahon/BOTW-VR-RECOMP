@@ -13,7 +13,7 @@ In English: [FEATURES.md](FEATURES.md).
   captura de la ventana del juego y el `savagewind.log` si podés.
 - **Origen**: BVR de BetterVR, Mod propio de este mod, SW de Savage Wind.
 
-Resumen: 205 features; implementadas 188, validadas por IA 175, validadas por humano 4, fallando en el visor 1.
+Resumen: 205 features; implementadas 188, validadas por IA 176, validadas por humano 4, fallando en el visor 1.
 
 ## V. Visor e imagen
 
@@ -117,7 +117,7 @@ Resumen: 205 features; implementadas 188, validadas por IA 175, validadas por hu
 | C32 | Corregir la rotación de los controles (runtime Oculus de Meta) | BVR | ✅ | 🟡 | ⬜ | Opciones > VR > Corregir la rotación de los controles: Automático la activa con el runtime Oculus |
 | C33 | Sin sacudida de cabeza cuando no hay nada para sacar | BVR | ✅ | ✅ | ⬜ | Sin arco, el grip derecho o el gatillo no hacen que Link sacuda la cabeza |
 | C34 | Escaleras: subir y bajar mire donde mire. En una escalera real (Tierras altas Gerudo, test_vr_ladder_real.py) el juego sube con adelante mire donde mire la cabeza (0, 90, -90, 180 grados); el giro del stick de BetterVR frenaba la subida mirando 90 grados al costado y está apagado desde 2026-12-12 (SAVAGEWIND_VR_LADDER=1: encendido) | BVR | ✅ | ✅ | ⬜ | En una escalera, mirar a un costado y empujar adelante: Link sube |
-| C35 | Un menú rápido no gira la vista (el stick derecho elige en él) | Mod | ✅ | 🟡 | ✅ | Mantener el menú de runas o armas, mover el stick derecho a los costados, soltar: la vista mira adonde miraba |
+| C35 | Un menú rápido no gira la vista (el stick derecho elige en él; test_vr_quickmenu_view.py: el menú de armas elegido con el stick, cerrado con el stick empujado, la vista donde estaba) | Mod | ✅ | ✅ | ✅ | Mantener el menú de runas o armas, mover el stick derecho a los costados, soltar: la vista mira adonde miraba |
 | C36 | Escalando (esquema Quest): A sigue siendo A (tomar una manzana), B suelta | Mod | ✅ | ✅ | ⬜ | Colgado de un árbol con una manzana cerca: A la toma, Link no se cae |
 
 ## G. Gestos y lugares del cuerpo
