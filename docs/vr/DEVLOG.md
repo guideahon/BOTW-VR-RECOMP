@@ -5,6 +5,25 @@
 What was done, how it was tested and what is left, newest first. Settings and tests: [../VR.md](../VR.md); reverse
 engineering: [re-notes.md](re-notes.md); the state of every feature: [FEATURES.md](FEATURES.md).
 
+## 2026-12-14 (three more AI checks: roomscale at a rock, the quick menu's view, the paraglider)
+
+- **Roomscale against a rock (K07)**: `tools/vr/test_vr_roomscale_wall.py` (written 2026-12-12, run now): a 50 cm step
+  in the open moves Link 0.53 m; a 60 cm step into the rock ahead of the Great Plateau's start moves him 0 m, roomscale
+  gives up ("Link could not reach the head") and the eye comes back to 0.18 m from his head. Roomscale off (negative
+  control): 3 of 4 checks fail. In the suite (`roomscale-wall`). The tests' boot now retries a reply the game cut off
+  (it raised and left the game running: `test_vr_game.launch` does not give it a process group, so `stop_game` now
+  kills the process alone when the group kill fails).
+- **A quick menu keeps the view (C35)**: `vr` gives `view_yaw` (the heading the view is drawn with).
+  `tools/vr/test_vr_quickmenu_view.py` opens the weapons' menu (the grip over the right shoulder), picks with the right
+  stick and lets go of the grip with the stick still pushed, as a player picks: the game turns its camera 178 degrees
+  and the view keeps 0. With `SAVAGEWIND_VR_KEEP_VIEW=0` the view ends 27 degrees off (negative control; letting go of
+  the stick first did not show the bug, so that order is the test's). The same push with no menu turns the view 112
+  degrees (positive control). In the suite (`quickmenu-view`).
+- **The paraglider (I06)**: `tools/vr/test_vr_glide.py` at Zora's Domain, 40 m up: the Quest layout's jump (the right
+  stick up) opens it (flags 1 << 15), 3.1 m/s down, the left stick steers him 15 m in 2 s, the eye 0.28 m from his head.
+  No jump: he lands and the test fails. `play_water.py` pressed B (the cancel), which is why its glider did not always
+  open. In the suite (`glide`).
+
 ## 2026-12-12 (the translating thread +5%; Multiview the default; the eyes' depth in Multiview; foveated rendering; photo mode)
 
 - **Ladders on a real ladder (C34)**: the map's placement (Map/MainField/*_Dynamic.smubin, read with the save

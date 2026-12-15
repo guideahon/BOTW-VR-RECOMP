@@ -7,6 +7,24 @@ en [../VR.md](../VR.md) (variables, tests) y la ingeniería inversa en [re-notes
 probar con el visor puesto, en [CHECKLIST.es.md](CHECKLIST.es.md); el estado de cada feature, en
 [FEATURES.es.md](FEATURES.es.md).
 
+## 2026-12-14 (tres verificaciones más por IA: roomscale contra una roca, la vista con el menú rápido, el planeador)
+
+- **Roomscale contra una roca (K07)**: `tools/vr/test_vr_roomscale_wall.py` (escrito el 2026-12-12, corrido ahora): un
+  paso de 50 cm en lo abierto mueve a Link 0,53 m; un paso de 60 cm contra la roca delante del comienzo de la Meseta lo
+  mueve 0 m, el roomscale se rinde y el ojo vuelve a 0,18 m de su cabeza. Con roomscale apagado (control negativo)
+  fallan 3 de 4 chequeos. En la suite (`roomscale-wall`). El arranque de los tests ahora reintenta una respuesta cortada
+  (antes fallaba y dejaba el juego corriendo: `stop_game` ahora mata el proceso solo si falla matar el grupo).
+- **Un menú rápido no gira la vista (C35)**: `vr` da `view_yaw` (el rumbo con que se dibuja la vista).
+  `tools/vr/test_vr_quickmenu_view.py` abre el menú de armas (el grip sobre el hombro derecho), elige con el stick
+  derecho y suelta el grip con el stick todavía empujado, como elige un jugador: el juego gira su cámara 178 grados y
+  la vista se queda en 0. Con `SAVAGEWIND_VR_KEEP_VIEW=0` la vista termina 27 grados corrida (control negativo; soltar
+  primero el stick no mostraba el bug). El mismo empuje sin menú gira la vista 112 grados (control positivo). En la
+  suite (`quickmenu-view`).
+- **El planeador (I06)**: `tools/vr/test_vr_glide.py` en el Dominio Zora, 40 m arriba: el salto del esquema Quest (stick
+  derecho arriba) lo abre (flags 1 << 15), baja a 3,1 m/s, el stick izquierdo lo lleva 15 m en 2 s, el ojo a 0,28 m de
+  su cabeza. Sin salto aterriza y el test falla. `play_water.py` apretaba B (cancelar): por eso su planeador no siempre
+  abría. En la suite (`glide`).
+
 ## 2026-12-12 (el hilo que traduce +5%; Multiview por defecto; la profundidad de los ojos en Multiview; renderizado foveado; modo foto)
 
 - **Escaleras sobre una escalera real (C34)**: la colocación del mapa (Map/MainField/*_Dynamic.smubin, leída con el
