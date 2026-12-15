@@ -8,9 +8,9 @@ least once a week while the upstreams release often. Update the "Last reviewed" 
 
 | Upstream | What it is to BOTW VR | Last reviewed |
 |---|---|---|
-| [Savage Wind](https://github.com/Revivedx/SavageWindRecomp) | the recomp this fork is built on (git remote `upstream`) | **0.7.0-beta.1** (tag `v0.7.0-beta.1`, 9e6b1d6, 2026-11-28), plus `test` to 6a26579 (2026-11-30), reviewed 2026-11-30; Beta 1 merged on branch `merge-beta1`, **not on `main` yet** |
-| [BetterVR](https://github.com/Crementif/BotW-BetterVR) | Cemu's Wii U VR mod; the reference for the VR behaviour ([BETTERVR-GAP.md](BETTERVR-GAP.md)) | **1.0.2** (07abe22, 2026-11-21), checked 2026-11-30 |
-| [SWMM+](https://github.com/Revivedx/SWMMPlus) | Savage Wind's mod manager (BNP, Wii U to Switch and 1.6.0 to 1.9.0 ports) | **v1.0.3** (1f9be6f, 2026-11-29), not integrated |
+| [Savage Wind](https://github.com/Revivedx/SavageWindRecomp) | the recomp this fork is built on (git remote `upstream`) | **0.7.0-beta.1** (tag `v0.7.0-beta.1`, 9e6b1d6, 2026-11-28), and **0.7.1** (tag `v0.7.1-beta.1`, 28ddccb, 2026-12-09), plus `test` to **3bdeeaa** (2026-12-14), reviewed 2026-12-14; `test` to 1a7f10e merged on branch `merge-beta1`, **not on `main` yet** |
+| [BetterVR](https://github.com/Crementif/BotW-BetterVR) | Cemu's Wii U VR mod; the reference for the VR behaviour ([BETTERVR-GAP.md](BETTERVR-GAP.md)) | **1.0.2** (07abe22, 2026-11-21), checked 2026-12-14 |
+| [SWMM+](https://github.com/Revivedx/SWMMPlus) | Savage Wind's mod manager (BNP, Wii U to Switch and 1.6.0 to 1.9.0 ports) | **v1.2.0** (2026-12-13), reviewed 2026-12-14, not integrated |
 
 ## How to check
 
@@ -238,11 +238,50 @@ tag, if Savage Wind cuts a Beta 2 soon) into `merge-beta1` before that branch go
 release on Beta 1 does not ship known Beta 1 bugs; in the same branch, keep the update channel away from Savage
 Wind's nightly. Then the steps of the Beta 1 plan (builds on three platforms, regress.py, a route in the Quest 3).
 
+## Savage Wind test after the 2026-12-10 merge (to 3bdeeaa, 2026-12-14), triage
+
+Source: `git log 1a7f10e..upstream/test` (34 commits, 2026-12-10/14, 201 files, about +39,000 lines), reviewed
+2026-12-14. Savage Wind cut **0.7.1 (`v0.7.1-beta.1`, 2026-12-09)** on its `main`; its changes are already in
+`merge-beta1` through `test` (1a7f10e), only the two FAQ commits on `main` are not. No new tag since; the rolling
+`nightly` is 0.7.1-beta.1-nightly.202612141149 (the local `nightly` tag is stale: `git fetch` refuses to move it, harmless).
+A trial merge of `upstream/test` into `merge-beta1` (throwaway worktree under build/vr, removed) gives **24 files with
+conflicts**: README.md, docs/third-party.md, the two issue templates, runtime/main.c, settings.c, fnprof.c,
+launch_flags_table.c, nvn/output_scale.c, nvn/vulkan/exec.c and the 14 `i18n/*.inc`.
+
+| Item | Class | Note for VR |
+|---|---|---|
+| Event and dialogue frame drops: the CPU no longer waits for exposure reads (29442f9, #1595) | **A, first** | a drop when a dialogue opens or the camera turns is worst in a headset; check the VR eye passes do not read exposure on their own |
+| Hard drives: no stop while a file is read, game code read ahead at start (29442f9, #1580) | **A** | stutters in VR |
+| Intel: the pipeline cache is never copied while a pipeline is made, setup retries (358de91, #1502); footprints no longer black (f321846) | **A** | |
+| Shrines with an HD pack no longer load forever (3bdeeaa, SWMMPlus #16); a mod's pack entry left behind no longer crashes the start (d33d94c, SWMMPlus #20) | **A** | |
+| Setup: lists damaged and extra files (29442f9), takes the game from a NUP file (238b029), Place for the game files on another disk with links in extracted/ (81022c3, e61fad0) | **A** | the game folder now comes from `rt_game_dir`: every VR path that builds "extracted" itself must use it too (grep runtime/vr, tools/vr, the AppImage scripts); check SWMM+ still finds BOTW VR's install through the links |
+| Gameplay > Skip fast travel animation (9843a3c, #1263) | **A** | a comfort win in VR (no long fade in the headset); check the VR loading view |
+| No Master Mode regeneration, Bloom strength 0-200 %, Master Mode emblem with its HUD option, quick replace fixes, game options set in F1 survive a load (#1652) | **A** | Bloom strength: lower bloom may read better per eye; game-side otherwise |
+| Achievement notices show with no overlay open (d8b4cff) | **A** | the notice must reach the VR HUD panel |
+| FSR 3 pyramids in 32-bit floats (d3d8dbf), FSR keeps its context for a smaller scene (092208e) | **A** | upscalers in VR are still a C per eye; harmless fixes |
+| Windows: controllers without DirectInput (04550f4) | **A** | |
+| Issue forms send enhancement requests to Discussions (ca8e8e6) | **A** (idea) | conflicts in our issue templates: keep BOTW VR's, copy the idea with our wording |
+| Pipeline seed records for MoltenVK and Mali (9492b3e) | **A** | check the stereo/multiview variants are seeded the same way |
+| **Mirrored world** (57e2900, #1459): the finished scene flipped after TAA/upscalers/FG, sticks, motion and stereo sound swapped | **B, harmful** | flipping each eye's picture swaps the parallax (the world goes inside out) and fights the head pose and the VR controllers. Must not be offered in VR (hide the row, force off, like ray tracing) |
+| Tilink Beats radio (f81fc13, experimental, Windows media session) | **B** | off by default; VR-neutral, not worth testing |
+| 32:9 window presets, TAA/FSR3/DLSS/XeSS world camera at 32:9 (3bdeeaa, #1244), 16:10/4:3 flicker, wide windows' speech bubbles, HUD at edges shops, Windows monitor HDR profile, Steam Deck driver calls | **B** | flat window shapes; check the TAA camera change does not touch VR's per-eye TAA (`fg`/TAA right eye post images 39-46) |
+| Sharper text: layout text captures at the window's resolution (eedd053, 358de91) | **C** | in VR the scale must follow the HUD panel's size, not the flat window's height (RS_MAP's scale) |
+| Code mods: `exefs/subsdk*` modules translated and hooked into the game (d33d94c), `SAVAGEWIND_NO_CODE_MODS` | **C** | a code mod can hook the same sites as the VR code; consider forcing it off in VR or a warning on the Mods page; the regression suite should run with it off |
+| Draw distance: room for every placed object, Savage at 1.5x (3bdeeaa, #1556) | **C** | costs CPU/GPU twice in Stereo; measure with regress.py, VR Performance mode may need its own factor |
+| Simple buttons page (9843a3c), Controls page marks, motion aim tilt drift (d62450f), shrine sticks off the gyro (358de91) | **C** | hle/input.c and hle/motion.c again: the VR controllers must not be remapped or fought by them |
+| exec.c split: descriptor sets to exec_desc.c (09f6e40), guest memory to exec_memory.c (a1c9dc7) | **C** | refactors under the VR render code: the conflict in exec.c; rerun every mode of regress.py |
+| Ray tracing image lifetime (29442f9, #1686) | **B** | RT is off in VR; take it for the flat mode |
+
+**Recommendation (waiting for the owner's OK):** merge `upstream/test` (3bdeeaa) into `merge-beta1` before it goes to
+`main`: the frame drop, hard drive and Intel fixes matter in VR. In the same branch: hide and force off Mirrored world in
+VR, scale the sharper text captures to the VR panel, decide on code mods in VR, and move any VR "extracted" path to
+`rt_game_dir`. Then builds on three platforms and tools/vr/regress.py in every mode.
+
 ## BetterVR
 
 Last reviewed: 1.0.2 (07abe22, 2026-11-21). What is ported and what is still missing is kept in
 [BETTERVR-GAP.md](BETTERVR-GAP.md) and the BVR rows of [FEATURES.md](FEATURES.md); this page only records the version.
-Nothing newer than 1.0.2 on 2026-11-30 (latest commit 07abe22); no candidate rows for BETTERVR-GAP.md.
+Nothing newer than 1.0.2 on 2026-11-30 nor on 2026-12-14 (latest commit still 07abe22); no candidate rows for BETTERVR-GAP.md.
 
 ## SWMM+
 
@@ -254,3 +293,16 @@ on the VR panel). Not integrated: Savage Wind's Configuration installs it from B
 once Beta 1 is merged: that it finds BOTW VR's folder and binary, that the mods it deploys load in VR, and which mods
 are known to break VR (camera, HUD and player model mods). Its issues are where mod bugs go; BOTW VR's own issues get
 VR bugs only.
+
+Reviewed 2026-12-14 up to **v1.2.0** (2026-12-13):
+
+| Version | What | Class | Note for VR |
+|---|---|---|---|
+| v1.0.4 | keeps Savage Wind's button icons over a mod's; updates itself | **C** | the button icons are drawn on the VR HUD panel too |
+| v1.0.5 | LUTs page; **game data folder in Settings** (finds a portable AppImage's `.AppImage.home`); notice for mods with code patches | **A** (folder) | the folder setting is how SWMM+ can find BOTW VR's data: check it with BOTW VR's AppImage (its own home name) |
+| v1.1.0 | SWMM 0.2.6's Wii U converter (models, animations, sounds, Havok, effects...); LUT folders, own LUTs; load order numbers shared with the Configuration | **C** | converted models and physics are where VR bodies/hands may break: in the "Mods in VR" note |
+| v1.1.1 | no temp leftovers, faster texture conversion, `swmm controllers` (button UI mods), clashes view, modpacks, **crash helper** (reads the game's log), save backups, compatibility page | **C** | the crash helper reads Savage Wind's log name and path: check it for BOTW VR's |
+| v1.1.2 | 1.6.0 mods' effect and sound link tables brought to 1.9.0 (Navi crash, #17) | **A** | fewer start crashes with mods; nothing to change here |
+| v1.1.3 | uninstalling no longer closes SWMM+ | **B** | SWMM+ only |
+| v1.1.4 | **mods with code** (`exefs/subsdk9`, needs Savage Wind's code mods, d33d94c); fix for the size table entry crash (#20) | **C** | see the code mods row above: a code mod in VR is untested and may hook VR's sites |
+| v1.2.0 | Character editor: own hero, seven races, custom hair models, as a mod | **C** | changes the player's model: in VR the body/hands and first-person hiding (head, hair) must be checked; list it under mods that may break VR |
