@@ -48,9 +48,8 @@ try:
     # the glider: high up, jump, X again in the air
     g.cmd('teleport', '%.1f' % p0['x'], '%.1f' % (p0['y'] + 40), '%.1f' % p0['z'], ok=False, timeout=60)
     time.sleep(0.8)
-    B = '/user/hand/right/input/b/click'
-    for i in range(3):
-        r('button %s 1' % B); time.sleep(0.15); r('button %s 0' % B); time.sleep(0.5)
+    for i in range(3):   # (the Quest layout's jump: the right stick up; B is the cancel)
+        r('stick right 0 1'); time.sleep(0.2); r('stick right 0 0'); time.sleep(0.5)
     f = flags(); print('in the air flags %x' % f, flush=True)
     r('shot 3_air'); r('xshot 3_aireye')
     v = vr(); print('air eye_height', v.get('eye_height'), flush=True)

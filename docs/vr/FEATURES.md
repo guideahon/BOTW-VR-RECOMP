@@ -13,7 +13,7 @@ En español: [FEATURES.es.md](FEATURES.es.md).
   the game window and `savagewind.log` if you can.
 - **Origin**: BVR from BetterVR, Mod this mod's own, SW Savage Wind's.
 
-Summary: 205 features; implemented 188, AI validated 176, human validated 4, failing in the headset 1.
+Summary: 205 features; implemented 188, AI validated 177, human validated 4, failing in the headset 1.
 
 ## V. Headset and picture
 
@@ -189,7 +189,7 @@ Summary: 205 features; implemented 188, AI validated 176, human validated 4, fai
 | I03 | What you carry drawn in your hand(s) (test_vr_throw.py) | BVR | ✅ | ✅ | ⬜ | Carrying: small things in the right hand, big ones between the hands, scaled down |
 | I04 | The item windows: a chest's item, a new item, the inventory's description | Mod | ✅ | ✅ | ✅ | Open a chest; open the inventory: the boxes at the game's size and place |
 | I05 | Riding a horse (test_vr_ride_swim.py) | SW | ✅ | ✅ | ⬜ | Mount and ride: the view follows |
-| I06 | Gliding, climbing, swimming (climbing: test_vr_climb.py; swimming: test_vr_ride_swim.py; the paraglider not opened by the test yet) | SW | ✅ | 🟡 | ⬜ | Try each |
+| I06 | Gliding, climbing, swimming (climbing: test_vr_climb.py; swimming: test_vr_ride_swim.py; gliding: test_vr_glide.py, the jump in the air (the right stick up) opens it, ~3 m/s down, the stick steers, the eye in his head) | SW | ✅ | ✅ | ⬜ | Try each |
 | I07 | Cooking, talking, shopping | SW | ✅ | ⬜ | ⬜ | Cook at a pot, buy at a shop |
 | I08 | Soothing the horse: on horseback with nothing in hand, the right trigger (BetterVR 1.0.2) | BVR | ✅ | ✅ | ⬜ | Ride with no weapon out and pull the right trigger: the horse calms down, no weapon is drawn; with a weapon out it attacks |
 | I09 | Petting the horse: an empty hand patting low ahead (its neck) | Mod | ✅ | ✅ | ⬜ | Riding, pat the air low in front of you: Link pets the horse |
