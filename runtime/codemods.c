@@ -129,6 +129,15 @@ static void add_module(const char *mod, const char *nso, uint64_t *base, uint64_
     m->m = &t->modules[0];
     LOG("[codemods] %s: %s at %llx-%llx, %llu functions\n", mod, strrchr(nso, '/') + 1, (unsigned long long)*base,
         (unsigned long long)(*base + size), (unsigned long long)*m->m->count);
+#ifdef SW_VR
+    {   // (BOTW VR) a code mod can hook the functions the VR code reads or hooks (the camera, the player, the HUD)
+        extern bool vr_enabled(void);
+        static bool said;
+        if (vr_enabled() && !said)
+            said = true, LOG("[codemods] VR: code mods run as in flat play; if the view, the hands or the HUD go wrong, "
+                             "try without them (SAVAGEWIND_NO_CODE_MODS=1, or the mod off in SWMM+ / the Mods tab)\n");
+    }
+#endif
     *base += size;
 }
 

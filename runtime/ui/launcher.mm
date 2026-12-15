@@ -400,7 +400,7 @@ static void live_start_game(const char *root) {
     unsetenv("SAVAGEWIND_LIVE");
     char exe[4096];
     if (plat_exe_path(exe, sizeof exe)) {
-        const char *av[] = {exe, "--play", root && *root ? root : "extracted", NULL};
+        const char *av[] = {exe, "--play", root && *root ? root : rt_game_dir(), NULL};
         // (its own log, fresh: savagewind.log as when the game is started alone; SAVAGEWIND_LIVE_GAME_LOG: its output
         // to that file, for a run without one - a source build's, a test's)
         std::string append = getenv("SAVAGEWIND_LOG_APPEND") ? getenv("SAVAGEWIND_LOG_APPEND") : "";
@@ -431,7 +431,7 @@ static void live_hand_over(const char *root) {
     setenv("SAVAGEWIND_VR", "0", 1);
     setenv("SAVAGEWIND_LIVE", "1", 1);
     setenv("SAVAGEWIND_LIVE_START", "1", 1);
-    char *av[] = {exe, (char *)"--config", (char *)(root && *root ? root : "extracted"), NULL};
+    char *av[] = {exe, (char *)"--config", (char *)(root && *root ? root : rt_game_dir()), NULL};
     fprintf(stderr, "[launcher] PLAY: the game in a process of its own, Savage Wind Configuration kept open\n");
     plat_exec(av);
     fprintf(stderr, "[launcher] could not restart as the configuration kept open; the game starts here\n");

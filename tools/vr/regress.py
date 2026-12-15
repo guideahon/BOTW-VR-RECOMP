@@ -189,6 +189,8 @@ def main():
     env['SAVAGEWIND_TEST_EXE'] = os.path.abspath(a.exe)   # (the tests without --exe: test_vr_game.py EXE)
     # (no sound: with a headset connected the default output is WiVRn's, and the game waited on it at boot, 2026-11-28)
     env.setdefault('SDL_AUDIO_DRIVER', 'dummy')
+    # (Savage Wind 0.7.2 runs code mods, exefs/subsdk*, from the mods folder: the suite checks BOTW VR, not a mod)
+    env.setdefault('SAVAGEWIND_NO_CODE_MODS', '1')
     os.makedirs(a.out, exist_ok=True)
     # (another game or a headset session on this PC shares the GPU: the fps floors mean nothing then - a run made while
     # the game was being played measured half the speed, 2026-11-26)
