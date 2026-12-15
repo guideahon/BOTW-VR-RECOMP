@@ -7,6 +7,35 @@ en [../VR.md](../VR.md) (variables, tests) y la ingeniería inversa en [re-notes
 probar con el visor puesto, en [CHECKLIST.es.md](CHECKLIST.es.md); el estado de cada feature, en
 [FEATURES.es.md](FEATURES.es.md).
 
+## 2026-12-15 (rama test de Savage Wind hasta 3bdeeaa integrada; la sombra de B08 no tenía cabeza)
+
+- **Merge**: `upstream/test` de Savage Wind hasta 3bdeeaa (0.7.2: arreglos de tirones en diálogos y en discos rígidos,
+  Mundo espejado, mods de código, `rt_game_dir`, la compuerta de pipelines `cache_gate`, avisos de logros sin overlay,
+  más distancia de dibujo en Savage), 24 archivos en conflicto, resueltos en `merge-sw-3bdeeaa`. Las imágenes de post
+  de VR siguen en 38-50 y las del espejo pasaron a 51-57; la imagen 5 de la generación de cuadros es de VR, la 6/7 del
+  espejo. Compila VR y plano (`vr_sync_mode` protegido con SW_VR).
+- **Mundo espejado apagado en VR**: `rt_mirror()` da falso en VR sin importar el ajuste (cada ojo espejado invierte el
+  paralaje y se pelea con la pose de la cabeza y las manos); la fila no aparece en Opciones dentro del visor. Test
+  `tools/vr/test_vr_mirror_off.py` (caso `mirror-off`): cada ojo antes y después de `set mirrored_world 1` se parece a
+  sí mismo y no a sí mismo espejado (correlación). Los mods de código (`exefs/subsdk*`) cargan en VR con una nota en el
+  log; la suite corre con `SAVAGEWIND_NO_CODE_MODS=1`.
+- **La suite sobre el merge**: 45 de 47. `depth-multiview` pasó al repetirlo (su referencia Stereo dio 24% y después
+  7,8%, ya conocido). `head-shadow` falló dos veces y, mirado de cerca, pasaba por casualidad: **la sombra de B08 no
+  tenía cabeza**, también en main. Los interruptores de la forma en +0x30 y +0x33 se habían tomado por los de las dos
+  vistas; de a uno, +0x33 solo deja la sombra sin cabeza y +0x30 solo conserva la cabeza en la sombra pero deja el
+  contorno de la cabeza bajo el ojo con los colores de la túnica (con +0x33 va una pasada de profundidad de la
+  cámara). Quedan los dos en cero (nada bajo el ojo) y B08 figura en parte en FEATURES;
+  `SAVAGEWIND_VR_HEAD_SWITCHES 1|2|3` los elige para comparar y `SAVAGEWIND_VR_TRACE_HEAD` registra las formas
+  ocultas (entre ellas las bolsas del cinturón de Link, de un modelo `_Extra_`: a revisar).
+- **head-shadow reescrito**: el clima fijo en despejado (en un arranque una nube tapó el sol y no hubo sombra), la
+  parte más alta de la sombra medida sobre la imagen difuminada (mostrada 125-144, aplastada 207-270, con el
+  interruptor de la sombra conservado 154-161: `--switches 1` es el control positivo de esa medida), la cabeza no
+  dibujada bajo el ojo como antes; la cabeza de la sombra se informa y se exige solo con `--want-shadow`. El contorno
+  que deja +0x30 solo bajo el ojo se vio en las capturas: entre arranques la pose de reposo de Link y la luz cambian más
+  que él, así que ninguna medida lo detectó de forma fiable. El cambio en vivo `vr head` no cambia nada en pantalla (a revisar).
+- **Queda**: la sombra de B08 (una pasada que dibuje solo la sombra, o las opciones de vista de BetterVR en +0x58
+  junto con +0x30); builds de Windows y Steam Frame del merge; prueba con el visor.
+
 ## 2026-12-14 (tres verificaciones más por IA: roomscale contra una roca, la vista con el menú rápido, el planeador)
 
 - **Roomscale contra una roca (K07)**: `tools/vr/test_vr_roomscale_wall.py` (escrito el 2026-12-12, corrido ahora): un
