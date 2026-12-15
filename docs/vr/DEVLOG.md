@@ -26,8 +26,10 @@ engineering: [re-notes.md](re-notes.md); the state of every feature: [FEATURES.m
   and none of the horse's controls apply. `test_vr_gestures` (188 checks; without the change 2 fail). The view on a
   seal follows Link's head as everywhere. Not seen in the game: sand seals are placed by the game's automatic
   placement, never at one place a test can go to.
-- **Left**: objects on constraints (doors, sliding blocks: BetterVR skips them by a Magnesis manager flag not found
-  here yet); the headset.
+- **Objects that do not turn** (a door, a sliding block: BetterVR skips them by a Magnesis manager flag not found
+  here): the spin gives up on an object that comes no nearer a turn of over 20 degrees asked of it for 0.6 s, until the
+  next grab (suite `magnesis-spin-stuck`: `SAVAGEWIND_VR_SPIN_DRY=1` asks for the turn and writes nothing).
+- **Left**: the headset.
 
 ## 2026-12-15, later (B08 fixed: the head's shadow kept through the materials' view options)
 

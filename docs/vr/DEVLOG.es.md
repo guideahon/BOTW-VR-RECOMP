@@ -28,8 +28,11 @@ probar con el visor puesto, en [CHECKLIST.es.md](CHECKLIST.es.md); el estado de 
   foca como montar ahí), y no se aplica ningún control del caballo. `test_vr_gestures` (188 comprobaciones; sin el
   cambio fallan 2). La vista sobre la foca sigue la cabeza de Link como en todos lados. No se vio en el juego: las
   focas las pone la ubicación automática del juego, nunca en un lugar fijo al que un test pueda ir.
-- **Queda**: objetos con restricciones (puertas, bloques que se deslizan: BetterVR los saltea por un flag del gestor
-  de Magnesis que acá todavía no encontré); el visor.
+- **Objetos que no giran** (una puerta, un bloque que se desliza: BetterVR los saltea por un flag del gestor de
+  Magnesis que acá no encontré): el giro se rinde con un objeto que no se acerca a un giro de más de 20 grados pedido
+  durante 0,6 s, hasta el próximo agarre (caso `magnesis-spin-stuck`: `SAVAGEWIND_VR_SPIN_DRY=1` pide el giro y no
+  escribe nada).
+- **Queda**: el visor.
 
 ## 2026-12-15, más tarde (B08 arreglado: la sombra conserva la cabeza con las opciones de vista de los materiales)
 

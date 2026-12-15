@@ -75,6 +75,9 @@ CASES = [
     ('magnesis-spin', True, 'Magnesis: the wrist turns the held object (U08; no bug yet): an iron box follows the hand\'s '
      'turn with the grip held and stays as left once it is let go (the game puts it back at a quarter turn)',
      [PY, 'tools/vr/test_vr_magnesis_spin.py', '--exe', '{exe}', '--save', '{save}', '--out', '{out}']),
+    ('magnesis-spin-stuck', True, 'Magnesis\'s spin on an object that does not turn (a door, a sliding block: BetterVR leaves '
+     'them alone) gives up within a second instead of pushing on (2026-12-15)',
+     [PY, 'tools/vr/test_vr_magnesis_spin.py', '--exe', '{exe}', '--save', '{save}', '--out', '{out}', '--stuck']),
     ('head-shadow-multiview', True, 'B08 in Multiview: the head out of both eyes\' one pass, its shadow kept (2026-12-15)',
      [PY, 'tools/vr/test_vr_head_shadow.py', '--exe', '{exe}', '--save', '{save}', '--out', '{out}', '--mode', 'multiview']),
     ('through-walls', True, 'third person, Camera through walls: the game\'s camera pulled in by a rock behind Link is put '
