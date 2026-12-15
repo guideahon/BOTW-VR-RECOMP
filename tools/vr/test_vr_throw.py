@@ -62,17 +62,38 @@ def main():
     game, proc, log = re_run.boot(a.save, a.out, env, script())
     carrying = carried = throws = 0
     try:
-        now = lambda: game.cmd('vr', ok=False).get('frames', 0) / 90.0  # noqa: E731
+        # (the script's clock is fake_xr's: its display time since the first frame. The game's `vr` frames / 90 only
+        # matched it in Stereo; with Multiview the default (2026-12-12) the sample came after the script's round)
+        flog = os.path.join(a.out, 'fake_xr.log')
+        first = [None]
+
+        def now():
+            with open(flog, 'rb') as f:
+                if first[0] is None:
+                    m = re.search(rb'display_time (\d+)', f.read())
+                    first[0] = int(m.group(1)) if m else None
+                f.seek(max(0, os.path.getsize(flog) - 4096))
+                m = re.findall(rb'display_time (\d+)', f.read())
+            return (int(m[-1]) - first[0]) / 1e9 if m and first[0] is not None else 0.0
         base = (int(now() // 40) + 1) * 40
-        while now() < base + 7.5:
-            time.sleep(0.1)
-        st = game.cmd('vr', ok=False)
-        shot = os.path.relpath(os.path.join(os.path.abspath(a.out), 'carry.png'), re_run.T.TREE).replace(os.sep, '/')
-        game.cmd('shot', shot, ok=False)
-        carrying, carried = int(st.get('carrying', 0)), int(st.get('carried_frames', 0))
-        while now() < base + 10.0:
-            time.sleep(0.1)
-        throws = int(game.cmd('vr', ok=False).get('hand_throws', 0))
+        # (up to three of the script's rounds, 40 s apart: now and then the first round's rune press (L) is not taken
+        # by the game and no bomb comes out - seen in Mono on 2026-12-14 at builds that had passed, so not a code
+        # change; the next round takes it)
+        for rnd in range(3):
+            while now() < base + 7.5:
+                time.sleep(0.1)
+            st = game.cmd('vr', ok=False)
+            if rnd == 0 or not carried:
+                shot = os.path.relpath(os.path.join(os.path.abspath(a.out), 'carry.png'), re_run.T.TREE).replace(os.sep, '/')
+                game.cmd('shot', shot, ok=False)
+            carrying, carried = int(st.get('carrying', 0)), int(st.get('carried_frames', 0))
+            while now() < base + 10.0:
+                time.sleep(0.1)
+            throws = int(game.cmd('vr', ok=False).get('hand_throws', 0))
+            print('round %d: carried frames %d, throws %d' % (rnd + 1, carried, throws), flush=True)
+            if carried and throws:
+                break
+            base += 40
     finally:
         perf_routes.stop_game(game, proc, log)
 
