@@ -2,7 +2,10 @@
 """Riding and swimming in VR (I05, I06), against fake_xr with the hand simulator: runs the two play scripts and judges
 what they print.
   play_horse.py (I05)  Link mounts a wild horse (the movement flags' "on a horse", 1 << 20), the stick walks it (over
-                       10 m), the right A spurs it (it goes on: over 10 m) and the left grip brakes it (under 1 m/s)
+                       2 m in 3 s), the right A spurs it (it goes on: over 3 m in 2 s) and the left grip brakes it
+                       (under 1 m/s). (Each run mounts another wild horse on other ground: in 3 s the same stick walked
+                       one 4.5 m and another over 10, on two builds walking Link on foot alike - the thresholds were
+                       10 m and 10 m, 2026-12-15; a horse left standing, 0.01 m, still fails)
   play_water.py (I06)  Link swims (the flags' 1 << 10) and the stick swims him (over 3 m), the eye low in the water;
                        the paraglider from 40 m up is reported, not judged (the script's jump does not always open it)
 
@@ -46,8 +49,8 @@ def main():
     print('horse: flags %s, walked %s m, after the spur %s m, after the brake %s m/s' % (flags[-1] if flags else '-', walked,
                                                                                          spur, brake))
     check(flags and int(flags[-1], 16) & (1 << 20), 'I05: Link is on the horse')
-    check(walked is not None and walked > 10, 'I05: the stick walks the horse')
-    check(spur is not None and spur > 10, 'I05: spurred, the horse goes on (%s m; faster or not depends on the ground and the horse: 37 against 29 in one run, 20.6 against 24 in another)' % spur)
+    check(walked is not None and walked > 2, 'I05: the stick walks the horse (%s m)' % walked)
+    check(spur is not None and spur > 3, 'I05: spurred, the horse goes on (%s m; faster or not depends on the ground and the horse: 37 against 29 in one run, 20.6 against 24 in another, 6-7 against 4.5 in two more)' % spur)
     check(brake is not None and brake < 1, 'I05: the brake stops it')
     w = run('play_water.py', a.save)
     swam = num(w, r'swam ([\d.]+) m')

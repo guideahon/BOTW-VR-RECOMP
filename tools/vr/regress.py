@@ -191,6 +191,19 @@ def main():
         return 0
     if not a.save:
         raise SystemExit('--save <the 100% save>')
+    # (each run keeps every case's pictures and saves, a few GB a full run: 89 GB of old ones filled the disk,
+    # 2026-12-15. The runs beside this one whose names start with "regress": the newest KEEP_RUNS kept, the rest removed)
+    KEEP_RUNS = int(os.environ.get('SAVAGEWIND_REGRESS_KEEP', '3'))
+    out_abs = os.path.abspath(a.out)
+    parent = os.path.dirname(out_abs)
+    if os.path.isdir(parent):
+        runs = [os.path.join(parent, d) for d in os.listdir(parent)
+                if d.startswith('regress') and os.path.isdir(os.path.join(parent, d)) and os.path.join(parent, d) != out_abs]
+        runs.sort(key=os.path.getmtime, reverse=True)
+        import shutil
+        for old_run in runs[max(KEEP_RUNS - 1, 0):]:
+            print('(an old run removed: %s)' % old_run, flush=True)
+            shutil.rmtree(old_run, ignore_errors=True)
     exe = os.path.abspath(a.exe)
     B = os.path.relpath(os.path.dirname(exe), TREE)
     env = dict(os.environ)

@@ -7,6 +7,22 @@ en [../VR.md](../VR.md) (variables, tests) y la ingeniería inversa en [re-notes
 probar con el visor puesto, en [CHECKLIST.es.md](CHECKLIST.es.md); el estado de cada feature, en
 [FEATURES.es.md](FEATURES.es.md).
 
+## 2026-12-15, de noche (la suite completa del merge: una forma de traducción separaba los ojos de Multiview; el test del caballo)
+
+- **Los ojos de Multiview distintos desde el merge**: `eyes-multiview` (los ojos a 0 m) encontró 0,9-4,7% de la imagen
+  distinta entre los ojos en ocho corridas, una mancha suave sobre el terreno lejano y el cielo, contra 0,00% en el build
+  anterior. Bisecado con los interruptores de upstream (`SAVAGEWIND_OPT_OFF`): todos apagados, 0,4%; el culpable
+  `xlate_lean`, su forma 4 (MAXWELL_LEAN_NO_TINT: sin el código del tinte por draw en los shaders de fragmento); sin las
+  formas 8, 32 o 1 + 64 seguía fallando (readback_keep apagado solo pasó una vez, de casualidad). Los builds de VR ahora
+  usan xlate_lean 123 por defecto (el resto de las formas sigue): 0,32% y 0,98% en dos corridas. Por qué la falta del
+  tinte separa los ojos todavía no lo encontré (`SAVAGEWIND_OPT_ON=xlate_lean=127` lo vuelve a poner para investigarlo).
+- **ride-swim**: cada corrida monta otro caballo salvaje en otro terreno: el mismo stick hizo caminar a uno 4,5 m en 3 s
+  y a otro 27,7 m, y Link a pie caminó igual en los dos builds (15,6 contra 15,7 m): los umbrales eran 10 m y 10 m, ahora
+  2 m caminando y 3 m espoleado (un caballo quieto, 0,01 m, sigue fallando), y el freno se sostiene 1,5 s (con 0,8 uno
+  seguía a 1,9 m/s).
+- **Corridas viejas borradas**: el disco se llenó (89 GB de carpetas de tests viejas); regress.py deja las tres corridas
+  más nuevas junto a su `--out` (`SAVAGEWIND_REGRESS_KEEP`).
+
 ## 2026-12-15, a la noche (rama test de Savage Wind hasta 5ea9bbe integrada; pasan todos los tests unitarios)
 
 - **Merge**: 12 commits más de `upstream/test` (hasta 5ea9bbe: cuelgues en AMD, Intel y viaje rápido, precompilación de
