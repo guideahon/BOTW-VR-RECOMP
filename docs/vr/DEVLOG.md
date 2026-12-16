@@ -5,6 +5,22 @@
 What was done, how it was tested and what is left, newest first. Settings and tests: [../VR.md](../VR.md); reverse
 engineering: [re-notes.md](re-notes.md); the state of every feature: [FEATURES.md](FEATURES.md).
 
+## 2026-12-15, night (the merge's full suite: Multiview's eyes parted by a translation form; the horse test)
+
+- **Multiview's eyes apart since the merge**: `eyes-multiview` (the eyes 0 m apart) found 0.9-4.7% of the picture
+  differing between the eyes in eight runs, a soft patch over the far land and the sky, against 0.00% on the build
+  before. Bisected with upstream's switches (`SAVAGEWIND_OPT_OFF`): all off, 0.4%; the culprit `xlate_lean`, its form 4
+  (MAXWELL_LEAN_NO_TINT: the per-draw tint code left out of the fragment shaders); forms 8, 32 and 1 + 64 left out each
+  still failed (readback_keep off alone passed once, by chance). VR builds now default xlate_lean to 123 (every other form
+  kept): 0.32% and 0.98% in two runs. Why the tint's absence parts the eyes is not found yet (`SAVAGEWIND_OPT_ON=
+  xlate_lean=127` brings it back to look).
+- **ride-swim**: each run mounts another wild horse on other ground: the same stick walked one 4.5 m in 3 s and another
+  27.7 m, and Link on foot walked the same on both builds (15.6 against 15.7 m): the thresholds were 10 m and 10 m, now
+  2 m walking and 3 m spurred (a horse left standing, 0.01 m, still fails), and the brake is held 1.5 s (0.8 left one
+  at 1.9 m/s).
+- **Old runs pruned**: the disk filled up (89 GB of old test folders); regress.py keeps the newest three runs beside its
+  `--out` (`SAVAGEWIND_REGRESS_KEEP`).
+
 ## 2026-12-15, evening (Savage Wind's test to 5ea9bbe merged; every unit test target passes)
 
 - **Merge**: 12 more commits of `upstream/test` (to 5ea9bbe: crashes on AMD, Intel and fast travel, shader
