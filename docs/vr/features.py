@@ -439,8 +439,8 @@ ROWS = [
      'Discord Rich Presence', 'Opcional'),
     ('S17', 'SW', '-', 'Y', '-', 'Ray tracing: off in the headset (measured 2026-12-11: the eyes match, but 40 headset fps against 123 in Stereo). SAVAGEWIND_RT=1: on, for tests', 'Not for VR yet: its rows say why',
      'Ray tracing: apagado en el visor (medido el 2026-12-11: los ojos coinciden, pero 40 fps de visor contra 123 en Stereo). SAVAGEWIND_RT=1: encendido, para tests', 'Todavía no es para VR: sus filas dicen por qué'),
-    ('S18', 'SW', 'Y', 'Y', '', 'SWMM+ (the mod manager): Configuration hands it the BOTW VR executable, and its Launch goes straight into the game in VR (test_vr_swmm.py)', 'Mods > Open SWMM+, deploy a mod, Launch: the game in the headset with it',
-     'SWMM+ (el gestor de mods): la Configuración le pasa el ejecutable de BOTW VR, y su Launch entra directo al juego en VR (test_vr_swmm.py)', 'Mods > Abrir SWMM+, aplicar un mod, Launch: el juego en el visor con él'),
+    ('S18', 'SW', 'Y', 'Y', '', 'SWMM+ (the mod manager): Configuration hands it the BOTW VR executable, and its Launch goes straight into the game in VR (test_vr_swmm.py); a mod\'s code patches keep VR\'s hooks in the functions they change (test_vr_mod_code.py)', 'Mods > Open SWMM+, deploy a mod, Launch: the game in the headset with it',
+     'SWMM+ (el gestor de mods): la Configuración le pasa el ejecutable de BOTW VR, y su Launch entra directo al juego en VR (test_vr_swmm.py); los parches de código de un mod mantienen los hooks de VR en las funciones que cambian (test_vr_mod_code.py)', 'Mods > Abrir SWMM+, aplicar un mod, Launch: el juego en el visor con él'),
 ]
 
 SECTIONS = [  # (id prefix, English title, Spanish title)

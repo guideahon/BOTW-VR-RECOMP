@@ -288,7 +288,7 @@ Summary: 205 features; implemented 189, AI validated 178, human validated 4, fai
 | S15 | 30 to 360 fps | SW | ➖ | ➖ | ➖ | In VR the headset sets the frame rate (twice its Hz) |
 | S16 | Discord Rich Presence | SW | ✅ | ⬜ | ⬜ | Optional |
 | S17 | Ray tracing: off in the headset (measured 2026-12-11: the eyes match, but 40 headset fps against 123 in Stereo). SAVAGEWIND_RT=1: on, for tests | SW | ➖ | ✅ | ➖ | Not for VR yet: its rows say why |
-| S18 | SWMM+ (the mod manager): Configuration hands it the BOTW VR executable, and its Launch goes straight into the game in VR (test_vr_swmm.py) | SW | ✅ | ✅ | ⬜ | Mods > Open SWMM+, deploy a mod, Launch: the game in the headset with it |
+| S18 | SWMM+ (the mod manager): Configuration hands it the BOTW VR executable, and its Launch goes straight into the game in VR (test_vr_swmm.py); a mod's code patches keep VR's hooks in the functions they change (test_vr_mod_code.py) | SW | ✅ | ✅ | ⬜ | Mods > Open SWMM+, deploy a mod, Launch: the game in the headset with it |
 
 ## Where this mod goes beyond BetterVR
 
