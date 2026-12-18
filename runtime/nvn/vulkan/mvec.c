@@ -45,6 +45,7 @@
 #include "record.h"
 
 #define MVEC_SLOTS 5
+#define EYE_CLIP 256  // (the slot's start kept for mvec_set_eye_clip's matrix: an offset alignment's worth)
 #define HIST_START (2ull << 20)  // (the Great Plateau uses ~0.3 MB a frame; a fuller frame grows it, losing one frame's motion)
 #define DEDUPE 8192  // copies of one (address, size, generation) shared within a frame
 #define INDEX 32768  // (key, ordinal) -> record of the previous frame; key -> draws so far in the current frame
@@ -505,7 +506,10 @@ static void frame_begin(uint64_t frame) {
     Slot *s = &slots[cur];
     vk_wait_seq(s->seq);  // (MVEC_SLOTS frames ago: long done in practice)
     if (!s->buf || s->grow > s->cap) slot_alloc(s, s->grow > HIST_START ? s->grow : HIST_START);
-    s->used = 0;
+    // (multiview) the slot's first EYE_CLIP bytes: the frame's left clip space -> right clip space (mvec_set_eye_clip),
+    // which the next frame's right eye reads its previous position through (translate.c); zero until it is set
+    memset(s->ptr, 0, 64);
+    s->used = EYE_CLIP;
     s->nrec = 0;
     s->full = false;
     s->frame = frame;
@@ -521,6 +525,11 @@ static void frame_begin(uint64_t frame) {
         int back = (int)((frame - 2) % MVEC_SLOTS);
         prev = frame >= 2 && slots[back].frame == frame - 2 && slots[back].eye == s->eye ? back : -1;
     }
+    // Multiview: one game frame a pair of presents (one an eye), its draws at the first: the frame before is the last
+    // one drawn, two presents back. Until 2026-12-18 it was looked for one back, where nothing is drawn: no draw ever
+    // had a match, so TAA (Performance off) had the camera's motion alone - whatever moved smeared
+    extern bool vk_mv_on(void);
+    if (s->eye < 0 && prev < 0 && last >= 0 && slots[last].frame + 2 == frame && vk_mv_on()) prev = last;
 #else
     s->eye = -1;
 #endif
@@ -884,6 +893,12 @@ full:
 }
 
 void mvec_masked(void) { mstat.masked++; }
+
+// (T, VR multiview) the frame being recorded's left clip space -> right clip space, row-major (exec.c, at the scene's
+// composite): the next frame's motion programs take the right eye's previous position from the left one's with it
+void mvec_set_eye_clip(const float m[16]) {
+    if (cur >= 0 && slots[cur].ptr) memcpy(slots[cur].ptr, m, 64);
+}
 
 VkDescriptorBufferInfo mvec_history_info(void) {
     int i = prev >= 0 ? prev : cur;

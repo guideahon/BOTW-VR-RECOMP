@@ -67,6 +67,7 @@ def main():
     ap.add_argument('--rounds', type=int, default=2)
     ap.add_argument('--post', type=int, default=40, help='frames captured right after the menu closes')
     ap.add_argument('--view', choices=['first', 'third'], default='first')
+    ap.add_argument('--env', nargs='*', default=[], help='more of the game\'s environment, NAME=value')
     a = ap.parse_args()
     T.EXE = os.path.abspath(a.exe)
     out = os.path.abspath(a.out)
@@ -78,6 +79,7 @@ def main():
     env = {'FAKE_XR_LIVE': live, 'FAKE_XR_IPD': '0', 'FAKE_XR_CAPTURE_EVERY': '0', 'SAVAGEWIND_VR_STEREO': '1',
            'SAVAGEWIND_VR_ROOMSCALE': '0'}
     env.update(MODES[a.mode])
+    env.update(e.split('=', 1) for e in a.env)
     if a.view == 'third':
         env['SAVAGEWIND_VR_VIEW'] = 'third'
     game, proc, log = re_run.boot(a.save, out, env, ['0 head 0 1.7 0 0 0 0'])
@@ -163,6 +165,10 @@ def main():
     m = re.search(r'^\[vr\] rendering: (.*)$', gl, re.M)
     print('rendering:', m.group(1) if m else '?')
     print('present queue orphans logged:', len(re.findall(r'present queue: a right eye without', gl)))
+    # (the first frame back from the map began on the screen, the game's camera set as its own, and went to the eyes:
+    # Link from behind in one eye, 2026-12-18. Counted in every round, captured or not)
+    mixed = len(re.findall(r"^\[vr\] a frame with the game's camera in it went to the eyes", gl, re.M))
+    print('frames with the game\'s camera sent to the eyes:', mixed)
     fl = T.fake_log(out)
     seqf = [(int(f), t) for f, t in re.findall(r'^frame (\d+) display_time \S+ layers \d+ (\S+)', fl, re.M)]
     for c0 in closes:   # (what the headset got from the menu's close on: world = the eyes, screen = the virtual screen)
@@ -213,7 +219,7 @@ def main():
             ok = False
     print('limit: dx 0 and differing part <= {:.2f}% (3x the frames before the menu)'.format(lim))
     print('vr state at the end: world_view {} stereo_pairs {}'.format(st.get('world_view'), st.get('stereo_pairs')))
-    ok &= bad_total == 0 and bool(pre) and not closes_bad
+    ok &= bad_total == 0 and bool(pre) and not closes_bad and not mixed
     print('PASS' if ok else 'FAIL ({} frames after a menu with the eyes apart)'.format(bad_total))
     sys.exit(0 if ok else 1)
 

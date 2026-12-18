@@ -99,6 +99,7 @@ int mvec_camera_only(void);
 void mvec_masked(void);  // a blended effect was drawn with its reactive mask program (statistics)
 // The previous frame's history buffer, for MVEC_HISTORY_BINDING (any valid buffer before there is one)
 VkDescriptorBufferInfo mvec_history_info(void);
+void mvec_set_eye_clip(const float m[16]);   // (VR multiview: mvec.c)
 // SAVAGEWIND_MVEC_VIEW=<pixels>: the vectors drawn over the scene (exec.c mvec_scene_view), full colour at that length
 // (default 16; negative: raw, red = written, green / blue = |x| / |y| NDC times its size); 0 when off
 float mvec_view_enabled(void);

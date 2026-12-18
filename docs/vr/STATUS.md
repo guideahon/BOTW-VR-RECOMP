@@ -67,7 +67,7 @@ Bugs and pending work on what exists, in order. Each item says how to tell it is
 | ID | What | State | Next step |
 |---|---|---|---|
 | O18 | Multiview: smoke, part of the ground and an enemy marker in one eye only; item windows stretched (headset, 2026-11-25) | the default since 2026-12-12: fake_xr shows the eyes matching at seven places (0 m apart) and, with the eyes apart, each eye drawing from its own place (`test_vr_eye_shift.py`); the HUD and terrain fixes came after that report | a headset report on the current build; capture both eyes where it differs (`SAVAGEWIND_VR_DUMP_EYES`) |
-| B14 | Gear flickering while running: fixed and tested at fake_xr's ~200 fps, but with the 100% save's own gear the old code held at that rate: the tester's case needs the headset's rate | fix unconfirmed in the headset | headset report; or a fake_xr run capped at 90 Hz |
+| B14 | Gear flickering while running: fixed and tested at fake_xr's ~200 fps, but with the 100% save's own gear the old code held at that rate: the tester's case needs the headset's rate | fix unconfirmed in the headset; fake_xr at 90 Hz passes with the save's own gear (2026-12-18, `body-run-gear-90`) | headset report |
 | H10 | Markers over enemies sit on the HUD panel, not at the enemy's depth | known, "ignore for now" in the checklist | place them in the world per eye |
 | - | Animals and enemies freeze a few metres away and move only up close (headset, 2026-11-24) | **likely fixed on `merge-beta1` (2026-12-10):** VR zeroed every occlusion query to hide the sun's flare, and Savage Wind found (#1361) that a sun counted as unseen kept enemies from chasing; now only the sun's query, reported as 1, as upstream | confirm in the headset: a save in front of animals and enemies |
 | - | `test_vr_climb.py`: Link's heading drifts tens of degrees between `goto`s, by a different amount each run (likely the frame rate) | the test steers around it now; cause not measured | measure the drift against the frame rate |
@@ -106,7 +106,7 @@ What is not built yet, by size. A row with an ID is in [FEATURES.md](FEATURES.md
 
 | ID | What | How |
 |---|---|---|
-| O18 | ~~Multiview the default~~: **Automatic since 2026-12-12** (165.9 against 122.5 headset fps) | left: per-object motion vectors for TAA, the mixed 64x64 reflection passes, Video's Upscaler (Automatic picks Stereo with it on); a headset's confirmation |
+| O18 | ~~Multiview the default~~: **Automatic since 2026-12-12** (165.9 against 122.5 headset fps) | left: Video's Upscaler (Automatic picks Stereo with it on); a headset's confirmation (per-object motion vectors since 2026-12-18; the mixed 64x64 passes benign) |
 | O13 | The sun's shadows once a stereo pair (off: the right eye's came out wrong) | Stereo only now: Multiview, the default, draws them once a pair. Needs the game's cascade fit with the pair's left camera (RE) |
 | - | More speed: the translating thread is the limit in every mode (GPU 64-69%) | per-draw costs (descriptor sets 1.2 ms, prep 1.1 ms a frame); PGO against PGO; measure a slower CPU |
 | O17 | ~~Synchronous stereo~~ | not needed: Multiview, the default, is one game frame a pair |

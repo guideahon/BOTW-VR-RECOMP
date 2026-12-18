@@ -65,6 +65,7 @@ static struct {
                            // again, and what rt_lookat then sees is what was written here last (so is the camera's copy)
     vr_pair pair;          // stereo: which eye each frame draws, and its game time (vr_pair.h)
     bool cam_set;          // a camera of this frame has been set, not yet presented
+    bool cam_left;         // ... and one left as the game's (the virtual screen), not yet presented
     vr_view cur;           // what the frame is drawn as (its cameras' last setting)
     float tan_x, tan_y;    // the frustum this frame's world camera gets
     vr_view q[QUEUE];      // frames presented by the game, not yet by the queue thread
@@ -437,6 +438,7 @@ bool vr_paces(void) { return vr_enabled() && vr_session_running(); }
 // why an event is on the virtual screen, in the log once each time it changes (an item's card did not show in a Quest
 // 3, 2026-11-20: which screen or state the game was in)
 static bool world_view(const char **why);
+static _Thread_local bool held_tl;   // (vr_world_view's latch held this thread's frame off the world)
 bool vr_world_view(void) {
     // Asked for nearly every draw (the translating thread: the flare's and depth of field's skips, the eyes' field in
     // the constants) and it walks the game's screens and event each time: 3-5% of that thread in Stereo. Kept for
@@ -450,6 +452,18 @@ bool vr_world_view(void) {
     if (frame == kept_frame && ++kept_asks < 32) return kept;
     const char *why = NULL;
     bool v = world_view(&why);
+    // From the virtual screen back to the world only between frames: a frame begun on the screen stays there. The map
+    // closed between the game's camera sets of a frame - its first two left as the game's (third person), the last one
+    // ours - and that frame went to the left eye as play: Link from behind in one eye for a frame, at most closes of
+    // the map in Stereo (eyes-stereo's after_minus, 2026-12-18; both eyes in Multiview)
+    // SAVAGEWIND_VR_WORLD_LATCH=0: as before, to compare
+    static _Atomic uint64_t screen_frame = ~0ull;
+    static int latch = -1;
+    if (latch < 0) latch = !(getenv("SAVAGEWIND_VR_WORLD_LATCH") && *getenv("SAVAGEWIND_VR_WORLD_LATCH") == '0');
+    // The frame held off is not shown either: on the virtual screen it was the game's own camera (Link from behind)
+    // for a frame between the map and play (eyes-mono's after_minus, 2026-12-18): the game's thread marks it (held_tl)
+    if (v && latch && screen_frame == frame) v = false, why = NULL, held_tl = true;
+    else if (!v) screen_frame = frame;
     kept_frame = frame, kept_asks = 0, kept = v;
     static const char *said = "";
     if (!v && why && strcmp(why, said) && framepace_in_event()) {   // (why: only once the game is up and in play)
@@ -618,6 +632,7 @@ void vr_camera_lookat(float *f) {
         if (vr_quick_menu_open() || framepace_quick_ui()) quick_held = true;
         c.out_ok = false, c.outs_n = 0;
         c.fp_now = false;   // (menus: Link's model as the game has it, the inventory's too)
+        c.cam_left = true;
         return;
     }
     pthread_mutex_lock(&lock);
@@ -1097,6 +1112,17 @@ void vr_present_mark(void) {
     }
     vr_view v = c.cur;
     v.world = v.world && c.cam_set && vr_world_view();  // (a frame without a camera of its own: the screen)
+    if (v.world && c.cam_left) {   // (vr_world_view's latch keeps it from happening: test_vr_menu_flicker.py counts it)
+        static unsigned mixed;
+        LOG("[vr] a frame with the game's camera in it went to the eyes as play (%u)\n", ++mixed);
+    }
+    c.cam_left = false;
+    // the frame the latch held off the world: not shown (SAVAGEWIND_VR_WORLD_HOLD=0: shown on the screen, to compare)
+    static int hold_on = -1;
+    if (hold_on < 0) hold_on = !(getenv("SAVAGEWIND_VR_WORLD_HOLD") && *getenv("SAVAGEWIND_VR_WORLD_HOLD") == '0');
+    v.hold = hold_on && !v.world && held_tl;
+    if (v.hold) { static unsigned held; if (held++ < 50) LOG("[vr] a frame between the screen and play not shown (%u)\n", held); }
+    held_tl = false;
     if (stereo_on() && vr_sync_mode() && c.q_count >= QUEUE - 1) {   // (no room for a whole pair: the oldest pair goes)
         int drop = c.q_count >= 2 && c.q[c.q_head].eye == 0 && c.q[(c.q_head + 1) % QUEUE].eye == 1 ? 2 : 1;
         c.q_head = (c.q_head + drop) % QUEUE;

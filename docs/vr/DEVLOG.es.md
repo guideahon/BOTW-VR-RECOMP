@@ -7,6 +7,63 @@ en [../VR.md](../VR.md) (variables, tests) y la ingeniería inversa en [re-notes
 probar con el visor puesto, en [CHECKLIST.es.md](CHECKLIST.es.md); el estado de cada feature, en
 [FEATURES.es.md](FEATURES.es.md).
 
+## 2026-12-18 (vectores de movimiento por objeto de Multiview para el TAA; B14 a 90 Hz; un cuadro de la cámara del juego después del mapa; controles Pico y Cosmos)
+
+- **Multiview no tenía vectores de movimiento de sus objetos**: con Opciones > VR > Rendimiento apagado (TAA en el
+  visor), la gente, los animales y el cuerpo de Link recibían sólo el movimiento de la cámara, así que todo lo que se
+  movía se emborronaba. Dos fallas: sus pasadas dejaban afuera el target de movimiento, y la historia de los vectores
+  (`mvec.c`) nunca encontraba el cuadro anterior - un cuadro de multiview son dos presents y el anterior se buscaba un
+  present atrás, donde no se dibuja nada (0% de los draws emparejados; ahora 99,4%, 11-13% dibujados con movimiento).
+- **Ahora**: cada pasada multiview dibuja un target de movimiento de dos capas (una por ojo); los programas de
+  movimiento conservan la clave multiview del draw. La historia guarda las constantes del juego, la cámara del ojo
+  izquierdo, así que la posición anterior del ojo derecho es la del izquierdo llevada al clip space del derecho:
+  `P_R V_R V_L^-1 P_L^-1` (`vr_sync_eye_clip`), guardada en los primeros bytes del slot de historia
+  (`mvec_set_eye_clip`) y aplicada en el vertex shader de movimiento cuando `gl_ViewIndex == 1`.
+- **Casos nuevos `mv-vectors` y `mv-vectors-one-eye`** (`tools/vr/test_vr_mv_vectors.py`): Multiview con Rendimiento
+  apagado en Kakariko al mediodía (gente caminando), mirando hacia abajo al cuerpo de Link, y Hateno, tres cuadros cada
+  uno; se leen las dos capas. Ahora: vectores de objetos en 8-35% de la imagen de cada ojo, las cantidades de los ojos a
+  menos de 0,4% y sus vectores a 0,0003-0,0014 (NDC); con los ojos en un mismo lugar (`--ipd 0`) iguales en los dos (a
+  lo sumo 0,00025). El build sin el arreglo de la historia: 0,000% en todos los cuadros (falla).
+- **Herramienta**: `SAVAGEWIND_VR_MV_VECTORS=<archivo>` (builds de VR): cuando aparece el archivo, el target de
+  movimiento de dos capas del cuadro siguiente se lee después de sus pasadas de escena en `<archivo>.txt` (cuánto se
+  escribió por ojo, largo medio, cuán separados). `SAVAGEWIND_VR_MV_DIFF` no sirve para esto: sus lecturas después de
+  cada pasada dejan sin emparejar los draws de ese cuadro, así que sus vectores son todos cero.
+- **Velocidad** (`bench.py --ab 3`, Multiview en Kakariko): Rendimiento encendido (el default, SMAA, sin vectores)
+  216,0 contra 218,2 fps en el visor antes (ruido: las corridas pareadas a 0,2-2,2); Rendimiento apagado 180,4 contra
+  192,2 (-6%: el costo de los vectores, como lo paga Estéreo).
+- **Las pasadas mixtas de 64x64 no son una falla**: el único target de reflejos cúbico toma prestada la profundidad
+  de escena por ojo como profundidad auxiliar; ahí no se dibuja nada por ojo.
+- **B14 al ritmo de un visor**: `test_vr_body_run.py` con `FAKE_XR_HZ=90` pasa con la partida del claymore y con el
+  equipo propio de la partida 100% (0 cuadros sin girar); caso nuevo `body-run-gear-90`.
+- También corridos: `test_vr_taa.py --mode multiview` (pasa), tests unitarios 61/61, el build plano.
+- **Al cerrar el mapa: un cuadro de la cámara del propio juego en un ojo** (Stereo; ambos ojos en Multiview). En la
+  suite completa `eyes-stereo` falló en `after_minus_0` (88% distinto: el ojo izquierdo veía a Link de espaldas, el
+  derecho en primera persona), una de cada dos corridas. El juego pone su cámara tres veces por cuadro; en el primer
+  cuadro después del mapa, el mapa seguía arriba en las dos primeras (quedaban como las del juego: tercera persona) y ya
+  no en la tercera (la nuestra), así que el cuadro contaba como juego y iba al ojo izquierdo. 5 de 7 cierres tenían uno;
+  el test sólo veía los que caían en su captura. Ahora `vr_world_view` vuelve de la pantalla virtual al mundo sólo
+  entre cuadros: un cuadro que empezó en la pantalla se queda ahí (`SAVAGEWIND_VR_WORLD_LATCH=0`: como antes). Si
+  alguna vez se manda uno así queda en el log ("a frame with the game's camera in it went to the eyes") y
+  `test_vr_menu_flicker.py` los cuenta. Caso nuevo `map-close-stereo` (seis cierres del mapa): sin el cambio 6 cuadros
+  así y 2 vistos separados (falla); con él 0.
+- **Dos fallas de tests que mostró la suite**: `mv-layers` leía el ack de fake_xr a mitad de escritura (sus bytes en
+  cero en el sistema de archivos del HDD): fake_xr ahora lo escribe aparte y lo renombra encima, y los tests saltean uno
+  ilegible. `ride-swim`: el caballo salvaje, montado en los Picos Gemelos, corrió al río mientras Link lo calmaba:
+  Link salió nadando (flags 410), o quedó parado en el agua honda sin caminar ni galopar (0,02 m, 0,21 m). Ahora la
+  parte del caballo se repite una vez cuando falla cualquier cosa de ella, y la salida de cada corrida queda en
+  `build/vr/play_horse.out.txt`.
+- **Los controles Pico y Vive Cosmos no tenían asignaciones en un runtime que los conoce**: sus perfiles necesitan
+  `XR_BD_controller_interaction` y `XR_HTC_vive_cosmos_controller_interaction`, que el juego nunca activaba; un runtime
+  rechaza un perfil con su extensión apagada. Ahora el juego las activa cuando el runtime las ofrece
+  (`SAVAGEWIND_VR_CONTROLLER_EXTS=0`: no, como antes). fake_xr ahora comprueba cada asignación sugerida contra las rutas
+  de la especificación para nueve perfiles y rechaza el perfil de una extensión sin ella (`FAKE_XR_CONTROLLER_EXTS=0`:
+  no ofrecidas). Caso nuevo `controllers` (`tools/vr/test_vr_controllers.py`): ofrecidas, los nueve aceptados; no
+  ofrecidas, los tres quedan afuera y el resto se acepta. Con el lado del juego apagado falla (tres rechazados). Sus
+  botones todavía no se prueban (C29: P).
+- **El cuadro que retiene el pestillo tampoco se muestra**: en la pantalla virtual era la cámara propia del juego por
+  un cuadro entre el mapa y el juego (`after_minus_0` de `eyes-mono`, la batería después del pestillo: la captura cayó
+  en él). Ahora el visor conserva la imagen anterior (`SAVAGEWIND_VR_WORLD_HOLD=0`: se muestra, para comparar).
+
 ## 2026-12-17 (los ojos de Multiview distintos tras teletransportes: la copia de sombra del sol por ojo, constantes de cámara viejas)
 
 - **La entrada del 2026-12-15 estaba mal**: la forma 4 de xlate_lean (NO_TINT) no separaba los ojos; la falla aparecía
