@@ -210,6 +210,7 @@ static void inv_view(const float *v, float *o);
 #define SYNC_FRAMES 64   // (a frame can hold several: one per camera the game makes in it)
 static SyncFrame frames[SYNC_FRAMES];
 static unsigned frames_next;
+static unsigned frames_ver;   // (counts the records made: vr_sync_camera_rows' copy of them)
 static pthread_mutex_t frames_lock = PTHREAD_MUTEX_INITIALIZER;
 
 void vr_sync_frame(uint64_t pair_id, const float *f0, const float *f1, const float t0[4], const float t1[4]) {
@@ -234,6 +235,7 @@ void vr_sync_frame(uint64_t pair_id, const float *f0, const float *f1, const flo
     memcpy(s->t0, t0, sizeof s->t0), memcpy(s->t1, t1, sizeof s->t1);
     vr_sync_lookat_matrix(f0, s->vl);
     inv_view(s->vl, s->il);
+    __atomic_add_fetch(&frames_ver, 1, __ATOMIC_RELEASE);
     pthread_mutex_unlock(&frames_lock);
 }
 
@@ -242,16 +244,22 @@ void vr_sync_frame(uint64_t pair_id, const float *f0, const float *f1, const flo
 bool vr_sync_camera_rows(const void *src, uint64_t size, uint64_t rows[4]) {
     rows[0] = rows[1] = rows[2] = rows[3] = 0;
     bool any = false;
-    float m[SYNC_FRAMES][24], e[SYNC_FRAMES][3];
-    int nm = 0;
-    pthread_mutex_lock(&frames_lock);
-    uint64_t newest = frames[(frames_next + SYNC_FRAMES - 1) % SYNC_FRAMES].id;
-    for (int k = 0; k < SYNC_FRAMES; k++) {   // (the last 8 frames': after a stall the game can be several frames ahead)
-        const SyncFrame *f = &frames[(frames_next + SYNC_FRAMES - 1 - k) % SYNC_FRAMES];
-        if (!f->id || f->id + 8 < newest) continue;
-        memcpy(m[nm], f->vl, 48), memcpy(m[nm] + 12, f->il, 48), memcpy(e[nm], f->f0, 12), nm++;
+    // (the records' views copied once per record made, not per call: a block found written again is looked at again,
+    // hundreds of times a frame, and the lock and the copy each time cost multiview 4% of its frames, 2026-12-17)
+    static __thread float m[SYNC_FRAMES][24], e[SYNC_FRAMES][3];
+    static __thread int nm;
+    static __thread unsigned ver = ~0u;
+    if (__atomic_load_n(&frames_ver, __ATOMIC_ACQUIRE) != ver) {
+        pthread_mutex_lock(&frames_lock);
+        ver = frames_ver, nm = 0;
+        uint64_t newest = frames[(frames_next + SYNC_FRAMES - 1) % SYNC_FRAMES].id;
+        for (int k = 0; k < SYNC_FRAMES; k++) {   // (the last 8 frames': after a stall the game can be several frames ahead)
+            const SyncFrame *f = &frames[(frames_next + SYNC_FRAMES - 1 - k) % SYNC_FRAMES];
+            if (!f->id || f->id + 8 < newest) continue;
+            memcpy(m[nm], f->vl, 48), memcpy(m[nm] + 12, f->il, 48), memcpy(e[nm], f->f0, 12), nm++;
+        }
+        pthread_mutex_unlock(&frames_lock);
     }
-    pthread_mutex_unlock(&frames_lock);
     const float *d = src;
     int n = (int)(size / 4);
     for (int i = 0; i + 12 <= n; i += 4) {
@@ -269,7 +277,7 @@ bool vr_sync_camera_rows(const void *src, uint64_t size, uint64_t rows[4]) {
                 }
             }
     }
-    for (int i = 0; i + 3 <= n; i += 4)   // (the eye's place: patched in the right pass, not a reason to mark)
+    for (int i = 0; i + 3 <= n && !any; i += 4)   // (the eye's place: patched in the right pass, not a reason to mark)
         for (int j = 0; j < nm; j++)
             if (close1(d[i], e[j][0]) && close1(d[i + 1], e[j][1]) && close1(d[i + 2], e[j][2])) {
                 any = true;
@@ -355,7 +363,10 @@ bool vr_sync_patch_any(const void *src, uint64_t size, void *dst) {
         const SyncFrame *f = &frames[(frames_next + SYNC_FRAMES - 1 - k) % SYNC_FRAMES];
         if (!f->id || f->id + 8 < newest) continue;
         for (int i = 0; i + 12 <= n && !found; i += 4)
-            if (close1(d[i], f->vl[0]) && close1(d[i + 1], f->vl[1]) && close1(d[i + 3], f->vl[3]) && close1(d[i + 8], f->vl[8]))
+            // (the view, or only its inverse: the light shafts' block, vr_sync_patch)
+            if ((close1(d[i], f->vl[0]) && close1(d[i + 1], f->vl[1]) && close1(d[i + 3], f->vl[3]) && close1(d[i + 8], f->vl[8])) ||
+                (close1(d[i], f->il[0]) && close1(d[i + 3], f->il[3]) && close1(d[i + 7], f->il[7]) && close1(d[i + 8], f->il[8]) &&
+                 close1(d[i + 11], f->il[11])))
                 s = *f, found = true;
     }
     if (!found) {   // (debugging, SAVAGEWIND_VR_SYNC_DIAG=1: the last block no record matched, for vr_sync_diag_frame)
@@ -496,6 +507,21 @@ bool vr_sync_camera(int eye, float m[16], float jitter[2], float *near_, float *
     return true;
 }
 
+// (exec.c's SAVAGEWIND_VR_MV_DIFF) the loaded frame's views, projection and fields
+void vr_sync_write_camera(FILE *f) {
+    pthread_mutex_lock(&frames_lock);
+    for (int k = 0; k < SYNC_FRAMES; k++) {
+        const SyncFrame *s = &frames[k];
+        if (!s->id || s->id != rp_id) continue;
+        fprintf(f, "  camera %llu view", (unsigned long long)s->id);
+        for (int i = 0; i < 12; i++) fprintf(f, " %.6g", s->vl[i]);
+        fprintf(f, " projection %d", s->pl_ok);
+        for (int i = 0; i < 16; i++) fprintf(f, " %.6g", s->pl[i]);
+        fprintf(f, " fields %.5g %.5g %.5g %.5g | %.5g %.5g %.5g %.5g\n", s->t0[0], s->t0[1], s->t0[2], s->t0[3], s->t1[0], s->t1[1], s->t1[2], s->t1[3]);
+    }
+    pthread_mutex_unlock(&frames_lock);
+}
+
 void vr_sync_log_camera(void) {   // (exec.c's dump: the latest frame's left view)
     pthread_mutex_lock(&frames_lock);
     const SyncFrame *f = &frames[(frames_next + SYNC_FRAMES - 1) % SYNC_FRAMES];
@@ -605,6 +631,14 @@ bool vr_sync_patch(const void *src, uint64_t size, void *dst) {
         if (match(d + i, rp.il, 12)) {
             if (!any) memcpy(dst, src, size), any = true;
             memcpy(o + i, rp.ir, 48), rp.n_iv++;
+            // the projection before it, with no view in the block: the light shafts' (the slices of air drawn over the
+            // scene, lit by the shadow map: projection, inverse view, the slice, the cascades from the world)
+            if (i >= 16 && d[i - 4] == 0 && d[i - 3] == 0 && d[i - 2] == -1 && d[i - 1] == 0 && d[i - 15] == 0 && d[i - 12] == 0 &&
+                d[i - 16] > 0 && d[i - 11] > 0) {
+                float pr[16];
+                right_proj(d + i - 16, pr);
+                memcpy(o + i - 16, pr, 64), rp.n_p++;
+            }
             i += 8;
             continue;
         }

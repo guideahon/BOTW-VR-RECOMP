@@ -7,6 +7,42 @@ en [../VR.md](../VR.md) (variables, tests) y la ingeniería inversa en [re-notes
 probar con el visor puesto, en [CHECKLIST.es.md](CHECKLIST.es.md); el estado de cada feature, en
 [FEATURES.es.md](FEATURES.es.md).
 
+## 2026-12-17 (los ojos de Multiview distintos tras teletransportes: la copia de sombra del sol por ojo, constantes de cámara viejas)
+
+- **La entrada del 2026-12-15 estaba mal**: la forma 4 de xlate_lean (NO_TINT) no separaba los ojos; la falla aparecía
+  en uno de cada seis arranques (cada "pasa" del bisecado fue suerte). Los builds de VR vuelven a usar todas las formas
+  (xlate_lean 127).
+- **La causa**: la copia de sombra del sol, de 448x448 y tres capas (R16), a veces queda marcada como de la cámara y se
+  hace por ojo. El `shadow_twin_layer` de upstream refrescaba entonces su gemela de profundidad con los números de capa
+  del juego (la capa L es la 2L + ojo en una imagen por ojo), así que la gemela guardaba cascadas viejas: los rayos de
+  luz, el terreno lejano y el cielo distintos entre los ojos (los rayos, 4-153%). La máscara de la gemela ahora cubre
+  las capas de los dos ojos y `cascade_clear_all` no toca las imágenes por ojo. `SAVAGEWIND_VR_MV_FORCE=448x448` hace
+  la copia por ojo en cada arranque, así la falla ya no depende de la suerte.
+- **Los rayos de luz usaban la cámara del ojo izquierdo en los dos ojos**: sus constantes (la proyección y después la
+  vista inversa) quedaban en la caché por dirección de `sync_cam_buf` después de que `UpdateUniformBuffer` las cambiara,
+  y `vr_sync_patch_any` buscaba los registros solo por la vista. La entrada de la caché ahora se compara con las
+  actualizaciones más nuevas; los registros también se encuentran por la vista inversa, y una proyección en las cuatro
+  filas anteriores pasa a ser la del ojo derecho.
+- **Velocidad**: el arreglo de los rayos y el de set_reuse (abajo) al principio le costaban a multiview un 8% (220,9 a 203,4 fps del visor,
+  `bench.py --ab 3`): cada actualización rehacía un set con los bloques de los ojos, y cada bloque escrito de nuevo se
+  volvía a buscar bajo el lock de los cuadros. El set ahora sigue los rangos de la tabla de multiview, y la búsqueda
+  guarda su copia de los registros hasta que se hace uno nuevo: 220,3 contra 222,4 antes (ruido).
+- **opt set_reuse**: un descriptor set con las copias de constantes de los ojos se conservaba después de que una
+  actualización las cambiara (sus copias nunca le decían al memo qué actualizaciones las tocan); ahora cualquier
+  actualización lo rehace.
+- **Caso nuevo `mv-layers`** (`tools/vr/test_vr_mv_layers.py`): Multiview con los ojos a 0 m y el mismo campo, la copia
+  de sombra forzada por ojo, dos vueltas por Kakariko (mediodía, una noche de lluvia) y el Castillo de Hyrule; compara
+  las imágenes de los rayos, los bloques de cámara, los desenfoques y las imágenes de los ojos. El build anterior: 18
+  fallas; ahora pasa (rayos a lo sumo 0,27% distintos, 95 de 95 bloques de cámara con la del ojo, las imágenes a
+  0,00-0,07 de 255).
+- **Herramientas**: `SAVAGEWIND_VR_MV_DIFF=<archivo>` (builds de VR): cuando aparece el archivo, las pasadas del cuadro
+  siguiente se comparan ojo contra ojo, objetivo por objetivo (y draw por draw para los objetivos de ancho
+  `SAVAGEWIND_VR_MV_DIFF_W`: constantes, texturas, shaders) en `<archivo>.txt`. fake_xr `FAKE_XR_FOV_SYM=1`: los dos ojos
+  con el mismo campo simétrico. validate.py `--only`, `--no-menus`. `swing-hits` cuenta los pasos del sensor
+  (`swing_sensor_steps`): leyendo cada 0,2 s se perdía el corte en una de cada cuatro corridas.
+- El acantilado de Kakariko en y 90 (una mancha abajo a la izquierda distinta entre los ojos) es ruido de sombras del
+  juego: el mismo ojo cambia lo mismo entre dos capturas.
+
 ## 2026-12-15, de noche (la suite completa del merge: una forma de traducción separaba los ojos de Multiview; el test del caballo)
 
 - **Los ojos de Multiview distintos desde el merge**: `eyes-multiview` (los ojos a 0 m) encontró 0,9-4,7% de la imagen

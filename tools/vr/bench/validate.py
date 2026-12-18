@@ -64,6 +64,9 @@ def main():
     ap.add_argument('--limit', type=float, default=1.0,
                     help='the most of the field that may differ between the eyes, %% (Stereo: its fires flicker per eye, 15)')
     ap.add_argument('--min-fps', type=float, default=0, help='fail under this many headset frames a second (0: not judged)')
+    ap.add_argument('--only', nargs='*', default=None,
+                    help='only the scenes whose tags start with these (kak, castle, ...: a quicker look at one place)')
+    ap.add_argument('--no-menus', action='store_true', help='skip turning, third person and the menus')
     a = ap.parse_args()
     run_dir = os.path.join(os.path.abspath(a.out), a.case)
     shutil.rmtree(run_dir, ignore_errors=True)
@@ -113,6 +116,10 @@ def main():
         stop.set(); th.join()
         res['hmd_fps'] = round((v1['frames'] - v0['frames']) / (t1 - t0), 1)
         for place, hour, weather, views in SCENES:
+            if a.only is not None:
+                views = [v for v in views if any(v[0].startswith(o) for o in a.only)]
+                if not views:
+                    continue
             if place:
                 r = game.cmd('goto', place, ok=False, timeout=90)
                 if isinstance(r, dict) and r.get('error'):
@@ -132,31 +139,32 @@ def main():
             if proc.poll() is not None:
                 break
         # turning (first person), then third person orbiting
-        send('stick {} 0.6 0'.format(R)); time.sleep(1.5)
-        shot('turn_fp', 0.6); tags.append('turn_fp')
-        send('stick {} 0 0'.format(R))
-        game.cmd('set', 'vr_view', '1', ok=False); time.sleep(3)
-        shot('third_still'); tags.append('third_still')
-        send('stick {} 0.6 0'.format(R)); time.sleep(1.5)
-        shot('third_orbit', 0.6); tags.append('third_orbit')
-        send('stick {} 0 0'.format(R))
-        game.cmd('set', 'vr_view', '0', ok=False); time.sleep(3)
-        # the inventory and the map, opened and closed: the first frames back
-        for btn in ('plus', 'minus'):
-            game.cmd('press', btn, ok=False)
-            t0 = time.monotonic()
-            while time.monotonic() - t0 < 10 and game.cmd('vr', ok=False, timeout=30).get('world_view') is not False:
-                time.sleep(0.1)
-            time.sleep(1.5)
-            game.cmd('press', btn, ok=False)
-            # (the first frames with the world back: at 160-240 fps the first one or two after the press were still
-            # the closing menu, its flat layer only - no eyes to compare, "no capture")
-            t0 = time.monotonic()
-            while time.monotonic() - t0 < 10 and game.cmd('vr', ok=False, timeout=30).get('world_view') is False:
-                time.sleep(0.02)
-            shot('after_' + btn, 0.6, 4)
-            tags += ['after_%s_%d' % (btn, i) for i in range(4)]
-            send('stick {} 0 0'.format(R)); time.sleep(1.5)
+        if not a.no_menus:
+            send('stick {} 0.6 0'.format(R)); time.sleep(1.5)
+            shot('turn_fp', 0.6); tags.append('turn_fp')
+            send('stick {} 0 0'.format(R))
+            game.cmd('set', 'vr_view', '1', ok=False); time.sleep(3)
+            shot('third_still'); tags.append('third_still')
+            send('stick {} 0.6 0'.format(R)); time.sleep(1.5)
+            shot('third_orbit', 0.6); tags.append('third_orbit')
+            send('stick {} 0 0'.format(R))
+            game.cmd('set', 'vr_view', '0', ok=False); time.sleep(3)
+            # the inventory and the map, opened and closed: the first frames back
+            for btn in ('plus', 'minus'):
+                game.cmd('press', btn, ok=False)
+                t0 = time.monotonic()
+                while time.monotonic() - t0 < 10 and game.cmd('vr', ok=False, timeout=30).get('world_view') is not False:
+                    time.sleep(0.1)
+                time.sleep(1.5)
+                game.cmd('press', btn, ok=False)
+                # (the first frames with the world back: at 160-240 fps the first one or two after the press were still
+                # the closing menu, its flat layer only - no eyes to compare, "no capture")
+                t0 = time.monotonic()
+                while time.monotonic() - t0 < 10 and game.cmd('vr', ok=False, timeout=30).get('world_view') is False:
+                    time.sleep(0.02)
+                shot('after_' + btn, 0.6, 4)
+                tags += ['after_%s_%d' % (btn, i) for i in range(4)]
+                send('stick {} 0 0'.format(R)); time.sleep(1.5)
         alive = proc.poll() is None
     finally:
         common.stop(game, proc, log)

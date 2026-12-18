@@ -2547,6 +2547,13 @@ static void depth_twin_flush(void) {
     TexBackend *b = twin_pending->backend;
     uint32_t mask = twin_pending_mask;
     twin_pending = NULL, twin_pending_mask = 0;
+    // (multiview: the mask is of the game's layers; a per-eye image holds layer L of eye e at 2 L + e, vk_make_stereo.
+    // Taken as the image's own, the twin kept old cascades for some layers of each eye: the light shafts parted)
+    if (b && b->stereo && mask != ~0u) {
+        uint32_t m = 0;
+        for (uint32_t l = 0; l < 32; l++) if (mask >> l & 1) m = l >= 16 ? ~0u : m | 3u << (2 * l);
+        mask = m;
+    }
     if (b) depth_twin_update_layers(vk_cmd(), b, mask);
 }
 static void depth_twin_after_pass(VkCommandBuffer cb) {
@@ -2628,6 +2635,153 @@ static uint8_t det_current(void) { return ps.open && !st.rt_dirty ? ps.detached 
 static uint64_t det_current_key(void) { return ps.open && !st.rt_dirty ? ps.key : det_key(); }
 
 static void vk_end_pass_at(int line);
+#ifdef SW_VR
+// (a test) SAVAGEWIND_VR_MV_DIFF=<file>: multiview's two layers compared. When <file> appears it is removed, and for the
+// next frame every pass's per-eye targets are read back as the pass ends and their left and right layers compared, a
+// line each into <file>.txt: in the order drawn, so the first line that differs names the pass that parted the eyes.
+// Exact only with both eyes the same camera (fake_xr's FAKE_XR_IPD=0 FAKE_XR_FOV_SYM=1). Waits for the GPU each time.
+static const char *mvd_path;
+static FILE *mvd_out;
+static int mvd_pass, mvd_draws;
+static const NvnTexture *mvd_depth;
+static uint32_t mvd_bpp(VkFormat f) {
+    switch (f) {
+    case VK_FORMAT_R8_UNORM: case VK_FORMAT_R8_UINT: case VK_FORMAT_R8_SNORM: return 1;
+    case VK_FORMAT_R8G8_UNORM: case VK_FORMAT_R16_SFLOAT: case VK_FORMAT_R16_UNORM: case VK_FORMAT_D16_UNORM: return 2;
+    case VK_FORMAT_R16G16B16A16_SFLOAT: case VK_FORMAT_R16G16B16A16_UNORM: case VK_FORMAT_R32G32_SFLOAT: return 8;
+    case VK_FORMAT_R32G32B32A32_SFLOAT: case VK_FORMAT_R32G32B32A32_UINT: return 16;
+    default: return 4;   // (RGBA8, RG11B10, RGB10A2, R32, RG16, the depth of a 32-bit depth format)
+    }
+}
+static float mvd_half(uint32_t h, int mant, bool sign) {   // (a float of 5 exponent bits: 10 mantissa bits, or RG11B10's 6 / 5)
+    int e = (int)(h >> mant) & 31;
+    float m = (float)(h & ((1u << mant) - 1)) / (float)(1u << mant), v = e == 31 ? 65504 : e ? ldexpf(1 + m, e - 15) : ldexpf(m, -14);
+    return sign && (h >> (mant + 5) & 1) ? -v : v;
+}
+static int mvd_texel(VkFormat f, bool depth, const uint8_t *p, float v[4]) {   // a texel's values (0: a format not read)
+    uint32_t w;
+    memcpy(&w, p, mvd_bpp(f) >= 4 ? 4 : mvd_bpp(f) == 2 ? 2 : 1);
+    if (depth) { memcpy(v, p, 4); return f == VK_FORMAT_D32_SFLOAT || f == VK_FORMAT_D32_SFLOAT_S8_UINT; }
+    switch (f) {
+    case VK_FORMAT_R8_UNORM: v[0] = p[0] / 255.0f; return 1;
+    case VK_FORMAT_R8G8_UNORM: v[0] = p[0] / 255.0f, v[1] = p[1] / 255.0f; return 2;
+    case VK_FORMAT_R8G8B8A8_UNORM: case VK_FORMAT_R8G8B8A8_SRGB: case VK_FORMAT_B8G8R8A8_UNORM: case VK_FORMAT_B8G8R8A8_SRGB:
+        for (int i = 0; i < 4; i++) v[i] = p[i] / 255.0f;
+        return 4;
+    case VK_FORMAT_B10G11R11_UFLOAT_PACK32:
+        v[0] = mvd_half(w & 0x7ff, 6, false), v[1] = mvd_half(w >> 11 & 0x7ff, 6, false), v[2] = mvd_half(w >> 22, 5, false);
+        return 3;
+    case VK_FORMAT_R16_SFLOAT: v[0] = mvd_half(p[0] | p[1] << 8, 10, true); return 1;
+    case VK_FORMAT_R16G16_SFLOAT: case VK_FORMAT_R16G16B16A16_SFLOAT: {
+        int n = f == VK_FORMAT_R16G16_SFLOAT ? 2 : 4;
+        for (int i = 0; i < n; i++) v[i] = mvd_half(p[2 * i] | p[2 * i + 1] << 8, 10, true);
+        return n;
+    }
+    case VK_FORMAT_R32_SFLOAT: memcpy(v, p, 4); return 1;
+    case VK_FORMAT_R32G32B32A32_SFLOAT: memcpy(v, p, 16); return 4;
+    default: return 0;
+    }
+}
+static int mvd_want(void) {   // SAVAGEWIND_VR_MV_DIFF_W=<width>: the targets that wide, their draws in full
+    static int want = -1;
+    if (want < 0) want = getenv("SAVAGEWIND_VR_MV_DIFF_W") ? atoi(getenv("SAVAGEWIND_VR_MV_DIFF_W")) : 0;
+    return want;
+}
+static void mvd_compare(const NvnTexture *t, const char *what) {
+    TexBackend *b = t ? t->backend : NULL;
+    if (!b || !b->image || !b->stereo || b->layers < 2) {
+        if (t) fprintf(mvd_out, "  %-6s %ux%u fmt %#x at %llx: one layer for both eyes\n", what, t->width, t->height, t->format,
+                       (unsigned long long)t->addr);
+        return;
+    }
+    bool depth = b->aspect & VK_IMAGE_ASPECT_DEPTH_BIT;
+    uint32_t bpp = mvd_bpp(b->format);
+    uint64_t one = (uint64_t)b->width * b->height * bpp;
+    VkCommandBuffer cb = vk_cmd();
+    vk_full_barrier(cb);
+    VkSpan out = vk_readback(one * 2);
+    VkBufferImageCopy c = {.bufferOffset = out.off, .imageExtent = {b->width, b->height, 1},
+                           .imageSubresource = {depth ? VK_IMAGE_ASPECT_DEPTH_BIT : VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 2}};
+    rec_CmdCopyImageToBuffer(cb, b->image, VK_IMAGE_LAYOUT_GENERAL, out.buf, 1, &c);
+    vk_full_barrier(cb);
+    renderer_flush();
+    vk_readback_sync();
+    const uint8_t *L = out.ptr, *R = L + one;
+    uint64_t n = 0;
+    double sum = 0, all = 0;   // (the differences added up, against the left layer's own values)
+    for (uint64_t i = 0; i < (uint64_t)b->width * b->height; i++) {
+        float va[4];
+        int nv = mvd_texel(b->format, depth, L + i * bpp, va);
+        for (int k = 0; k < nv; k++) all += fabsf(va[k]);
+    }
+    uint32_t x0 = ~0u, y0 = ~0u, x1 = 0, y1 = 0, ex = 0, ey = 0;
+    for (uint32_t y = 0; y < b->height; y++) {
+        if (!memcmp(L + (uint64_t)y * b->width * bpp, R + (uint64_t)y * b->width * bpp, (size_t)b->width * bpp)) continue;
+        for (uint32_t x = 0; x < b->width; x++) {
+            uint64_t o = ((uint64_t)y * b->width + x) * bpp;
+            if (!memcmp(L + o, R + o, bpp)) continue;
+            if (!n++) ex = x, ey = y;
+            x0 = x < x0 ? x : x0, x1 = x > x1 ? x : x1, y0 = y < y0 ? y : y0, y1 = y > y1 ? y : y1;
+            float va[4], vb[4];
+            int nv = mvd_texel(b->format, depth, L + o, va);
+            mvd_texel(b->format, depth, R + o, vb);
+            for (int i = 0; i < nv; i++) sum += fabs((double)va[i] - vb[i]);
+        }
+    }
+    fprintf(mvd_out, "  %-6s %ux%u (image %ux%u, vk %d) fmt %#x at %llx: %s %.3f%%", what, t->width, t->height, b->width, b->height,
+            b->format, t->format, (unsigned long long)t->addr, n ? "DIFFERS" : "same", 100.0 * (double)n / ((double)b->width * b->height));
+    if (n) {
+        uint64_t o = ((uint64_t)ey * b->width + ex) * bpp;
+        fprintf(mvd_out, " amount %.5f%% box %u,%u-%u,%u first", all > 0 ? 100 * sum / all : -1.0, x0, y0, x1, y1);
+        for (int e = 0; e < 2; e++) {
+            fprintf(mvd_out, e ? " | " : " ");
+            for (uint32_t i = 0; i < bpp; i++) fprintf(mvd_out, "%02x", (e ? R : L)[o + i]);
+        }
+    }
+    if ((int)t->width == mvd_want()) {   // (the width asked for: how much is in the left layer's rows, 16 bands from the top)
+        fprintf(mvd_out, " bands");
+        for (uint32_t q = 0; q < 16; q++) {
+            double m = 0;
+            uint32_t r0 = b->height * q / 16, r1 = b->height * (q + 1) / 16;
+            for (uint32_t y = r0; y < r1; y++)
+                for (uint32_t x = 0; x < b->width; x++) {
+                    float v[4] = {0};
+                    mvd_texel(b->format, depth, L + ((uint64_t)y * b->width + x) * bpp, v);
+                    m += v[0];
+                }
+            fprintf(mvd_out, " %.4g", m / ((double)(r1 - r0) * b->width));
+        }
+    }
+    fputc('\n', mvd_out);
+}
+static void mvd_pass_end(void) {   // (outside the pass that just ended)
+    NvnTexture *c[8];
+    int n = ps.dbg_n;
+    const NvnTexture *d = mvd_depth;
+    memcpy(c, ps.dbg, sizeof c);
+    fprintf(mvd_out, "pass %d%s draws %d first fs %016llx\n", mvd_pass++, pass_mv ? " multiview" : pass_mixed ? " MIXED" : "", mvd_draws,
+            (unsigned long long)ps.fs);
+    mvd_draws = 0;
+    char w[16];
+    for (int i = 0; i < n; i++) if (c[i]) { snprintf(w, sizeof w, "c%d", i); mvd_compare(c[i], w); }
+    if (d) mvd_compare(d, "depth");
+    fflush(mvd_out);
+}
+static void mvd_frame_end(void) {
+    static int on = -1;
+    if (on < 0) mvd_path = getenv("SAVAGEWIND_VR_MV_DIFF"), on = mvd_path && *mvd_path;
+    if (!on) return;
+    if (mvd_out) { fprintf(mvd_out, "end\n"); fclose(mvd_out); mvd_out = NULL; return; }
+    if (access(mvd_path, F_OK)) return;
+    unlink(mvd_path);
+    char p[512];
+    snprintf(p, sizeof p, "%s.txt", mvd_path);
+    vk_end_pass_at(0);
+    mvd_out = fopen(p, "w");
+    mvd_pass = mvd_draws = 0;
+}
+#endif
+
 void vk_end_pass(void) { vk_end_pass_at(0); }
 #define vk_end_pass() vk_end_pass_at(__LINE__)
 static void vk_end_pass_at(int line) {
@@ -2657,6 +2811,9 @@ static void vk_end_pass_at(int line) {
     if (ps.nlinear) barr.other = true;  // (copies to memory)
     for (int i = 0; i < ps.nlinear; i++) readback_schedule(vk_cmd(), ps.linear[i], &ps.linear_view[i], ps.linear_has_view[i]);
     ps.nlinear = 0;
+#ifdef SW_VR
+    if (__builtin_expect(mvd_out != NULL, 0)) mvd_pass_end();
+#endif
     // (debug frame) what the pass drew: its targets, as begin_pass recorded them (st.rt may name the next pass's)
     if (g_debug_frame && ps.dbg_n && ps.dbg[0] && ps.dbg[0]->backend) {
         char path[256];
@@ -2969,6 +3126,7 @@ static TexBackend *cca_target(uint32_t *layer) {
     if (!b || !b->image || b->aspect != VK_IMAGE_ASPECT_DEPTH_BIT || b->layers < 2 || b->layers > 32 || b->levels != 1 ||
         b->samples != 1 || b->base_type != VK_IMAGE_VIEW_TYPE_2D_ARRAY)
         return NULL;
+    if (b->stereo) return NULL;   // (multiview: a layer of the game's is two of the image's, see vk_make_stereo)
     for (int i = 0; i < st.rt.ncolor && i < 8; i++) if (st.rt.color[i]) return NULL;
     uint32_t ly = st.rt.has_dview && (st.rt.dview.setmask & 2) ? st.rt.dview.min_layer : 0;
     *layer = ly < b->layers ? ly : b->layers - 1;
@@ -3259,6 +3417,9 @@ static void begin_pass(void) {
     ps.ncolor = (uint32_t)st.rt.ncolor;
     ps.dbg_n = st.rt.ncolor > 8 ? 8 : st.rt.ncolor;
     for (int i = 0; i < ps.dbg_n; i++) ps.dbg[i] = st.rt.color[i];
+#ifdef SW_VR
+    mvd_depth = st.rt.depth;
+#endif
     {   // (debugging) SAVAGEWIND_LOG_RENDER_TEX=<w>x<h>: passes that draw into textures of that size
         static int lw = -1, lh;
         if (lw < 0) { lw = 0; if (getenv("SAVAGEWIND_LOG_RENDER_TEX")) sscanf(getenv("SAVAGEWIND_LOG_RENDER_TEX"), "%dx%d", &lw, &lh); }
@@ -3279,6 +3440,15 @@ static void begin_pass(void) {
             ps.linear_has_view[ps.nlinear++] = st.rt.has_cview[i];
             linear_target_sync(st.rt.color[i]);
         }
+#ifdef SW_VR
+    {   // (a test) SAVAGEWIND_VR_MV_FORCE=<w>x<h>: multiview's targets that size made per-eye whatever their draws read -
+        // what a stray mark did to the sun's shadow copy (448x448) in about one boot in six
+        static int fw = -1, fh;
+        if (fw < 0) { fw = 0; if (getenv("SAVAGEWIND_VR_MV_FORCE")) sscanf(getenv("SAVAGEWIND_VR_MV_FORCE"), "%dx%d", &fw, &fh); }
+        for (int i = 0; fw && mv_on() && i < ps.dbg_n; i++)
+            if (st.rt.color[i] && (int)st.rt.color[i]->width == fw && (int)st.rt.color[i]->height == fh) mv_pend(st.rt.color[i]);
+    }
+#endif
     ps.dbg_draws = 0;
     ps.samples = 1;
     for (int i = 0; i < st.rt.ncolor; i++) {
@@ -7234,7 +7404,11 @@ static inline void cbuf_prefetch(int stage, const ShaderInfo *si) {
 #ifdef SW_VR
 // (VR) the eyes' constant buffers: exec_desc.c cbuf_info asks here first, before the patches below (vk_exec_cbuf_patch) -
 // multiview's per-eye rows, the lights' view rays per eye, synchronous stereo's right camera; the cbuf research log
+// (opt set_reuse) set when the answer's gcopy_last_mask is its own (multiview's table: the updates over its block);
+// otherwise cbuf_info takes any update as touching it
+bool cbuf_vr_masked;
 bool vk_exec_cbuf_vr(int stage, ShaderInfo *si, int k, Range r, uint64_t size, VkDescriptorBufferInfo *out) {
+    cbuf_vr_masked = false;
     {   // (research) SAVAGEWIND_VR_CBUF_DIFF=<present>: from that present on, for 4 presents, every constant buffer a draw
         // binds - the eye, the shader, the slot, the address, the size, a hash of its bytes and its first 8 floats - to
         // the log ([cbuf]); a pair's two frames compared show what the game changes between the eyes (fire light, 2026-11-27)
@@ -7323,6 +7497,7 @@ bool vk_exec_cbuf_vr(int stage, ShaderInfo *si, int k, Range r, uint64_t size, V
                 uint64_t pending = vk_pending_seq();
                 if (chunks[mvc[ms].chunk].seq < pending) chunks[mvc[ms].chunk].seq = pending;
                 mv_f_cached++;
+                gcopy_last_mask = mvc[ms].mask, cbuf_vr_masked = true;
                 { *out = mvc[ms].d; return true; }
             }
         }
@@ -7372,6 +7547,7 @@ bool vk_exec_cbuf_vr(int stage, ShaderInfo *si, int k, Range r, uint64_t size, V
                 if (r.addr < uubt[i].hi && uubt[i].lo < r.addr + (r.size ? r.size : half)) mask |= 1ull << i;
             mvc[ms].addr = hud_src ? 0 : r.addr, mvc[ms].size = r.size, mvc[ms].half = half, mvc[ms].gen = gen, mvc[ms].serial = uub_serial;
             mvc[ms].mask = mask, mvc[ms].chunk = active, mvc[ms].d = dd;
+            if (!hud_src) gcopy_last_mask = mask, cbuf_vr_masked = true;   // (opt set_reuse: exec_desc.c cbuf_info)
             { *out = dd; return true; }
         }
     }
@@ -9033,18 +9209,41 @@ static uint64_t camc_addr[CAMC_N];
 static uint32_t camc_gen[CAMC_N];
 static uint64_t camc_rows[CAMC_N][4];
 static bool camc_any[CAMC_N];
+static uint64_t camc_serial[CAMC_N];   // (uub_serial when it was made, or last found unchanged)
+static uint64_t camc_mask[CAMC_N], camc_cgen[CAMC_N];   // (the uubt ranges over it, as of list generation camc_cgen)
+// the uubt ranges over [addr, end): uub_note flushes the generation when a range is added or grown
+static uint64_t camc_uub_mask(uint64_t addr, uint64_t end) {
+    uint64_t m = 0;
+    for (int k = 0; k < nuub; k++) if (addr < uubt[k].hi && uubt[k].lo < end) m |= 1ull << k;
+    return m;
+}
 // the rows of constant buffer `addr` with the camera in them (cached for the frame); NULL: none
 static const uint64_t *sync_cam_buf(uint64_t addr, uint64_t size) {
     unsigned h = (unsigned)((addr * 0x9E3779B97F4A7C15ull) >> 52);
     unsigned s = h;
+    uint64_t end = addr + (size < 0x400 ? size : 0x400);
     for (int i = 0; i < 16; i++) {
         s = (h + i) & (CAMC_N - 1);
         if (camc_gen[s] != taint_now) break;
-        if (camc_addr[s] == addr) return camc_any[s] ? camc_rows[s] : NULL;
+        if (camc_addr[s] == addr) {
+            // (written again since by UpdateUniformBuffer: another block. The light shafts' slices and a hundred others
+            // go through one address, and the first one's answer stood for all of them. Only the ranges over it are
+            // looked at: every range on every draw cost 4% of multiview's frames, 2026-12-17)
+            bool stale = false;
+            if (camc_serial[s] != uub_serial) {
+                uint64_t gen = __atomic_load_n(&gcopy_gen, __ATOMIC_RELAXED);
+                if (camc_cgen[s] != gen) camc_mask[s] = camc_uub_mask(addr, end), camc_cgen[s] = gen;
+                for (uint64_t m = camc_mask[s]; m && !stale; m &= m - 1) stale = uubt[__builtin_ctzll(m)].serial > camc_serial[s];
+                if (!stale) camc_serial[s] = uub_serial;
+            }
+            if (!stale) return camc_any[s] ? camc_rows[s] : NULL;
+            break;
+        }
     }
     extern bool vr_sync_camera_rows(const void *, uint64_t, uint64_t *);
-    bool v = vr_sync_camera_rows((const void *)(uintptr_t)addr, size < 0x400 ? size : 0x400, camc_rows[s]);  // (census: within 0x310)
-    camc_gen[s] = taint_now, camc_addr[s] = addr, camc_any[s] = v;
+    bool v = vr_sync_camera_rows((const void *)(uintptr_t)addr, end - addr, camc_rows[s]);  // (census: within 0x310)
+    camc_gen[s] = taint_now, camc_addr[s] = addr, camc_any[s] = v, camc_serial[s] = uub_serial;
+    camc_mask[s] = camc_uub_mask(addr, end), camc_cgen[s] = __atomic_load_n(&gcopy_gen, __ATOMIC_RELAXED);
     return v ? camc_rows[s] : NULL;
 }
 // (multiview) the 2D texture slots of a shader bound to per-eye images at this draw (ShaderKey.mv_tex)
@@ -9056,6 +9255,63 @@ static uint32_t mv_tex_mask(const ShaderInfo *info, int sg) {
         if (t && t->backend && ((TexBackend *)t->backend)->stereo) m |= 1u << i;
     }
     return m;
+}
+
+// (SAVAGEWIND_VR_MV_DIFF) what a draw into a small target reads: its constant buffers - with the camera's rows or not, and
+// the first floats that differ for the right eye - and its textures (E: per-eye, the shader reading the draw's own layer)
+static void mvd_draw_log(Prog *pr) {
+    int want = mvd_want();
+    if (!want || !st.rt.ncolor || !st.rt.color[0] || (int)st.rt.color[0]->width != want) return;
+    if (ps.open) vk_end_pass_at(0);   // (and what the draws before left, compared: a pass a draw)
+    extern bool vr_sync_patch_any(const void *, uint64_t, void *);
+    const ShaderInfo *in[2] = {pr->vi, pr->fi};
+    extern void vr_sync_write_camera(FILE *);
+    if (!mvd_draws) vr_sync_write_camera(mvd_out);
+    fprintf(mvd_out, " draw %d fs %016llx target %llx%s\n", mvd_draws, (unsigned long long)g_cur_fs_hash, (unsigned long long)st.rt.color[0]->addr,
+            pass_mv ? "" : " (not multiview)");
+    for (int sg = 0; sg < 2; sg++) {
+        if (!in[sg]) continue;
+        uint32_t mvt = mv_tex_mask(in[sg], sg);
+        for (int k = 3; k < 18; k++) {
+            if (!(in[sg]->cbuf_mask & (1u << k))) continue;
+            Range u = st.ubuf[sg][k - 3];
+            fprintf(mvd_out, "   st %d c%d %llx+%llu mv %d rows %d:", sg, k, (unsigned long long)u.addr, (unsigned long long)u.size,
+                    (in[sg]->mv_cbufs >> k) & 1, in[sg]->mv_rows[k]);
+            static float r[0x10000 / 4];
+            uint64_t n = u.size < sizeof r ? u.size : sizeof r;
+            if (u.addr >= GUEST_LO && n && u.addr + n <= GUEST_HI) {
+                const float *g = (const float *)(uintptr_t)u.addr;
+                bool cam = sync_cam_buf(u.addr, n) != NULL, pat = vr_sync_patch_any(g, n, r);
+                fprintf(mvd_out, " camera %d patched %d;", cam, pat);
+                for (uint64_t i = 0, c = 0; pat && i < n / 4 && c < 12; i++)
+                    if (memcmp(&g[i], &r[i], 4)) fprintf(mvd_out, " [%llu] %.6g|%.6g", (unsigned long long)i, g[i], r[i]), c++;
+                static int all = -1;   // SAVAGEWIND_VR_MV_DIFF_ROWS=<n>: that many floats of each block (8)
+                if (all < 0) all = getenv("SAVAGEWIND_VR_MV_DIFF_ROWS") ? atoi(getenv("SAVAGEWIND_VR_MV_DIFF_ROWS")) : 8;
+                fprintf(mvd_out, " first");
+                for (uint64_t i = 0; i < n / 4 && i < (uint64_t)all; i++) fprintf(mvd_out, " %.5g", g[i]);
+            }
+            fputc('\n', mvd_out);
+        }
+        for (int i = 0; i < in[sg]->ntex; i++) {
+            NvnTexture *t = shader_texture_object(sg, (ShaderTexture *)&in[sg]->tex[i]);
+            TexBackend *b = t ? t->backend : NULL;
+            fprintf(mvd_out, "   st %d t%d type %d: %ux%u fmt %#x at %llx %s\n", sg, i, in[sg]->tex[i].type, t ? t->width : 0, t ? t->height : 0,
+                    t ? t->format : 0, (unsigned long long)(t ? t->addr : 0), !b ? "no image" : !b->stereo ? "one layer" : (i < 32 && (mvt >> i & 1)) ? "E" : "STEREO BUT NOT READ SO");
+        }
+    }
+    static uint64_t seen[64];
+    static int ns;
+    int q = 0;
+    while (q < ns && seen[q] != g_cur_fs_hash) q++;
+    if (q < ns || ns >= 64) return;
+    seen[ns++] = g_cur_fs_hash;
+    for (int sg = 0; sg < 2; sg++) {
+        if (!in[sg] || !in[sg]->msl) continue;
+        char path[512];
+        snprintf(path, sizeof path, "%s.%016llx.%s", mvd_path, (unsigned long long)g_cur_fs_hash, sg ? "frag" : "vert");
+        FILE *f = fopen(path, "w");
+        if (f) fputs(in[sg]->msl, f), fclose(f);
+    }
 }
 
 static int sync_dep_why;   // (SAVAGEWIND_VR_SYNC_LOG=1) 1 + the stage whose constants hold the camera, 3 + a texture
@@ -9514,6 +9770,9 @@ static void draw_(CmdRec *r, bool indexed) {
                 if (fo) fputs(pr->vi->msl, fo), fclose(fo);
             }
         }
+#ifdef SW_VR
+        mvd_draws++;
+#endif
         if (pass_mv) mv_draws++;
         else if (pass_mixed) mv_draws_mixed++;
         else mv_draws_single++;
@@ -9527,6 +9786,7 @@ static void draw_(CmdRec *r, bool indexed) {
         return;
     }
 #ifdef SW_VR
+    if (__builtin_expect(mvd_out != NULL, 0)) mvd_draw_log(pr);
     {   // synchronous stereo: the left pass marks, the right one draws only into marked targets (mono passes, above)
         extern bool vr_sync_mode(void);
         if (sync_right) {
@@ -14188,6 +14448,7 @@ void vk_mv_frame_end(void) {
         for (int i = 0; i < mv_npending; i++) vk_make_stereo(mv_pending[i]);
         mv_npending = 0;
     }
+    mvd_frame_end();
     taint_now++;   // (the marks are a frame's)
     mv_serial++;
     { extern void vr_sync_diag_frame(uint64_t, uint64_t); vr_sync_diag_frame(mv_f_patched, mv_f_plain); }
