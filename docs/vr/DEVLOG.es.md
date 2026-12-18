@@ -7,7 +7,7 @@ en [../VR.md](../VR.md) (variables, tests) y la ingeniería inversa en [re-notes
 probar con el visor puesto, en [CHECKLIST.es.md](CHECKLIST.es.md); el estado de cada feature, en
 [FEATURES.es.md](FEATURES.es.md).
 
-## 2026-12-18 (vectores de movimiento por objeto de Multiview para el TAA; B14 a 90 Hz; un cuadro de la cámara del juego después del mapa; controles Pico y Cosmos; un giroscopio que mecía la vista; parches de código de mods en VR)
+## 2026-12-18 (vectores de movimiento por objeto de Multiview para el TAA; B14 a 90 Hz; un cuadro de la cámara del juego después del mapa; controles Pico y Cosmos; un giroscopio que mecía la vista; parches de código de mods en VR; una charla en la pantalla desde que empieza)
 
 - **Multiview no tenía vectores de movimiento de sus objetos**: con Opciones > VR > Rendimiento apagado (TAA en el
   visor), la gente, los animales y el cuerpo de Link recibían sólo el movimiento de la cámara, así que todo lo que se
@@ -78,6 +78,17 @@ probar con el visor puesto, en [CHECKLIST.es.md](CHECKLIST.es.md); el estado de 
   en el que murió el driver" nunca ve los de VR; desde una caché nueva hecha por Setup (49 s) Multiview armó 1660
   pipelines jugando contra 1015 de Mono, con los mismos congelamientos (cargando). (4) El release aarch64 de VR instala
   su propio qemu.
+- **Una charla mostraba la imagen de los ojos hasta que se dibujaba su cuadro de diálogo**: VR lleva una charla a la
+  pantalla virtual al empezar (antes del primer dibujo del cuadro: cambiar cuando ya dibuja perdía el texto y las
+  opciones, 2026-11-24), pero solo para eventos cuyo nombre empieza con `Npc_`; el del pintor de Kakariko es
+  `NPC_artist_009`, que pasaba a la pantalla tarde, por "a dialogue". Ahora cualquiera de los dos
+  (`SAVAGEWIND_VR_NPC_CASE=0`: como antes). Caso nuevo `talk` (`test_vr_talk.py`, I07): Link camina hasta el pintor
+  con el stick, la A del control: la primera línea de VR de la charla es la pantalla virtual, solo capas quad
+  (1374x772) mientras dura, A hasta el final (4 veces) y vuelve el mundo; la regla vieja falla. La suite suma también
+  `events` (`test_vr_events.py`, que no estaba): cada modo de eventos y uno retenido a 30 fps como la entrada del
+  Maestro Kohga, en la pantalla a 30 cuadros por segundo (E05). Anotado, todavía no es un bug: los viajeros del camino
+  (`Npc_TripMaster_00`, `Npc_Road_002`) caminan, así que empezar a hablarles es cuestión de suerte, y una charla no
+  terminó en 60 toques de A (probablemente una pregunta repetida; para mirar en el visor).
 - **Mods en VR (sección 3 de STATUS)**: los parches de código de un mod (SWMM+ convierte un `.pchtxt` / `.ips` en
   `savagewind-code/<mod>/patches.txt`) hacen que las funciones que cambian se traduzcan de nuevo al iniciar, y los
   cambios de VR al juego son sitios de hook dentro de las funciones del juego: caso nuevo `mod-code`

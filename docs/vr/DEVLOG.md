@@ -5,7 +5,7 @@
 What was done, how it was tested and what is left, newest first. Settings and tests: [../VR.md](../VR.md); reverse
 engineering: [re-notes.md](re-notes.md); the state of every feature: [FEATURES.md](FEATURES.md).
 
-## 2026-12-18 (Multiview's object motion vectors for TAA; B14 at 90 Hz; a frame of the game's camera after the map; Pico and Cosmos controllers; a gyroscope swinging the view; mods' code patches in VR)
+## 2026-12-18 (Multiview's object motion vectors for TAA; B14 at 90 Hz; a frame of the game's camera after the map; Pico and Cosmos controllers; a gyroscope swinging the view; mods' code patches in VR; a talk on the screen from its start)
 
 - **Multiview had no motion vectors of its own objects**: with Options > VR > Performance off (TAA in the headset),
   people, animals and Link's body got the camera's motion alone, so whatever moved smeared. Two faults: its passes
@@ -71,6 +71,16 @@ engineering: [re-notes.md](re-notes.md); the state of every feature: [FEATURES.m
   applied after it. (3) Setup precompiles only the flat variants, so its "skip the pipeline a driver died in" never
   meets VR's; from a fresh cache made by Setup (49 s) Multiview built 1660 pipelines in play against Mono's 1015 with
   the same freezes (while loading). (4) The aarch64 VR release installs its own qemu.
+- **A talk showed the eyes' picture until its dialogue box drew**: VR takes a talk to the virtual screen as it starts
+  (before the box's first draw: switching once it draws lost the text and choices, 2026-11-24), but only for event
+  names starting `Npc_`; Kakariko's painter's is `NPC_artist_009`, which went to the screen late, on "a dialogue".
+  Now either case (`SAVAGEWIND_VR_NPC_CASE=0`: as before). New case `talk` (`test_vr_talk.py`, I07): Link walked up
+  to the painter with the thumbstick, the controller's A: the talk's first VR line is the virtual screen, only quad
+  layers (1374x772) while it lasts, A through it (4 presses) and the world back; the old rule fails it. The suite
+  also gets `events` (`test_vr_events.py`, which was not in it): each events mode and one held at 30 fps as Master
+  Kohga's entrance is, on the screen at 30 frames a second (E05). Noted, not a bug yet: the travellers on the road
+  (`Npc_TripMaster_00`, `Npc_Road_002`) walk, so starting their talk is a matter of luck, and one did not end in 60
+  presses of A (likely a question asked again; to look at in the headset).
 - **Mods in VR (STATUS section 3)**: a mod's code patches (SWMM+ turns a `.pchtxt` / `.ips` into
   `savagewind-code/<mod>/patches.txt`) make the functions they change translated again at start, and VR's changes to
   the game are hook sites inside the game's functions: new case `mod-code` (`test_vr_mod_code.py`) deploys a mod that

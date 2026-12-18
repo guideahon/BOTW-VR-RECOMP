@@ -13,7 +13,7 @@ En español: [FEATURES.es.md](FEATURES.es.md).
   the game window and `savagewind.log` if you can.
 - **Origin**: BVR from BetterVR, Mod this mod's own, SW Savage Wind's.
 
-Summary: 205 features; implemented 189, AI validated 178, human validated 4, failing in the headset 1.
+Summary: 205 features; implemented 189, AI validated 180, human validated 4, failing in the headset 1.
 
 ## V. Headset and picture
 
@@ -190,7 +190,7 @@ Summary: 205 features; implemented 189, AI validated 178, human validated 4, fai
 | I04 | The item windows: a chest's item, a new item, the inventory's description | Mod | ✅ | ✅ | ✅ | Open a chest; open the inventory: the boxes at the game's size and place |
 | I05 | Riding a horse (test_vr_ride_swim.py) | SW | ✅ | ✅ | ⬜ | Mount and ride: the view follows |
 | I06 | Gliding, climbing, swimming (climbing: test_vr_climb.py; swimming: test_vr_ride_swim.py; gliding: test_vr_glide.py, the jump in the air (the right stick up) opens it, ~3 m/s down, the stick steers, the eye in his head) | SW | ✅ | ✅ | ⬜ | Try each |
-| I07 | Cooking, talking, shopping | SW | ✅ | ⬜ | ⬜ | Cook at a pot, buy at a shop |
+| I07 | Cooking, talking, shopping (test_vr_talk.py: talking to Kakariko's painter on the virtual screen from its start, through with A, the world back; cooking and shops not yet driven by a test) | SW | ✅ | 🟡 | ⬜ | Cook at a pot, buy at a shop |
 | I08 | Soothing the horse: on horseback with nothing in hand, the right trigger (BetterVR 1.0.2) | BVR | ✅ | ✅ | ⬜ | Ride with no weapon out and pull the right trigger: the horse calms down, no weapon is drawn; with a weapon out it attacks |
 | I09 | Petting the horse: an empty hand patting low ahead (its neck) | Mod | ✅ | ✅ | ⬜ | Riding, pat the air low in front of you: Link pets the horse |
 
@@ -220,7 +220,7 @@ Summary: 205 features; implemented 189, AI validated 178, human validated 4, fai
 | H06 | Performance overlay in the headset | BVR | ✅ | ✅ | ⬜ | Video > Performance overlay: up and to the right |
 | H07 | VR options in the game | BVR | ✅ | ✅ | ⬜ | Pause > System > Options > VR |
 | H08 | Controls guide page | BVR | ✅ | ✅ | ⬜ | Options > VR > Controls guide: each button and gesture |
-| H09 | Dialogues and texts readable (test_vr_text.py: the pause menu on the virtual screen, 1374x772, its text sharp; an NPC dialogue takes the same screen, not yet driven by a test) | SW | ✅ | 🟡 | ⬜ | Talk to someone: it reads well on the screen |
+| H09 | Dialogues and texts readable (test_vr_text.py: the pause menu on the virtual screen, 1374x772, its text sharp; an NPC dialogue takes the same screen from its start, test_vr_talk.py) | SW | ✅ | ✅ | ⬜ | Talk to someone: it reads well on the screen |
 | H10 | Screen markers placed on the floating HUD (names, targets) | BVR | ✅ | 🟡 | ⬜ | Lock on to an enemy, pin a map marker: the marker sits over the thing, not nearer the centre (HUD following the gaze) |
 | H11 | The stamina wheel placed for the floating HUD (first person: upper left, right of the champions' abilities; test_vr_stamina.py) | BVR | ✅ | ✅ | ⬜ | Sprint or climb in first person with a save past the Divine Beasts: the wheel beside the champions' icons, not over Mipha's Grace |
 | H12 | UI blending fixes | BVR | ➖ | ✅ | ⬜ | Not needed here: the HUD is split another way; captures look right |
@@ -234,7 +234,7 @@ Summary: 205 features; implemented 189, AI validated 178, human validated 4, fai
 | E02 | Cutscenes always first person, third person or flat | BVR | ✅ | ✅ | ⬜ | Try each mode with an event (opening a chest) |
 | E03 | Black bars for cutscenes on the flat screen | BVR | ✅ | ✅ | ⬜ | Options > VR > Cutscene black bars |
 | E04 | Events without the frame rate drop (chests appearing, opening) | Mod | ✅ | ✅ | ⬜ | Clear a camp: the chest appears at a good frame rate |
-| E05 | Events that must run at 30 fps (Kohga) on the screen | SW+Mod | ✅ | ⬜ | ⬜ | Only if you get there |
+| E05 | Events that must run at 30 fps (Kohga) on the screen (test_vr_events.py held: the opening event held at 30 fps as Kohga's is, on the virtual screen at 30 frames a second) | SW+Mod | ✅ | ✅ | ⬜ | Only if you get there |
 
 ## O. Options, install and platform
 
