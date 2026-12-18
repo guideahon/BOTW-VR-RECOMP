@@ -72,7 +72,7 @@ def main():
         t = time.monotonic()
         while time.monotonic() - t < 10:
             ack = read(live + '.ack').split()
-            if ack and int(ack[0]) >= seq:
+            if ack and ack[0].isdigit() and int(ack[0]) >= seq:
                 return
             time.sleep(.03)
 

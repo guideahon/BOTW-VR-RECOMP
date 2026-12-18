@@ -68,7 +68,7 @@ Bugs y pendientes sobre lo que ya existe, en orden. Cada punto dice cómo saber 
 | ID | Qué | Estado | Próximo paso |
 |---|---|---|---|
 | O18 | Multiview: humo, parte del suelo y un marcador de enemigo en un solo ojo; ventanas de objetos estiradas (visor, 2026-11-25) | el modo por defecto desde 2026-12-12: fake_xr muestra los ojos iguales en siete lugares (a 0 m) y, con los ojos separados, cada ojo dibujando desde su lugar (`test_vr_eye_shift.py`); los arreglos del HUD y del terreno vinieron después de ese reporte | un reporte en el visor con el build actual; capturar los dos ojos donde difiera (`SAVAGEWIND_VR_DUMP_EYES`) |
-| B14 | El equipo parpadeando al correr: arreglado y probado a ~200 fps de fake_xr, pero con el equipo propio de la partida 100% el código viejo aguantaba a ese ritmo: el caso del tester necesita el ritmo del visor | arreglo sin confirmar en el visor | reporte del visor; o fake_xr limitado a 90 Hz |
+| B14 | El equipo parpadeando al correr: arreglado y probado a ~200 fps de fake_xr, pero con el equipo propio de la partida 100% el código viejo aguantaba a ese ritmo: el caso del tester necesita el ritmo del visor | arreglo sin confirmar en el visor; fake_xr a 90 Hz pasa con el equipo propio de la partida (2026-12-18, `body-run-gear-90`) | reporte del visor |
 | H10 | Los marcadores sobre enemigos quedan en el panel del HUD, no a la profundidad del enemigo | conocido, "ignorar por ahora" en el checklist | ver "Falta implementar" |
 | - | Animales y enemigos se congelan a unos metros y se mueven sólo de cerca (visor, 2026-11-24) | **probablemente arreglado en `merge-beta1` (2026-12-10):** VR ponía en cero todas las consultas de oclusión para ocultar el destello del sol, y Savage Wind encontró (#1361) que un sol "no visto" hacía que los enemigos no persiguieran; ahora sólo la del sol, informada como 1, como upstream | confirmarlo en el visor: una partida frente a animales y enemigos |
 | - | `test_vr_climb.py`: el rumbo de Link deriva decenas de grados entre `goto`s, distinto en cada corrida (probablemente por los fps) | el test ahora lo corrige; la causa no se midió | medir la deriva contra los fps |
@@ -107,7 +107,7 @@ también en [BETTERVR-GAP.es.md](BETTERVR-GAP.es.md).
 
 | ID | Qué | Cómo |
 |---|---|---|
-| O18 | ~~Multiview por defecto~~: **Automático desde 2026-12-12** (165,9 contra 122,5 fps en el visor) | falta: vectores de movimiento por objeto para el TAA, las pasadas mixtas de reflejos de 64x64, el Escalado de Video (Automático elige Estéreo si está activo); la confirmación en un visor |
+| O18 | ~~Multiview por defecto~~: **Automático desde 2026-12-12** (165,9 contra 122,5 fps en el visor) | falta: el Escalado de Video (Automático elige Estéreo si está activo); la confirmación en un visor (vectores de movimiento por objeto desde 2026-12-18; las pasadas mixtas de 64x64 benignas) |
 | O13 | Las sombras del sol una vez por par estéreo (apagado: las del ojo derecho salían mal) | ahora solo para Estéreo: Multiview, el modo por defecto, ya las dibuja una vez por par. Necesita el ajuste de cascadas del juego con la cámara izquierda del par (RE) |
 | - | Más velocidad: el hilo que traduce es el límite en todos los modos (GPU 64-69%) | costos por draw (descriptor sets 1,2 ms, preparación 1,1 ms por cuadro); PGO contra PGO; medir una CPU más lenta |
 | O17 | ~~Estéreo sincrónico~~ | ya no hace falta: Multiview, el modo por defecto, es un cuadro del juego por par |

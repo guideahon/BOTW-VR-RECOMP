@@ -157,6 +157,70 @@ static XrResult XRAPI_CALL fx_DestroyAction(XrAction h) {
     return XR_SUCCESS;
 }
 
+// The interaction profiles' input and output paths, as the OpenXR spec lists them (1.0 and the controllers'
+// extensions): a runtime refuses a whole suggestion with one path it does not have (XR_ERROR_PATH_UNSUPPORTED), and one
+// for a profile whose extension was not enabled - that controller then gets none of the app's bindings. Per hand
+// "both", "left" or "right"; a stick or pad also by its /x /y. Profiles not listed are taken as they come
+#define POSES "grip/pose aim/pose output/haptic "
+#define STICK(n) n " " n "/x " n "/y " n "/click " n "/touch "
+static const struct {
+    const char *profile, *ext, *both, *left, *right;
+} profile_paths[] = {
+    {"/interaction_profiles/khr/simple_controller", NULL, POSES "select/click menu/click", "", ""},
+    {"/interaction_profiles/oculus/touch_controller", NULL,
+     POSES "squeeze/value trigger/value trigger/touch thumbrest/touch " STICK("thumbstick"),
+     "x/click x/touch y/click y/touch menu/click", "a/click a/touch b/click b/touch system/click"},
+    {"/interaction_profiles/valve/index_controller", NULL,
+     POSES "system/click system/touch a/click a/touch b/click b/touch squeeze/value squeeze/force trigger/click "
+     "trigger/value trigger/touch " STICK("thumbstick") "trackpad trackpad/x trackpad/y trackpad/force trackpad/touch",
+     "", ""},
+    {"/interaction_profiles/microsoft/motion_controller", NULL,
+     POSES "menu/click squeeze/click trigger/value " STICK("thumbstick") STICK("trackpad"), "", ""},
+    {"/interaction_profiles/htc/vive_controller", NULL,
+     POSES "system/click squeeze/click menu/click trigger/click trigger/value " STICK("trackpad"), "", ""},
+    {"/interaction_profiles/htc/vive_cosmos_controller", "XR_HTC_vive_cosmos_controller_interaction",
+     POSES "shoulder/click squeeze/click trigger/click trigger/value " STICK("thumbstick"),
+     "x/click y/click menu/click", "a/click b/click system/click"},
+    {"/interaction_profiles/bytedance/pico4_controller", "XR_BD_controller_interaction",
+     POSES "trigger/click trigger/value trigger/touch squeeze/click squeeze/value thumbrest/touch " STICK("thumbstick"),
+     "x/click x/touch y/click y/touch menu/click", "a/click a/touch b/click b/touch system/click"},
+    {"/interaction_profiles/bytedance/pico_neo3_controller", "XR_BD_controller_interaction",
+     POSES "menu/click system/click trigger/click trigger/value trigger/touch squeeze/click squeeze/value "
+     "thumbrest/touch " STICK("thumbstick"),
+     "x/click x/touch y/click y/touch", "a/click a/touch b/click b/touch"},
+};
+
+static bool word_in(const char *list, const char *w, size_t n) {
+    for (const char *p = list; *p;) {
+        while (*p == ' ') p++;
+        const char *e = p;
+        while (*e && *e != ' ') e++;
+        if ((size_t)(e - p) == n && !strncmp(p, w, n)) return true;
+        p = e;
+    }
+    return false;
+}
+
+// NULL: the profile has the path (or is not one checked here); else why not
+static const char *profile_refuses(instance *in, const char *profile, const char *path) {
+    for (size_t i = 0; i < sizeof profile_paths / sizeof *profile_paths; i++) {
+        if (strcmp(profile, profile_paths[i].profile)) continue;
+        const char *ext = profile_paths[i].ext;
+        if (ext && !(strcmp(ext, "XR_BD_controller_interaction") ? in->cosmos_controllers : in->bd_controllers))
+            return ext;
+        const char *rest;
+        bool left = !strncmp(path, "/user/hand/left/", 16), right = !strncmp(path, "/user/hand/right/", 17);
+        if (!left && !right) return "not a hand's path";
+        rest = path + (left ? 16 : 17);
+        if (!strncmp(rest, "input/", 6)) rest += 6;
+        size_t n = strlen(rest);
+        if (word_in(profile_paths[i].both, rest, n) || word_in(left ? profile_paths[i].left : profile_paths[i].right, rest, n))
+            return NULL;
+        return "a path it does not have";
+    }
+    return NULL;
+}
+
 static XrResult XRAPI_CALL fx_SuggestInteractionProfileBindings(XrInstance h,
                                                                  const XrInteractionProfileSuggestedBinding *sb) {
     instance *in = get_instance(h);
@@ -172,6 +236,14 @@ static XrResult XRAPI_CALL fx_SuggestInteractionProfileBindings(XrInstance h,
         if (a->set->attached) return XR_ERROR_ACTIONSETS_ALREADY_ATTACHED;
         if (!path_name(sb->suggestedBindings[i].binding)) return XR_ERROR_PATH_INVALID;
     }
+    for (uint32_t i = 0; i < sb->countSuggestedBindings; i++) {
+        const char *b = path_name(sb->suggestedBindings[i].binding), *why = profile_refuses(in, profile, b);
+        if (why) {
+            logf_(in, "profile %s refused: %s (%s)\n", profile, b, why);
+            return XR_ERROR_PATH_UNSUPPORTED;
+        }
+    }
+    logf_(in, "profile %s: %u bindings taken\n", profile, sb->countSuggestedBindings);
     if (strcmp(profile, touch_profile)) return XR_SUCCESS;  // (another controller: fine, never used here)
     for (uint32_t i = 0; i < sb->countSuggestedBindings; i++)
         if (touch_input(path_name(sb->suggestedBindings[i].binding)) < 0) return XR_ERROR_PATH_UNSUPPORTED;

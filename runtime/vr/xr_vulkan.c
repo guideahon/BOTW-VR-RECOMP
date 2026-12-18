@@ -916,6 +916,7 @@ static void record(VkCommandBuffer cb, VkImage src, VkExtent2D ext, VkFormat fmt
         return;
     }
     poll_events();
+    if (pres.hold) return;   // (a frame the world latch held: the headset keeps the previous picture, vr_camera.c)
     if (!g.running || g.session == XR_NULL_HANDLE) return;
     {   // Options > VR > Eye resolution changed (the menu or the `set` command): from this frame on (vr.c)
         extern void vr_eye_resolution_live(int h);

@@ -168,8 +168,17 @@ void vr_init(void) {
     // (opt-in, SAVAGEWIND_VR_DEPTH=1: a Quest 3 run through Virtual Desktop with it on lost the Vulkan device right after
     // the world came up; until a headset run shows it working, the eyes go without their depth)
     g_depth = vulkan && runtime_has(COMPOSITION_DEPTH) && env_on("SAVAGEWIND_VR_DEPTH");
-    const char *ext[] = {VULKAN_ENABLE2, COMPOSITION_DEPTH};
-    ci.enabledExtensionCount = vulkan ? (g_depth ? 2 : 1) : 0;
+    const char *ext[8] = {VULKAN_ENABLE2};
+    uint32_t n_ext = vulkan ? 1 : 0;
+    if (g_depth) ext[n_ext++] = COMPOSITION_DEPTH;
+    // the controllers whose profiles come with an extension (vr_input.c profiles): without it enabled a runtime refuses
+    // their bindings - a Pico's or a Vive Cosmos' on a runtime that knows them natively had none of ours (C29, 2026-12-18)
+    static const char *const controllers[] = {"XR_BD_controller_interaction", "XR_HTC_vive_cosmos_controller_interaction"};
+    // (SAVAGEWIND_VR_CONTROLLER_EXTS=0: not enabled, as before)
+    bool ctl_ext = !(getenv("SAVAGEWIND_VR_CONTROLLER_EXTS") && *getenv("SAVAGEWIND_VR_CONTROLLER_EXTS") == '0');
+    for (size_t i = 0; vulkan && ctl_ext && i < sizeof controllers / sizeof *controllers; i++)
+        if (runtime_has(controllers[i])) ext[n_ext++] = controllers[i];
+    ci.enabledExtensionCount = n_ext;
     ci.enabledExtensionNames = ext;
     XrResult r = xrCreateInstance(&ci, &g_inst);
     if (XR_FAILED(r)) {

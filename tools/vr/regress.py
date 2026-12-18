@@ -48,6 +48,9 @@ CASES = [
      'shield on his back', [PY, 'tools/vr/save_equip.py', '{save}', '{out}/save_claymore', 'Weapon_Lsword_037',
                             'Weapon_Shield_022', '&&', PY, 'tools/vr/test_vr_body_run.py', '--exe', '{exe}', '--save',
                             '{out}/save_claymore', '--out', '{out}']),
+    ('body-run-gear-90', True, 'body-run-gear at a headset\'s 90 Hz with the save\'s own gear: the old code held at fake_xr\'s '
+     '~200 fps, the tester saw it at the headset\'s rate (B14; passes since 2026-12-18)',
+     [PY, 'tools/vr/test_vr_body_run.py', '--exe', '{exe}', '--save', '{save}', '--out', '{out}', '--env', 'FAKE_XR_HZ=90']),
     ('no-mouth-disc', True, 'the body slots\' guide put a light-blue disc in front of the face whenever the hands came '
      'near the mouth: "saques el círculo celeste que aparece al poner las manos cerca de la boca" (2026-11-29); the '
      'whistle kept', [PY, 'tools/vr/test_vr_slot_guide.py', '--exe', '{exe}', '--save', '{save}', '--out', '{out}']),
@@ -115,12 +118,26 @@ CASES = [
                                                                     '--save', '{save}', '--out', '{outdir}', '--case',
                                                                     'eyes-stereo', '--limit', '15', '--min-fps', '{fps_stereo}',
                                                                     '--env', 'SAVAGEWIND_VR_RENDER=stereo']),
+    ('controllers', False, 'the Pico 4 / Neo 3 and Vive Cosmos controllers\' bindings refused by a runtime that knows them: '
+     'their extensions never enabled (C29, 2026-12-18); every profile\'s paths as the OpenXR spec has them, with and '
+     'without the extensions offered', [PY, 'tools/vr/test_vr_controllers.py', '--exe', '{exe}', '--save', '{save}',
+                                        '--out', '{out}']),
+    ('map-close-stereo', False, 'closing the map, the first frame back went to the left eye from the game\'s own camera: '
+     'Link from behind in one eye for a frame (the map left between the game\'s camera sets of a frame; eyes-stereo\'s '
+     'after_minus one run in two, 2026-12-18); six closes, the frames counted', [PY, 'tools/vr/test_vr_menu_flicker.py',
+     '--exe', '{exe}', '--save', '{save}', '--out', '{out}', '--menu', 'minus', '--rounds', '6', '--post', '6']),
     ('eyes-multiview', False, 'smoke, ground, snow and markers in one eye only; the right eye the left one\'s picture '
      '(Multiview, 2026-11-25)', [PY, 'tools/vr/bench/validate.py', '--exe', '{exe}', '--save', '{save}', '--out', '{outdir}',
                                  '--case', 'eyes-multiview', '--limit', '1.0', '--min-fps', '{fps_multiview}', '--env'] + MV),
     ('mv-layers', False, 'Multiview: the land and the sky apart between the eyes after teleports, one boot in six (the sun\'s '
      'shadow copy per eye, its depth twin by the game\'s layers; constants kept too long); the light shafts the left eye\'s in '
      'both (2026-12-17)', [PY, 'tools/vr/test_vr_mv_layers.py', '--exe', '{exe}', '--save', '{save}', '--out', '{out}']),
+    ('mv-vectors', False, 'Multiview: no motion vectors of the objects (people, animals, Link\'s body) for TAA with Performance '
+     'off - the history looked one present back, where a multiview frame draws nothing; both eyes\' vectors now, close '
+     '(2026-12-18)', [PY, 'tools/vr/test_vr_mv_vectors.py', '--exe', '{exe}', '--save', '{save}', '--out', '{out}']),
+    ('mv-vectors-one-eye', False, 'mv-vectors with the eyes in one place: the eyes\' vectors the same (the right eye\'s from '
+     'the left\'s clip space, 2026-12-18)', [PY, 'tools/vr/test_vr_mv_vectors.py', '--exe', '{exe}', '--save', '{save}',
+     '--out', '{out}', '--ipd', '0']),
     ('eyes-mono', False, 'Mono: both eyes the same picture', [PY, 'tools/vr/bench/validate.py', '--exe', '{exe}', '--save',
                                                              '{save}', '--out', '{outdir}', '--case', 'eyes-mono', '--limit',
                                                              '0.05', '--min-fps', '{fps_mono}', '--env',

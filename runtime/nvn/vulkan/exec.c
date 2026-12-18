@@ -1967,7 +1967,34 @@ static VkImageView post_view(TexBackend *d);
 // is turned on; its halves and levels get none), NULL for other passes
 static TexBackend *mvec_target_img;
 static NvnTexture *mvec_depth;  // the scene depth the motion target was last drawn with (mvec_fill)
-static TexBackend *mvec_pass_target(NvnTexture *depth, uint32_t minw, uint32_t minh) {
+#ifdef SW_VR
+// (multiview) the motion target of passes drawing both eyes: two layers, one an eye (a one-layer view is the eye's
+// layer while vk_eye_layer says which, as the scene's: mvec_fill per eye)
+static TexBackend *mvec_eyes_image(uint32_t w, uint32_t h) {
+    static TexBackend d;
+    if (d.image && (d.width != w || d.height != h)) {
+        vk_views_forget(&d);
+        vk_defer_image(d.image, d.mem);
+        d.image = VK_NULL_HANDLE, d.mem = VK_NULL_HANDLE;
+    }
+    if (!d.image) {
+        vk_collect_dead();
+        VkImageCreateInfo ci = {.sType = VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO, .imageType = VK_IMAGE_TYPE_2D,
+                                .format = VK_FORMAT_R16G16B16A16_SFLOAT, .extent = {w, h, 1}, .mipLevels = 1, .arrayLayers = 2,
+                                .samples = VK_SAMPLE_COUNT_1_BIT, .tiling = VK_IMAGE_TILING_OPTIMAL,
+                                .usage = VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT};
+        VmaAllocationCreateInfo ai = {.usage = VMA_MEMORY_USAGE_AUTO_PREFER_DEVICE};
+        if (vmaCreateImage(g_vk.vma, &ci, &ai, &d.image, &d.mem, NULL) != VK_SUCCESS) return NULL;
+        d.format = ci.format; d.width = w; d.height = h; d.depth = 1; d.layers = 2; d.levels = 1; d.stereo = true;
+        d.samples = 1; d.aspect = VK_IMAGE_ASPECT_COLOR_BIT; d.base_type = VK_IMAGE_VIEW_TYPE_2D;
+        vk_image_init_layout(vk_cmd(), d.image, d.aspect);
+    }
+    return &d;
+}
+static uint64_t mvec_eyes_drawn = ~0ull;   // (the frame whose multiview passes drew object vectors: mvec_scene_view)
+static uint32_t mvd_vpasses, mvd_vdraws;   // (SAVAGEWIND_VR_MV_VECTORS, _MV_DIFF) this frame's passes with the two-layer target, draws with a motion program
+#endif
+static TexBackend *mvec_pass_target(NvnTexture *depth, uint32_t minw, uint32_t minh, bool eyes) {
     if (vk_texture_scale_group(depth) != RS_SCENE || (st.rt.has_dview && (st.rt.dview.setmask & 1) && st.rt.dview.base_level))
         return NULL;
     static uint32_t mw, mh, fw, fh;  // (fw x fh: the largest this frame)
@@ -1980,7 +2007,14 @@ static TexBackend *mvec_pass_target(NvnTexture *depth, uint32_t minw, uint32_t m
     if ((uint64_t)minw * minh > (uint64_t)fw * fh) fw = minw, fh = minh;
     if ((uint64_t)minw * minh > (uint64_t)mw * mh) mw = minw, mh = minh;
     if (minw != mw || minh != mh) return NULL;
-    mvec_target_img = post_image(8, mw, mh, VK_FORMAT_R16G16B16A16_SFLOAT);
+#ifdef SW_VR
+    if (eyes) {
+        TexBackend *e = mvec_eyes_image(mw, mh);
+        if (!e) return NULL;
+        mvec_target_img = e;
+    } else
+#endif
+    (void)eyes, mvec_target_img = post_image(8, mw, mh, VK_FORMAT_R16G16B16A16_SFLOAT);
     rt_jitter_set_size(mw, mh);
     return mvec_target_img;
 }
@@ -2754,6 +2788,44 @@ static void mvd_compare(const NvnTexture *t, const char *what) {
     }
     fputc('\n', mvd_out);
 }
+// (SAVAGEWIND_VR_MV_VECTORS, or MV_DIFF's logged frame; multiview) the two layers of the motion target: per eye the pixels a draw gave
+// its own vector (.w 1) and their mean length, and how far the eyes' vectors are apart where either wrote one
+static void mvd_vectors(TexBackend *b) {
+    if (!b || !b->image || !b->stereo || b->layers < 2 || b->format != VK_FORMAT_R16G16B16A16_SFLOAT) {
+        fprintf(mvd_out, "vectors: no two-layer motion target\n");
+        return;
+    }
+    uint64_t px = (uint64_t)b->width * b->height, one = px * 8;
+    VkCommandBuffer cb = vk_cmd();
+    vk_full_barrier(cb);
+    VkSpan out = vk_readback(one * 2);
+    VkBufferImageCopy c = {.bufferOffset = out.off, .imageExtent = {b->width, b->height, 1},
+                           .imageSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 2}};
+    rec_CmdCopyImageToBuffer(cb, b->image, VK_IMAGE_LAYOUT_GENERAL, out.buf, 1, &c);
+    vk_full_barrier(cb);
+    renderer_flush();
+    vk_readback_sync();
+    const uint16_t *v[2] = {(const uint16_t *)out.ptr, (const uint16_t *)((const uint8_t *)out.ptr + one)};
+    uint64_t wr[2] = {0}, both = 0, either = 0;
+    double len[2] = {0}, dsum = 0;
+    for (uint64_t i = 0; i < px; i++) {
+        float e[2][4];
+        for (int k = 0; k < 2; k++)
+            for (int j = 0; j < 4; j++) e[k][j] = mvd_half(v[k][4 * i + j], 10, true);
+        bool w0 = e[0][3] > 0.5f, w1 = e[1][3] > 0.5f;
+        for (int k = 0; k < 2; k++)
+            if (k ? w1 : w0) wr[k]++, len[k] += sqrt((double)e[k][0] * e[k][0] + (double)e[k][1] * e[k][1]);
+        if (w0 || w1) {
+            either++;
+            both += w0 && w1;
+            dsum += sqrt((double)(e[0][0] - e[1][0]) * (e[0][0] - e[1][0]) + (double)(e[0][1] - e[1][1]) * (e[0][1] - e[1][1]));
+        }
+    }
+    fprintf(mvd_out, "vector passes %u, draws with motion programs %u\n", mvd_vpasses, mvd_vdraws);
+    fprintf(mvd_out, "vectors %ux%u: written left %.3f%% right %.3f%% both %.3f%%; mean length (NDC) left %.6f right %.6f; "
+            "apart where either wrote %.6f\n", b->width, b->height, 100.0 * wr[0] / px, 100.0 * wr[1] / px, 100.0 * both / px,
+            wr[0] ? len[0] / wr[0] : 0, wr[1] ? len[1] / wr[1] : 0, either ? dsum / either : 0);
+}
 static void mvd_pass_end(void) {   // (outside the pass that just ended)
     NvnTexture *c[8];
     int n = ps.dbg_n;
@@ -2767,7 +2839,33 @@ static void mvd_pass_end(void) {   // (outside the pass that just ended)
     if (d) mvd_compare(d, "depth");
     fflush(mvd_out);
 }
+// SAVAGEWIND_VR_MV_VECTORS=<file>: when the file appears it is removed, and the next frame's two-layer motion target
+// (multiview) is read once its scene passes are drawn: <file>.txt gets mvd_vectors' line, then "end". Unlike
+// SAVAGEWIND_VR_MV_DIFF, the frame is not disturbed: MV_DIFF's readbacks after every pass leave its draws unmatched
+// (mvec.c), so its vectors are all the still variant's zeros.
+static const char *mvv_path;
+static bool mvv_armed;
+static void mvv_frame_end(void) {
+    static int on = -1;
+    if (on < 0) mvv_path = getenv("SAVAGEWIND_VR_MV_VECTORS"), on = mvv_path && *mvv_path;
+    if (!on || mvv_armed || access(mvv_path, F_OK)) return;
+    unlink(mvv_path);
+    mvv_armed = true;
+}
+static void mvv_read(TexBackend *b) {
+    char p[512];
+    snprintf(p, sizeof p, "%s.txt", mvv_path);
+    FILE *o = fopen(p, "w"), *keep = mvd_out;
+    mvv_armed = false;
+    if (!o) return;
+    mvd_out = o;
+    mvd_vectors(b);
+    fprintf(o, "end\n");
+    fclose(o);
+    mvd_out = keep;
+}
 static void mvd_frame_end(void) {
+    mvv_frame_end();
     static int on = -1;
     if (on < 0) mvd_path = getenv("SAVAGEWIND_VR_MV_DIFF"), on = mvd_path && *mvd_path;
     if (!on) return;
@@ -3666,20 +3764,28 @@ static void begin_pass(void) {
                           has_s ? &sa : NULL);
     ps.mvec = -1;
     if (mvec_enabled() && has_d && ps.ncolor < 8 && ps.samples == 1) {  // (mvec.c) the motion target, appended
-        TexBackend *mt = mvec_pass_target(st.rt.depth, minw, minh);
+        TexBackend *mt = mvec_pass_target(st.rt.depth, minw, minh, pass_mv);
         if (mt) {
             pass_barrier_note(mt);  // (the motion target is drawn into too)
             uint64_t frame = renderer_present_count();
+            // (multiview: the two-layer target, a view of both layers; its own clear, once a frame)
+            static uint64_t cleared_eyes = ~0ull;
+            uint64_t *cl = pass_mv ? &cleared_eyes : &mvec_cleared;
+            static const VkComponentMapping idm = {0};
             ca[ps.ncolor] = (VkRenderingAttachmentInfo){.sType = VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO,
-                                                          .imageView = post_view(mt), .imageLayout = VK_IMAGE_LAYOUT_GENERAL,
-                                                          .loadOp = mvec_cleared == frame ? VK_ATTACHMENT_LOAD_OP_LOAD
-                                                                                          : VK_ATTACHMENT_LOAD_OP_CLEAR,
+                                                          .imageView = pass_mv ? vk_image_view(mt, VK_IMAGE_VIEW_TYPE_2D_ARRAY, mt->format, 0, 1, 0, 2, idm, VK_IMAGE_ASPECT_COLOR_BIT)
+                                                                               : post_view(mt),
+                                                          .imageLayout = VK_IMAGE_LAYOUT_GENERAL,
+                                                          .loadOp = *cl == frame ? VK_ATTACHMENT_LOAD_OP_LOAD
+                                                                                 : VK_ATTACHMENT_LOAD_OP_CLEAR,
                                                           .storeOp = VK_ATTACHMENT_STORE_OP_STORE};
-            mvec_cleared = frame;
+            *cl = frame;
             mvec_depth = st.rt.depth;
             ps.color[ps.ncolor] = mt->format;
             ps.mvec = (int)ps.ncolor++;
-            if (pass_mv) ps.ncolor--, ps.mvec = -1;   // (multiview: no motion vectors yet)
+#ifdef SW_VR
+            if (pass_mv) { if (mvec_eyes_drawn != frame) mvd_vpasses = mvd_vdraws = 0; mvec_eyes_drawn = frame, mvd_vpasses++; }
+#endif
         }
     }
     if (cca_b && ps.mvec < 0) cca_pass(cb, cca_b, cca_ly, &da, clear_fold.d);  // (pass_clear_fold_apply: whether the depth clear became the load op)
@@ -10291,6 +10397,9 @@ static void draw_(CmdRec *r, bool indexed) {
             if (mp) {
                 pr = mp;
                 mvec_draw = true;
+#ifdef SW_VR
+                mvd_vdraws += pass_mv;
+#endif
             } else {
                 ShaderKey mvk = {0}, mfk = {0};
                 mvk.glsl = mfk.glsl = 1;
@@ -10300,6 +10409,9 @@ static void draw_(CmdRec *r, bool indexed) {
                 for (int i = 0; i < st.rt.ncolor; i++) if (st.rt.color[i]) mfk.rt_kind[i] = (uint8_t)rt_kind(rt_format(i));  // (the bound view's, as fkey's)
                 mvk.mvec = 1;
                 mfk.mvec_rt = (uint8_t)(ps.mvec + 1);
+                // (multiview: the draw's own program's - the camera per eye, per-eye textures)
+                mvk.multiview = pr->vkey.multiview, mvk.mv_tex = pr->vkey.mv_tex;
+                mfk.multiview = pr->fkey.multiview, mfk.mv_tex = pr->fkey.mv_tex;
                 mp = get_program(st.program, &mvk, &mfk);
                 if (mp && atomic_load(&mp->state) == 1) {  // (else built later)
                     pr->mv[0][ps.mvec] = mp;
@@ -10332,6 +10444,8 @@ static void draw_(CmdRec *r, bool indexed) {
             for (int i = 0; i < st.nattrib; i++) mvk.attr_kind[i] = (uint8_t)attr_kind(st.attrib[i] & 0xFF);
             for (int i = 0; i < st.rt.ncolor; i++) if (st.rt.color[i]) mfk.rt_kind[i] = (uint8_t)rt_kind(rt_format(i));  // (the bound view's, as fkey's)
             mfk.mvec_rt = (uint8_t)(0x80 | (ps.mvec + 1));
+            mvk.multiview = pr->vkey.multiview, mvk.mv_tex = pr->vkey.mv_tex;
+            mfk.multiview = pr->fkey.multiview, mfk.mv_tex = pr->fkey.mv_tex;
             mp = get_program(st.program, &mvk, &mfk);
             if (mp && atomic_load(&mp->state) != 1) mp = NULL;  // (built for the next frames)
             if (mp) pr->mv[1][ps.mvec] = mp;
@@ -13283,6 +13397,17 @@ static bool mvec_scene_view(Prog *pr, CmdRec *r, NvnTexture **taa_t, TexBackend 
             taa_cam_from(pnow);   // (the left eye's TAA jitter: the right eye's is the same sub-pixel step)
             taa_cam_near = cnear, taa_cam_far = cfar, taa_cam_fov = cfov, taa_cam_set = true;
         }
+        if (per_eye && (mvd_out || mvv_armed) && mvec_eyes_drawn == frame && mvec_filled != frame) {   // (outside the pass)
+            vk_end_pass();
+            if (mvv_armed) mvv_read(mvec_target_img);   // (SAVAGEWIND_VR_MV_VECTORS)
+            else mvd_vectors(mvec_target_img);          // (SAVAGEWIND_VR_MV_DIFF)
+        }
+        if (per_eye) {   // (the next frame's right-eye motion: its previous position from the left eye's, mvec.c)
+            extern bool vr_sync_eye_clip(float m[16]);
+            float ec[16] = {0};
+            if (!vr_sync_eye_clip(ec)) memset(ec, 0, sizeof ec);
+            mvec_set_eye_clip(ec);
+        }
 #else
         bool cam = false;
 #endif
@@ -13298,7 +13423,13 @@ static bool mvec_scene_view(Prog *pr, CmdRec *r, NvnTexture **taa_t, TexBackend 
             memcpy(pc, m, sizeof m);
             pc[16] = nvn_window_origin() == 0 ? -1.0f : 1.0f;
             pc[17] = nvn_depth_mode() == 0 ? 1.0f : 0.0f;
-            pc[18] = per_eye ? 1.0f : (float)mvec_camera_only();   // (multiview draws no object vectors yet)
+#ifdef SW_VR
+            // (multiview: the object vectors its passes drew into the two-layer target, each eye's layer; a frame whose
+            // scene drew none - the target the size check passed was another's - the camera's motion alone)
+            pc[18] = per_eye && (mvec_eyes_drawn != frame || !mvec_target_img->stereo) ? 1.0f : (float)mvec_camera_only();
+#else
+            pc[18] = (float)mvec_camera_only();
+#endif
             pc[20] = jit[0], pc[21] = jit[1];
             VkImageView in[3] = {post_view(mvec_target_img), dv};
             post_pass_pc(cb, "mvec_fill.frag", in, 2, mvec_vectors_img, pc, sizeof pc, false);

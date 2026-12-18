@@ -2172,17 +2172,31 @@ static void glsl_rewrite(Ctx *c, Str *o, const char *src) {
         }
         if ((!strcmp(id, "char") || !strcmp(id, "short")) && *p == '(') { sp(o, id[0] == 'c' ? "sx8" : "sx16"); continue; }
         if (c->rw_prev) {  // the previous frame's copy (key->mvec): the game's constant buffers from the history
+            // (multiview, info->mv_cbufs: the history holds the game's block alone, without the right eye's MV_CAM_ROWS
+            // rows in front - cbuf_ref's reads, MV_CAM_ROWS rows on, are taken back by as many: the left eye's camera,
+            // which the right eye's position is made from at the end, glsl_finish)
             int cb = -1, used = 0;
             if (!strcmp(id, "cbr") && p[0] == '(' && p[1] == 'c' && p[2] == 'b' && sscanf(p + 3, "%d%n", &cb, &used) == 1 &&
                 cb >= 3 && cb <= 16 && p[3 + used] == ',') {
-                sp(o, "pcbr(%d", cb - 3);  // cbr(cb<N>, off) -> pcbr(N - 3, off)
-                p += 3 + used;
+                if (c->info->mv_cbufs & (1u << cb)) {   // cbr(cb<N>, off + MV_CAM_ROWS * 16) -> pcbr(N - 3, off)
+                    sp(o, "pcbr(%d, %uu +", cb - 3, (unsigned)(0u - MV_CAM_ROWS * 16u));
+                    p += 4 + used;
+                } else {
+                    sp(o, "pcbr(%d", cb - 3);  // cbr(cb<N>, off) -> pcbr(N - 3, off)
+                    p += 3 + used;
+                }
                 continue;
             }
             if (id[0] == 'c' && id[1] == 'b' && sscanf(id + 2, "%d%n", &cb, &used) == 1 && !id[2 + used] && cb >= 3 &&
                 cb <= 16 && *p == '[') {
-                sp(o, "ph[pb[%d] + ", cb - 3);  // cb<N>[i][j] -> ph[pb[N - 3] + i][j]
+                if (c->info->mv_cbufs & (1u << cb)) sp(o, "ph[pb[%d] - %uu + ", cb - 3, MV_CAM_ROWS);   // (rows MV_CAM_ROWS on)
+                else sp(o, "ph[pb[%d] + ", cb - 3);  // cb<N>[i][j] -> ph[pb[N - 3] + i][j]
                 p++;
+                continue;
+            }
+            if (id[0] == 'm' && id[1] == 'v' && sscanf(id + 2, "%d%n", &cb, &used) == 1 && !id[2 + used] && cb >= 3 &&
+                cb <= 16 && (c->info->mv_cbufs & (1u << cb))) {
+                sp(o, "%uu", MV_CAM_ROWS);   // (the camera's rows: the game's own, as the left eye reads them)
                 continue;
             }
         }
@@ -2831,6 +2845,7 @@ static ShaderInfo *glsl_finish(Ctx *c, bool any_branch, bool dbg) {
                rt_cap ? " float rc_m[16]; int rc_off; int rc_stride; int rc_inst0;" : "");
             sp(&s, "#define pcbr(n, off) ph[pb[n] + min((off) >> 4, pbn[n] - 1u)][((off) >> 2) & 3u]\n");
             sp(&s, "layout(location = 30) out vec4 mv_cur;\nlayout(location = 31) out vec4 mv_prev;\n");
+            if (key->multiview && !(s.buf && strstr(s.buf, "GL_EXT_multiview"))) sp(&s, "#extension GL_EXT_multiview : require\n");
         }
     } else if (stage == STAGE_FRAGMENT) {
         for (int i = 0; i < 32; i++) {
@@ -2894,6 +2909,12 @@ static ShaderInfo *glsl_finish(Ctx *c, bool any_branch, bool dbg) {
             sp(&s, "  gl_PointSize = max(gl_PointSize, 1.0f);\n");
         }
         if (mvec) {
+            // (multiview) the right eye's previous position from the left eye's: the history's first 64 bytes hold the
+            // previous frame's left clip space -> right clip space (P_R V_R V_L^-1 P_L^-1, mvec.c mvec_eye_clip); all
+            // zero when unknown: no vector, the camera's motion
+            if (key->multiview)
+                sp(&s, "  if (gl_ViewIndex == 1) ppos = ppos * mat4(uintBitsToFloat(ph[0]), uintBitsToFloat(ph[1]), "
+                       "uintBitsToFloat(ph[2]), uintBitsToFloat(ph[3]));\n");
             if (key->flip_y) sp(&s, "  ppos.y = -ppos.y;\n");
             if (key->depth_minus_one) sp(&s, "  ppos.z = (ppos.z + ppos.w) * 0.5f;\n");
             sp(&s, "  mv_cur = gl_Position; mv_prev = mflag != 0u ? ppos : vec4(0.0f);\n");

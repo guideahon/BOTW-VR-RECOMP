@@ -5,6 +5,60 @@
 What was done, how it was tested and what is left, newest first. Settings and tests: [../VR.md](../VR.md); reverse
 engineering: [re-notes.md](re-notes.md); the state of every feature: [FEATURES.md](FEATURES.md).
 
+## 2026-12-18 (Multiview's object motion vectors for TAA; B14 at 90 Hz; a frame of the game's camera after the map; Pico and Cosmos controllers)
+
+- **Multiview had no motion vectors of its own objects**: with Options > VR > Performance off (TAA in the headset),
+  people, animals and Link's body got the camera's motion alone, so whatever moved smeared. Two faults: its passes
+  left the motion target out, and the vectors' history (`mvec.c`) never found the frame before - a multiview frame is
+  two presents and the previous one was looked for one present back, where nothing is drawn (0% of the draws matched;
+  now 99.4%, 11-13% of them drawn with motion).
+- **Now**: each multiview pass draws a two-layer motion target (one layer per eye); the motion programs keep the
+  draw's own multiview key. The history holds the game's constants, the left eye's camera, so the right eye's previous
+  position is the left one's carried to the right eye's clip space: `P_R V_R V_L^-1 P_L^-1` (`vr_sync_eye_clip`), kept
+  in the history slot's first bytes (`mvec_set_eye_clip`) and applied in the motion vertex shader when
+  `gl_ViewIndex == 1`.
+- **New cases `mv-vectors` and `mv-vectors-one-eye`** (`tools/vr/test_vr_mv_vectors.py`): Multiview with Performance
+  off at Kakariko at noon (people walking), looking down at Link's body, and Hateno, three frames each; both layers read
+  back. Now: object vectors on 8-35% of each eye's picture, the eyes' amounts within 0.4% and their vectors 0.0003-0.0014
+  (NDC) apart; with the eyes in one place (`--ipd 0`) the same in both (at most 0.00025). The build without the
+  history fix: 0.000% in every frame (fails).
+- **Tool**: `SAVAGEWIND_VR_MV_VECTORS=<file>` (VR builds): when the file appears, the next frame's two-layer motion
+  target is read after its scene passes into `<file>.txt` (amount written per eye, mean length, how far apart).
+  `SAVAGEWIND_VR_MV_DIFF` is no use for this: its readbacks after every pass leave that frame's draws unmatched, so its
+  vectors are all zero.
+- **Speed** (`bench.py --ab 3`, Multiview at Kakariko): Performance on (the default, SMAA, no vectors) 216.0 against
+  218.2 headset fps before (noise: the paired runs 0.2-2.2 apart); Performance off 180.4 against 192.2 (-6%: the
+  vectors' cost, as Stereo pays it).
+- **The mixed 64x64 passes are not a fault**: the one cube reflection target borrows the per-eye scene depth as its
+  scratch depth; nothing is drawn per eye there.
+- **B14 at a headset's rate**: `test_vr_body_run.py` with `FAKE_XR_HZ=90` passes with the claymore save and with the
+  100% save's own gear (0 unturned frames); new case `body-run-gear-90`.
+- Also run: `test_vr_taa.py --mode multiview` (passes), unit tests 61/61, the flat build.
+- **Closing the map: a frame of the game's own camera in one eye** (Stereo; both eyes in Multiview). The full suite's
+  `eyes-stereo` failed at `after_minus_0` (88% apart: the left eye Link from behind, the right in first person), one
+  run in two. The game sets its camera three times a frame; in the first frame after the map, the map was still up for
+  the first two (left as the game's: third person) and gone by the third (ours), so the frame counted as play and went
+  to the left eye. 5 of 7 closes had such a frame; the test only saw the ones its capture fell on. Now
+  `vr_world_view` goes from the virtual screen back to the world only between frames: a frame begun on the screen
+  stays there (`SAVAGEWIND_VR_WORLD_LATCH=0`: as before). Such a frame, if one is ever sent, is logged ("a frame with
+  the game's camera in it went to the eyes"), and `test_vr_menu_flicker.py` counts them. New case `map-close-stereo`
+  (six map closes): with the latch off 6 such frames and 2 seen apart (fails); with it 0.
+- **Two test faults the suite showed**: `mv-layers` read fake_xr's ack file mid-write (its bytes zeros on the HDD's
+  filesystem): fake_xr now writes it aside and renames it over, and the tests skip an unreadable one. `ride-swim`: the
+  wild horse, mounted at Dueling Peaks, ran into the river while Link calmed it: Link swam off it (flags 410), or it
+  stood in deep water and neither walked nor galloped (0.02 m, 0.21 m). The horse part now goes once more when any of
+  it fails, and each run's output is kept in `build/vr/play_horse.out.txt`.
+- **Pico and Vive Cosmos controllers had no bindings on a runtime that knows them**: their profiles need
+  `XR_BD_controller_interaction` and `XR_HTC_vive_cosmos_controller_interaction`, which the game never enabled; a
+  runtime refuses a profile whose extension is off. The game now enables them when the runtime offers them
+  (`SAVAGEWIND_VR_CONTROLLER_EXTS=0`: not, as before). fake_xr now checks every suggested binding against the spec's
+  paths for nine profiles and refuses an extension's profile without it (`FAKE_XR_CONTROLLER_EXTS=0`: not offered).
+  New case `controllers` (`tools/vr/test_vr_controllers.py`): offered, all nine taken; not offered, the three left out
+  and the rest taken. With the game's side off it fails (three refused). Their buttons are still not driven (C29: P).
+- **The frame the latch holds is not shown either**: on the virtual screen it was the game's own camera for a frame
+  between the map and play (`eyes-mono`'s `after_minus_0`, the suite after the latch: the capture fell on it). The
+  headset now keeps the previous picture for it (`SAVAGEWIND_VR_WORLD_HOLD=0`: shown, to compare).
+
 ## 2026-12-17 (Multiview's eyes apart after teleports: the sun's shadow copy per eye, stale camera constants)
 
 - **The 2026-12-15 entry was wrong**: xlate_lean's form 4 (NO_TINT) did not part the eyes; the fault came one boot in

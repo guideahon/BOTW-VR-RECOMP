@@ -507,6 +507,36 @@ bool vr_sync_camera(int eye, float m[16], float jitter[2], float *near_, float *
     return true;
 }
 
+// (multiview motion vectors, exec.c) the frame being translated's left clip space -> right clip space, row-major:
+// P_R V_R V_L^-1 P_L^-1 (in double). The right eye's previous position is made from the left eye's with it (mvec.c
+// mvec_set_eye_clip). False before the frame's projection is known
+bool vr_sync_eye_clip(float m[16]) {
+    SyncFrame now;
+    bool hn = false;
+    pthread_mutex_lock(&frames_lock);
+    for (int k = 0; k < SYNC_FRAMES; k++)
+        if (frames[k].id == rp_id && rp_id && frames[k].pl_ok) now = frames[k], hn = true;
+    pthread_mutex_unlock(&frames_lock);
+    if (!hn) return false;
+    float vl[12], vr[12], pr[16];
+    vr_sync_lookat_matrix(now.f0, vl);
+    vr_sync_lookat_matrix(now.f1, vr);
+    float k0[4], k1[4];
+    memcpy(k0, rp.t0, 16), memcpy(k1, rp.t1, 16);
+    memcpy(rp.t0, now.t0, 16), memcpy(rp.t1, now.t1, 16), right_proj(now.pl, pr);
+    memcpy(rp.t0, k0, 16), memcpy(rp.t1, k1, 16);
+    double vl4[16] = {0}, vr4[16] = {0}, vli[16], pl[16], pli[16], prd[16], a[16], b[16], c[16];
+    for (int i = 0; i < 12; i++) vl4[i] = vl[i], vr4[i] = vr[i];
+    vl4[15] = vr4[15] = 1;
+    for (int i = 0; i < 16; i++) pl[i] = now.pl[i], prd[i] = pr[i];
+    if (!inv44d(vl4, vli) || !inv44d(pl, pli)) return false;
+    mul44d(vr4, vli, a);    // V_R V_L^-1
+    mul44d(prd, a, b);      // P_R V_R V_L^-1
+    mul44d(b, pli, c);      // ... P_L^-1
+    for (int i = 0; i < 16; i++) m[i] = (float)c[i];
+    return true;
+}
+
 // (exec.c's SAVAGEWIND_VR_MV_DIFF) the loaded frame's views, projection and fields
 void vr_sync_write_camera(FILE *f) {
     pthread_mutex_lock(&frames_lock);

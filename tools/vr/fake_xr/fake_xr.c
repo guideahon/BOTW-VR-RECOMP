@@ -67,6 +67,7 @@ typedef struct session session;
 typedef struct {
     uint32_t magic;
     bool headless, vulkan, composition_depth;  // the extensions the app enabled
+    bool bd_controllers, cosmos_controllers;   // ... XR_BD_controller_interaction, XR_HTC_vive_cosmos_controller_interaction
     bool vk_requirements;   // xrGetVulkanGraphicsRequirements2KHR was called
     VkInstance vk_inst;     // what xrCreateVulkanInstanceKHR / ...Device2KHR / ...DeviceKHR made or chose
     PFN_vkGetInstanceProcAddr vk_gipa;
@@ -252,14 +253,21 @@ static space *get_space(XrSpace h) {
     } while (0)
 
 // ---- instance ----
+// (the controllers' extensions, as SteamVR offers them: their profiles are refused unless enabled. FAKE_XR_CONTROLLER_EXTS=0:
+// not offered, as a runtime without them)
 static const char *const extensions[] = {XR_MND_HEADLESS_EXTENSION_NAME, XR_KHR_VULKAN_ENABLE2_EXTENSION_NAME,
-                                         XR_KHR_COMPOSITION_LAYER_DEPTH_EXTENSION_NAME};
-#define EXTENSION_COUNT (sizeof extensions / sizeof *extensions)
+                                         XR_KHR_COMPOSITION_LAYER_DEPTH_EXTENSION_NAME, "XR_BD_controller_interaction",
+                                         "XR_HTC_vive_cosmos_controller_interaction"};
+static uint32_t extension_count(void) {
+    const char *v = getenv("FAKE_XR_CONTROLLER_EXTS");
+    return v && *v == '0' ? 3 : (uint32_t)(sizeof extensions / sizeof *extensions);
+}
+#define EXTENSION_COUNT extension_count()
 
 static XrResult XRAPI_CALL fx_EnumerateInstanceExtensionProperties(const char *layer, uint32_t cap, uint32_t *count,
                                                                     XrExtensionProperties *props) {
     if (layer && *layer) return XR_ERROR_API_LAYER_NOT_PRESENT;
-    XrExtensionProperties items[EXTENSION_COUNT];
+    XrExtensionProperties items[sizeof extensions / sizeof *extensions];
     for (uint32_t i = 0; i < EXTENSION_COUNT; i++) {
         items[i] = (XrExtensionProperties){XR_TYPE_EXTENSION_PROPERTIES};
         snprintf(items[i].extensionName, sizeof items[i].extensionName, "%s", extensions[i]);
@@ -277,7 +285,7 @@ static XrResult XRAPI_CALL fx_CreateInstance(const XrInstanceCreateInfo *ci, XrI
     if (XR_VERSION_MAJOR(ci->applicationInfo.apiVersion) != 1) return XR_ERROR_API_VERSION_UNSUPPORTED;
     if (!ci->applicationInfo.applicationName[0]) return XR_ERROR_NAME_INVALID;
     if (ci->enabledApiLayerCount) return XR_ERROR_API_LAYER_NOT_PRESENT;
-    bool headless = false, vulkan = false, composition_depth = false;
+    bool headless = false, vulkan = false, composition_depth = false, bd = false, cosmos = false;
     for (uint32_t i = 0; i < ci->enabledExtensionCount; i++) {
         bool known = false;
         for (uint32_t k = 0; k < EXTENSION_COUNT; k++)
@@ -286,6 +294,8 @@ static XrResult XRAPI_CALL fx_CreateInstance(const XrInstanceCreateInfo *ci, XrI
         if (!strcmp(ci->enabledExtensionNames[i], XR_MND_HEADLESS_EXTENSION_NAME)) headless = true;
         if (!strcmp(ci->enabledExtensionNames[i], XR_KHR_VULKAN_ENABLE2_EXTENSION_NAME)) vulkan = true;
         if (!strcmp(ci->enabledExtensionNames[i], XR_KHR_COMPOSITION_LAYER_DEPTH_EXTENSION_NAME)) composition_depth = true;
+        if (!strcmp(ci->enabledExtensionNames[i], "XR_BD_controller_interaction")) bd = true;
+        if (!strcmp(ci->enabledExtensionNames[i], "XR_HTC_vive_cosmos_controller_interaction")) cosmos = true;
     }
     instance *in = calloc(1, sizeof *in);
     in->magic = MAGIC_INSTANCE;
@@ -293,6 +303,7 @@ static XrResult XRAPI_CALL fx_CreateInstance(const XrInstanceCreateInfo *ci, XrI
     in->headless = headless;
     in->vulkan = vulkan;
     in->composition_depth = composition_depth;
+    in->bd_controllers = bd, in->cosmos_controllers = cosmos;
     in->cfg.ipd = FAKE_XR_DEFAULT_IPD;
     in->cfg.hz = FAKE_XR_DEFAULT_HZ;
     const char *v;
@@ -667,9 +678,15 @@ static void live_poll(session *s) {
         else logf_(s->inst, "live: can't read '%s'\n", line);
     }
     free(buf);
-    char ack[1100];
+    // (written aside and renamed over: a test reading it mid-write on the HDD's filesystem got its bytes as zeros,
+    // mv-layers 2026-12-18)
+    char ack[1100], tmp[1110];
     snprintf(ack, sizeof ack, "%s.ack", c->live_path);
-    if ((f = fopen(ack, "w"))) fprintf(f, "%ld %llu\n", seq, (unsigned long long)s->frame), fclose(f);
+    snprintf(tmp, sizeof tmp, "%s.tmp", ack);
+    if ((f = fopen(tmp, "w"))) {
+        fprintf(f, "%ld %llu\n", seq, (unsigned long long)s->frame), fclose(f);
+        if (rename(tmp, ack) && (remove(ack), rename(tmp, ack))) remove(tmp);   // (Windows: not over a file)
+    }
     logf_(s->inst, "live seq %ld applied frame %llu\n", seq, (unsigned long long)s->frame);
 }
 
