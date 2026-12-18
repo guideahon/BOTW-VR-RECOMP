@@ -45,16 +45,27 @@ def run(save, out, hits_on):
         now = lambda: game.cmd('vr', ok=False).get('frames', 0) / 90.0  # noqa: E731
         base = (now() // 40 + 1) * 40
         samples = {'before': [], 'cut': [], 'after': []}
+        steps = {'before': [], 'cut': [], 'after': []}   # (swing_sensor_steps: the weapon's steps with its sensor on)
         while now() < base + 15:
             t = now() - base
             st = game.cmd('vr', ok=False)
-            phase = 'before' if 8 <= t < 9.9 else 'cut' if 10.05 <= t < 10.6 else 'after' if 12.5 <= t < 15 else None
+            phase = 'before' if 8 <= t < 9.9 else 'cut' if 9.9 <= t < 12.5 else 'after' if 12.5 <= t < 15 else None
             if phase:
-                samples[phase].append(st.get('swing_sensor', -1))
+                if phase != 'cut' or 10.05 <= t < 10.6:
+                    samples[phase].append(st.get('swing_sensor', -1))
+                steps[phase].append(st.get('swing_sensor_steps', 0))
             time.sleep(0.02)
         st = game.cmd('vr', ok=False)
+        # (polled every ~0.2 s, the half second of the cut was missed one run in four, 2026-12-16: the steps count
+        # from the before window's last poll to the after window's first says whether it came on in between; a count
+        # that rose stands in the cut's samples as a 1)
+        on_steps = (steps['after'][0] - steps['before'][-1]) if steps['after'] and steps['before'] else 0
+        quiet = lambda v: len(v) < 2 or v[-1] == v[0]  # noqa: E731
+        before = samples['before'] + ([] if quiet(steps['before']) else [1])
+        after = samples['after'] + ([] if quiet(steps['after']) else [1])
+        cut = samples['cut'] + ([1] if on_steps > 0 and 1 not in samples['cut'] else [])
         return {'swing_hits': st.get('swing_hits', 0), 'attacks': st.get('motion_attacks', st.get('attacks')),
-                'before': samples['before'], 'cut': samples['cut'], 'after': samples['after']}
+                'before': before, 'cut': cut, 'after': after, 'cut_steps': on_steps}
     finally:
         perf_routes.stop_game(game, proc, log)
 

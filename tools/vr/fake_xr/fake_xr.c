@@ -975,6 +975,9 @@ static XrResult XRAPI_CALL fx_LocateViews(XrSession h, const XrViewLocateInfo *l
         views[eye].pose = to_xr(vr_pose_mul(base_inv, vr_pose_mul(head, offset)));
         views[eye].fov.angleLeft = eye ? -FAKE_XR_FOV_RIGHT : FAKE_XR_FOV_LEFT;
         views[eye].fov.angleRight = eye ? -FAKE_XR_FOV_LEFT : FAKE_XR_FOV_RIGHT;
+        static int sym = -1;   // (FAKE_XR_FOV_SYM=1: both eyes the same symmetric field; with FAKE_XR_IPD=0, one camera)
+        if (sym < 0) sym = getenv("FAKE_XR_FOV_SYM") && *getenv("FAKE_XR_FOV_SYM") == '1';
+        if (sym) views[eye].fov.angleLeft = FAKE_XR_FOV_LEFT, views[eye].fov.angleRight = -FAKE_XR_FOV_LEFT;
         views[eye].fov.angleUp = FAKE_XR_FOV_UP;
         views[eye].fov.angleDown = FAKE_XR_FOV_DOWN;
     }

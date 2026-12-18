@@ -54,7 +54,15 @@ VkDescriptorBufferInfo cbuf_info(int stage, ShaderInfo *si, int k, uint32_t gx, 
     size = cbuf_copy_size(si, k, r);
     VkDescriptorBufferInfo direct;
 #ifdef SW_VR
-    if (vk_exec_cbuf_vr(stage, si, k, r, size, &direct)) return direct;   // (the eyes' buffers: exec.c)
+    if (vk_exec_cbuf_vr(stage, si, k, r, size, &direct)) {   // (the eyes' buffers: exec.c)
+        // (opt set_reuse: these are copies too, but not guest_copy's, so it never told the memo which updates touch
+        // them - the mask stayed 0 and a block bound again was kept after UpdateUniformBuffer had changed it.
+        // Multiview's table (mvc) gives the updates over its block; any other: any update since makes it again. Any
+        // update for multiview's too cost 8% of the headset's frames, 220.9 to 203.4 fps, 2026-12-17)
+        extern bool cbuf_vr_masked;
+        if (!cbuf_vr_masked) gcopy_last_mask = ~0ull;
+        return direct;
+    }
 #endif
     if (vk_exec_cbuf_patch(stage, k, r.addr, size, &direct)) return direct;
     if (ubo_direct(r.addr, size, &direct)) return direct;  // (an integrated GPU reads the game's memory itself)
@@ -379,7 +387,8 @@ static VkDescriptorSet stage_set_memo(const VkBindingInfo *binds, const uint8_t 
                 in0 = q.addr, in1 = q.size;
             }
             bool keep = same && r->in0 == in0 && r->in1 == in1 && gmem_buf == gm0 && gmem_size == gs0;
-            for (uint64_t mk = keep ? r->mask : 0; mk && keep; mk &= mk - 1) keep = uubt[__builtin_ctzll(mk)].serial <= r->serial;
+            if (keep && r->mask == ~0ull) keep = uub_serial == r->serial;  // (BOTW VR's blocks: any update, see cbuf_info)
+            else for (uint64_t mk = keep ? r->mask : 0; mk && keep; mk &= mk - 1) keep = uubt[__builtin_ctzll(mk)].serial <= r->serial;
             if (keep) {
                 stat_sr_kept++;
             } else {

@@ -1406,8 +1406,11 @@ void vr_weapon_bind(uint64_t actor) {
 // a full swing) and the shield break power 2 (trees are cut); after it, off. SAVAGEWIND_VR_SWING_HITS=0: the game's
 // attacks only.
 bool vr_swing(float *power, uint32_t *id);   // vr_input.c
-static struct { uint64_t armed, actor; uint32_t id; bool on; } sw;
+static struct { uint64_t armed, actor, sensor_steps; uint32_t id; bool on; } sw;
 uint64_t vr_swing_hits(void) { return sw.armed; }
+// (tests) the attack steps of the held melee weapon that found its sensor in use (+ 0xd09, set by the step before): a
+// count, so a test polling every ~0.2 s still sees a cut's half second of it (one poll in four missed it, 2026-12-16)
+uint64_t vr_swing_sensor_steps(void) { return sw.sensor_steps; }
 
 void vr_weapon_attack(uint64_t weapon) {
     int en = vr_opt_on(VR_OPT_SWING_HITS);
@@ -1420,6 +1423,7 @@ void vr_weapon_attack(uint64_t weapon) {
         return;
     }
     uint8_t *w = (uint8_t *)(uintptr_t)weapon;
+    if (w[0xd09]) sw.sensor_steps++;
     float power = 0;
     uint32_t id = 0;
     bool swinging = vr_swing(&power, &id);

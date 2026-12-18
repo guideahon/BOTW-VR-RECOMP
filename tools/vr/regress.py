@@ -118,6 +118,9 @@ CASES = [
     ('eyes-multiview', False, 'smoke, ground, snow and markers in one eye only; the right eye the left one\'s picture '
      '(Multiview, 2026-11-25)', [PY, 'tools/vr/bench/validate.py', '--exe', '{exe}', '--save', '{save}', '--out', '{outdir}',
                                  '--case', 'eyes-multiview', '--limit', '1.0', '--min-fps', '{fps_multiview}', '--env'] + MV),
+    ('mv-layers', False, 'Multiview: the land and the sky apart between the eyes after teleports, one boot in six (the sun\'s '
+     'shadow copy per eye, its depth twin by the game\'s layers; constants kept too long); the light shafts the left eye\'s in '
+     'both (2026-12-17)', [PY, 'tools/vr/test_vr_mv_layers.py', '--exe', '{exe}', '--save', '{save}', '--out', '{out}']),
     ('eyes-mono', False, 'Mono: both eyes the same picture', [PY, 'tools/vr/bench/validate.py', '--exe', '{exe}', '--save',
                                                              '{save}', '--out', '{outdir}', '--case', 'eyes-mono', '--limit',
                                                              '0.05', '--min-fps', '{fps_mono}', '--env',

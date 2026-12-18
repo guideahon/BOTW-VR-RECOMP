@@ -5,6 +5,37 @@
 What was done, how it was tested and what is left, newest first. Settings and tests: [../VR.md](../VR.md); reverse
 engineering: [re-notes.md](re-notes.md); the state of every feature: [FEATURES.md](FEATURES.md).
 
+## 2026-12-17 (Multiview's eyes apart after teleports: the sun's shadow copy per eye, stale camera constants)
+
+- **The 2026-12-15 entry was wrong**: xlate_lean's form 4 (NO_TINT) did not part the eyes; the fault came one boot in
+  six (every bisect step's "pass" was luck). VR builds use every form again (xlate_lean 127).
+- **The cause**: the sun's 448x448 three-layer shadow copy (R16) is sometimes marked as the camera's and made per eye.
+  Upstream's `shadow_twin_layer` then refreshed its depth twin by the game's layer numbers (layer L is 2L + eye in a
+  per-eye image), so the twin kept old cascades: the light shafts, the far land and the sky differed between the eyes
+  (shafts 4-153% apart). The twin's mask is now spread over both eyes' layers, and `cascade_clear_all` leaves per-eye
+  images alone. `SAVAGEWIND_VR_MV_FORCE=448x448` makes the copy per eye every boot, so the fault is no longer luck.
+- **The light shafts used the left eye's camera in both eyes**: their constants (projection, then the inverse view)
+  were kept per address in `sync_cam_buf`'s cache after `UpdateUniformBuffer` had changed them, and `vr_sync_patch_any`
+  only looked records up by the view. The cache entry is now checked against newer updates; records are also found by
+  the inverse view, and a projection in the four rows before it becomes the right eye's.
+- **Speed**: the light shafts' fix and set_reuse's (below) first cost multiview 8% (220.9 to 203.4 headset fps, `bench.py --ab 3`): every update
+  remade a set holding the eyes' blocks, and every block found written again was searched again under the frames' lock.
+  The set now follows multiview's table's ranges, and the search keeps its copy of the records until a new one is
+  made: 220.3 against 222.4 before (noise).
+- **opt set_reuse**: a descriptor set holding the eyes' own constant copies was kept after an update had changed them
+  (their copies never told the memo which updates touch them); now any update remakes it.
+- **New case `mv-layers`** (`tools/vr/test_vr_mv_layers.py`): Multiview with the eyes 0 m apart and the same field,
+  the shadow copy forced per eye, two laps of Kakariko (noon, a rainy night) and Hyrule Castle; the shafts' images, the
+  camera blocks, the blurs and the eyes' pictures compared. The build before: 18 failures; now: passes (shafts at most
+  0.27% apart, 95 of 95 camera blocks the eye's own, the pictures 0.00-0.07 of 255 apart).
+- **Tools**: `SAVAGEWIND_VR_MV_DIFF=<file>` (VR builds): when the file appears, the next frame's passes are compared eye
+  against eye, target by target (and draw by draw for targets `SAVAGEWIND_VR_MV_DIFF_W` wide: constants, textures,
+  shaders) into `<file>.txt`. fake_xr `FAKE_XR_FOV_SYM=1`: both eyes the same symmetric field. validate.py `--only`,
+  `--no-menus`. `swing-hits` counts the sensor's steps (`swing_sensor_steps`): polled every 0.2 s it missed the cut one
+  run in four.
+- Kakariko's cliff at y 90 (a patch bottom left apart between the eyes) is the game's shadow noise: the same eye changes
+  as much between two shots.
+
 ## 2026-12-15, night (the merge's full suite: Multiview's eyes parted by a translation form; the horse test)
 
 - **Multiview's eyes apart since the merge**: `eyes-multiview` (the eyes 0 m apart) found 0.9-4.7% of the picture

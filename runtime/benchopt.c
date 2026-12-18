@@ -10,17 +10,7 @@
 
 // Each one's "on": 1, or a number where the switch is a setting (prefetch_cmds: 64-byte lines ahead, 1 KB. On the
 // Steam Deck 8 to 64 lines all measured 2-2.7% off the render thread's cycles, 16 the most; 0 is the old code)
-#ifdef SW_VR
-// (BOTW VR: xlate_lean without its form 4, MAXWELL_LEAN_NO_TINT - the tint code left in the fragment shaders. With every
-// form, Multiview's eyes drew a soft patch over the far land and the sky apart: 0.9-4.7% of the picture differed
-// between the eyes in eight runs of tools/vr/bench/validate.py's eyes-multiview, against 0.1-0.4% with 123 and 0.00% on
-// the code before the merge; forms 8, 32 and 1 + 64 left out each still failed, 2026-12-15. Why the tint's absence
-// parts the eyes is not found yet. SAVAGEWIND_OPT_ON=xlate_lean=127: every form)
-#define OPT_LEAN_DEFAULT 123
-#else
-#define OPT_LEAN_DEFAULT 127
-#endif
-#define OPT_DEFAULT(id) (OPT_##id == OPT_PREFETCH_CMDS ? 16 : OPT_##id == OPT_PREFETCH_CALLS ? 2 : OPT_##id == OPT_XLATE_LEAN ? OPT_LEAN_DEFAULT : OPT_##id == OPT_FB_BARRIER ? 3 : OPT_DEFAULT_GAME(id))
+#define OPT_DEFAULT(id) (OPT_##id == OPT_PREFETCH_CMDS ? 16 : OPT_##id == OPT_PREFETCH_CALLS ? 2 : OPT_##id == OPT_XLATE_LEAN ? 127 : OPT_##id == OPT_FB_BARRIER ? 3 : OPT_DEFAULT_GAME(id))
 // (the game-thread switches: window_poll in milliseconds)
 #define OPT_DEFAULT_GAME(id) (OPT_##id == OPT_WINDOW_POLL ? 4 : 1)
 #define X(id, name, text) [OPT_##id] = OPT_DEFAULT(id),
