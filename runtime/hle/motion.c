@@ -1257,7 +1257,25 @@ static int source(double dt, Mat m) {
     if (s.sc_pitch < -PITCH_MAX) s.sc_pitch = -PITCH_MAX;
     bool virt = g.keyboard.active || g.tilt_held || g.tilt_pitch || g.tilt_roll || g.tilt_yaw || g.sc_pitch || g.sc_roll ||
                 s.sc_yaw || s.sc_pitch;
-    if (g.sensors && g.started && !virt) {
+    // In VR the head and hands aim: a controller's gyroscope (a gamepad next to the headset, DSU, a handheld's own)
+    // turned the game's aiming camera, and the view built from it swung with the gyroscope while a bow was drawn
+    // (8 degrees each way, fake_dsu.py, 2026-12-18). Only a shrine apparatus still takes it (its tilt is not the view).
+    // SAVAGEWIND_VR_GYRO_AIM=1: as before
+    bool vr_no_aim = false;
+#ifdef SW_VR
+    {
+        extern bool vr_paces(void);
+        static int aim = -1;
+        if (aim < 0) aim = getenv("SAVAGEWIND_VR_GYRO_AIM") && *getenv("SAVAGEWIND_VR_GYRO_AIM") == '1';
+        vr_no_aim = !aim && vr_paces() && !pc_gyro_keyboard_active();
+        static bool said;
+        if (vr_no_aim && g.sensors && !said) {
+            said = true;
+            LOG("[motion] VR: the controller's gyroscope does not aim (the head and hands do); a shrine apparatus still takes it\n");
+        }
+    }
+#endif
+    if (g.sensors && g.started && !virt && !vr_no_aim) {
         // (a shrine apparatus: the controller as it is held, no sensitivity or lean; a change of source for the game)
         bool apparatus = pc_gyro_keyboard_active();
         quat_mat(apparatus ? g.q : g.aim_q, m);

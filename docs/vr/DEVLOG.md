@@ -5,7 +5,7 @@
 What was done, how it was tested and what is left, newest first. Settings and tests: [../VR.md](../VR.md); reverse
 engineering: [re-notes.md](re-notes.md); the state of every feature: [FEATURES.md](FEATURES.md).
 
-## 2026-12-18 (Multiview's object motion vectors for TAA; B14 at 90 Hz; a frame of the game's camera after the map; Pico and Cosmos controllers)
+## 2026-12-18 (Multiview's object motion vectors for TAA; B14 at 90 Hz; a frame of the game's camera after the map; Pico and Cosmos controllers; a gyroscope swinging the view)
 
 - **Multiview had no motion vectors of its own objects**: with Options > VR > Performance off (TAA in the headset),
   people, animals and Link's body got the camera's motion alone, so whatever moved smeared. Two faults: its passes
@@ -58,6 +58,12 @@ engineering: [re-notes.md](re-notes.md); the state of every feature: [FEATURES.m
 - **The frame the latch holds is not shown either**: on the virtual screen it was the game's own camera for a frame
   between the map and play (`eyes-mono`'s `after_minus_0`, the suite after the latch: the capture fell on it). The
   headset now keeps the previous picture for it (`SAVAGEWIND_VR_WORLD_HOLD=0`: shown, to compare).
+- **A controller's gyroscope swung the view while aiming**: with a gamepad, a DSU server or a handheld's own sensors
+  giving motion, the game's motion aiming turned its aiming camera, and VR builds the view from that camera: drawing
+  the bow, the world swung 13-30 degrees back and forth with the gyroscope (new `tools/vr/fake_dsu.py`, a DSU server
+  swinging 120 deg/s every 2 s). In VR the gyroscope no longer aims (`motion.c` `source`: the virtual controller, still,
+  unless at a shrine apparatus, whose tilt is not the view); `SAVAGEWIND_VR_GYRO_AIM=1`: as before. New case `gyro-aim`
+  (`test_vr_gyro_aim.py`): the view moves 0.0 degrees while drawing; with the old behaviour 19.4 (fails).
 - **Checked, nothing to fix**: (1) "Link's heading drifts between `goto`s" (`test_vr_climb.py`): in the open he
   walks exactly where the head points, 8 `goto`s each in Multiview and Stereo (180.0 +- 0.1 deg); the drift was his
   walks toward the rock face ending in a climb (flags 0x90) that the next `goto` did not end, the climbing camera

@@ -118,6 +118,9 @@ CASES = [
                                                                     '--save', '{save}', '--out', '{outdir}', '--case',
                                                                     'eyes-stereo', '--limit', '15', '--min-fps', '{fps_stereo}',
                                                                     '--env', 'SAVAGEWIND_VR_RENDER=stereo']),
+    ('gyro-aim', False, 'a controller\'s gyroscope (a gamepad, DSU, a handheld\'s own) turned the game\'s aiming camera and '
+     'the view swung with it while drawing the bow (13-30 degrees, 2026-12-18): fake_dsu.py swinging, the view held',
+     [PY, 'tools/vr/test_vr_gyro_aim.py', '--exe', '{exe}', '--save', '{save}', '--out', '{out}']),
     ('controllers', False, 'the Pico 4 / Neo 3 and Vive Cosmos controllers\' bindings refused by a runtime that knows them: '
      'their extensions never enabled (C29, 2026-12-18); every profile\'s paths as the OpenXR spec has them, with and '
      'without the extensions offered', [PY, 'tools/vr/test_vr_controllers.py', '--exe', '{exe}', '--save', '{save}',

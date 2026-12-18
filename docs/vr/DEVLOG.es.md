@@ -7,7 +7,7 @@ en [../VR.md](../VR.md) (variables, tests) y la ingeniería inversa en [re-notes
 probar con el visor puesto, en [CHECKLIST.es.md](CHECKLIST.es.md); el estado de cada feature, en
 [FEATURES.es.md](FEATURES.es.md).
 
-## 2026-12-18 (vectores de movimiento por objeto de Multiview para el TAA; B14 a 90 Hz; un cuadro de la cámara del juego después del mapa; controles Pico y Cosmos)
+## 2026-12-18 (vectores de movimiento por objeto de Multiview para el TAA; B14 a 90 Hz; un cuadro de la cámara del juego después del mapa; controles Pico y Cosmos; un giroscopio que mecía la vista)
 
 - **Multiview no tenía vectores de movimiento de sus objetos**: con Opciones > VR > Rendimiento apagado (TAA en el
   visor), la gente, los animales y el cuerpo de Link recibían sólo el movimiento de la cámara, así que todo lo que se
@@ -63,6 +63,13 @@ probar con el visor puesto, en [CHECKLIST.es.md](CHECKLIST.es.md); el estado de 
 - **El cuadro que retiene el pestillo tampoco se muestra**: en la pantalla virtual era la cámara propia del juego por
   un cuadro entre el mapa y el juego (`after_minus_0` de `eyes-mono`, la batería después del pestillo: la captura cayó
   en él). Ahora el visor conserva la imagen anterior (`SAVAGEWIND_VR_WORLD_HOLD=0`: se muestra, para comparar).
+- **El giroscopio de un control movía la vista al apuntar**: con un joystick, un servidor DSU o los sensores propios de
+  una portátil dando movimiento, el apuntado por movimiento del juego giraba su cámara de apuntar, y VR arma la vista
+  con esa cámara: tensando el arco, el mundo se mecía 13-30 grados de un lado a otro con el giroscopio (nuevo
+  `tools/vr/fake_dsu.py`, un servidor DSU que oscila 120 grados/s cada 2 s). En VR el giroscopio ya no apunta
+  (`source` de `motion.c`: el control virtual, quieto, salvo en un aparato de santuario, cuya inclinación no es la
+  vista); `SAVAGEWIND_VR_GYRO_AIM=1`: como antes. Caso nuevo `gyro-aim` (`test_vr_gyro_aim.py`): la vista se mueve 0,0
+  grados al tensar; con el comportamiento viejo 19,4 (falla).
 - **Revisado, nada que arreglar**: (1) "el rumbo de Link deriva entre `goto`s" (`test_vr_climb.py`): en campo abierto
   camina exactamente hacia donde apunta la cabeza, 8 `goto`s en Multiview y en Estéreo (180,0 +- 0,1 grados); la deriva
   eran sus caminatas hacia la pared terminando escalando (flags 0x90), que el `goto` siguiente no cortaba, con la cámara

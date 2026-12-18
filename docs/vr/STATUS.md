@@ -74,8 +74,8 @@ Bugs and pending work on what exists, in order. Each item says how to tell it is
 
 ### 3. To check after merging upstream ([UPSTREAMS.md](UPSTREAMS.md), class C)
 
-- Steam Input / Steam Controller motion (hle/motion.c) does not fight the headset's controllers (a controller's
-  gyroscope still reaches the game in VR: needs a controller with sensors to try). ~~The right stick menu debounce~~:
+- ~~Steam Input / Steam Controller motion (hle/motion.c) does not fight the headset's controllers~~: it did, fixed
+  2026-12-18 (a gyroscope swung the view while aiming; `gyro-aim`). ~~The right stick menu debounce~~:
   checked 2026-12-18, it only touches a gamepad's stick; the VR controllers are applied after it (`vr_input_apply`).
 - ~~Regenerated game patches (6a26579)~~: the suite passes on the merged build (56 of 56, 2026-12-18).
 - ~~Setup's "skip the pipeline a driver died in" for the stereo and multiview pipelines~~: checked 2026-12-18, setup
