@@ -84,8 +84,11 @@ Bugs and pending work on what exists, in order. Each item says how to tell it is
   1660 pipelines in play against Mono's 1015, and the freezes were the same (2 and 3, while loading): no hitches to fix.
 - ~~CI: docker/setup-qemu-action v4, if the aarch64 build uses qemu~~: `vr-release.yml` installs `qemu-user-binfmt`
   itself (upstream's nightly uses the action); its aarch64 builds passed (2026-12-11).
-- SWMM+ from Beta 1's Configuration: finds BOTW VR's folder and binary; which mods break VR (camera, HUD, player
-  model); issue forms send mod-only problems to SWMM+.
+- ~~SWMM+ from Beta 1's Configuration~~: checked 2026-12-18. It gets BOTW VR's executable and its Launch goes into
+  the headset (`swmm`); a mod's code patches keep VR's hooks in the functions they change (`mod-code`: the bow aimed by
+  the hand with a mod patching the arrow's function); a mod replacing the `Bootup` pack keeps the game's loading tips;
+  the issue forms send mod-only problems to SWMM+. Mods that change the camera, HUD or Link's model in ways VR does
+  not expect are a headset question: the issue form asks for the mods in use.
 
 ### 4. Waiting for the headset
 

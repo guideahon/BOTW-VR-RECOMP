@@ -611,6 +611,11 @@ static bool build_small(const char *nso, uint64_t base, const GamePatch *patch, 
         add(&a, "--changes"), add(&a, patch->changes);
         add(&a, "--entries"), add(&a, patch->entries);
         if (patch->splits) add(&a, "--splits"), add(&a, patch->splits);
+        // SAVAGEWIND_CODEMODS_NO_SITES=1 (development): the changed functions without Savage Wind's and VR's own
+        // changes in them, the bug tools/vr/test_vr_mod_code.py guards against (its negative control; the library's
+        // name doesn't say so: use it with a fresh data folder)
+        const char *ns = getenv("SAVAGEWIND_CODEMODS_NO_SITES");
+        if (ns && *ns == '1') add(&a, "--no-sites");
     } else {
         add(&a, "--hle");
         add(&a, t.hle);

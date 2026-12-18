@@ -5,7 +5,7 @@
 What was done, how it was tested and what is left, newest first. Settings and tests: [../VR.md](../VR.md); reverse
 engineering: [re-notes.md](re-notes.md); the state of every feature: [FEATURES.md](FEATURES.md).
 
-## 2026-12-18 (Multiview's object motion vectors for TAA; B14 at 90 Hz; a frame of the game's camera after the map; Pico and Cosmos controllers; a gyroscope swinging the view)
+## 2026-12-18 (Multiview's object motion vectors for TAA; B14 at 90 Hz; a frame of the game's camera after the map; Pico and Cosmos controllers; a gyroscope swinging the view; mods' code patches in VR)
 
 - **Multiview had no motion vectors of its own objects**: with Options > VR > Performance off (TAA in the headset),
   people, animals and Link's body got the camera's motion alone, so whatever moved smeared. Two faults: its passes
@@ -71,6 +71,16 @@ engineering: [re-notes.md](re-notes.md); the state of every feature: [FEATURES.m
   applied after it. (3) Setup precompiles only the flat variants, so its "skip the pipeline a driver died in" never
   meets VR's; from a fresh cache made by Setup (49 s) Multiview built 1660 pipelines in play against Mono's 1015 with
   the same freezes (while loading). (4) The aarch64 VR release installs its own qemu.
+- **Mods in VR (STATUS section 3)**: a mod's code patches (SWMM+ turns a `.pchtxt` / `.ips` into
+  `savagewind-code/<mod>/patches.txt`) make the functions they change translated again at start, and VR's changes to
+  the game are hook sites inside the game's functions: new case `mod-code` (`test_vr_mod_code.py`) deploys a mod that
+  rewrites one instruction of the function an arrow is shot in and runs the bow test with it: the function runs from
+  the mod's library and the arrow still flies along the hand (-53 deg, the head at 0). A change on the hook site
+  itself is left out (Savage Wind's stays, as on the console's patches it replaces); without the sites in the
+  rebuilt function (`SAVAGEWIND_CODEMODS_NO_SITES=1`, development) the arrow flies where the head looks and the case
+  fails. File mods: a mod that replaces the language's `Bootup` pack keeps the game's loading tips (logged), the
+  rest of VR draws on top of the game's files. SWMM+'s own case (`swmm`) passes; the issue forms already send
+  mod-only problems to SWMM+.
 
 ## 2026-12-17 (Multiview's eyes apart after teleports: the sun's shadow copy per eye, stale camera constants)
 

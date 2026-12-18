@@ -7,7 +7,7 @@ en [../VR.md](../VR.md) (variables, tests) y la ingeniería inversa en [re-notes
 probar con el visor puesto, en [CHECKLIST.es.md](CHECKLIST.es.md); el estado de cada feature, en
 [FEATURES.es.md](FEATURES.es.md).
 
-## 2026-12-18 (vectores de movimiento por objeto de Multiview para el TAA; B14 a 90 Hz; un cuadro de la cámara del juego después del mapa; controles Pico y Cosmos; un giroscopio que mecía la vista)
+## 2026-12-18 (vectores de movimiento por objeto de Multiview para el TAA; B14 a 90 Hz; un cuadro de la cámara del juego después del mapa; controles Pico y Cosmos; un giroscopio que mecía la vista; parches de código de mods en VR)
 
 - **Multiview no tenía vectores de movimiento de sus objetos**: con Opciones > VR > Rendimiento apagado (TAA en el
   visor), la gente, los animales y el cuerpo de Link recibían sólo el movimiento de la cámara, así que todo lo que se
@@ -78,6 +78,16 @@ probar con el visor puesto, en [CHECKLIST.es.md](CHECKLIST.es.md); el estado de 
   en el que murió el driver" nunca ve los de VR; desde una caché nueva hecha por Setup (49 s) Multiview armó 1660
   pipelines jugando contra 1015 de Mono, con los mismos congelamientos (cargando). (4) El release aarch64 de VR instala
   su propio qemu.
+- **Mods en VR (sección 3 de STATUS)**: los parches de código de un mod (SWMM+ convierte un `.pchtxt` / `.ips` en
+  `savagewind-code/<mod>/patches.txt`) hacen que las funciones que cambian se traduzcan de nuevo al iniciar, y los
+  cambios de VR al juego son sitios de hook dentro de las funciones del juego: caso nuevo `mod-code`
+  (`test_vr_mod_code.py`), que instala un mod que reescribe una instrucción de la función donde se dispara una flecha
+  y corre el test del arco con él: la función corre desde la biblioteca del mod y la flecha sigue volando hacia donde
+  apunta la mano (-53 grados, la cabeza en 0). Un cambio sobre el propio sitio del hook se deja afuera (queda el de
+  Savage Wind); sin los sitios en la función reconstruida (`SAVAGEWIND_CODEMODS_NO_SITES=1`, desarrollo) la flecha
+  vuela hacia donde mira la cabeza y el caso falla. Mods de archivos: un mod que reemplaza el pack `Bootup` del idioma
+  deja los consejos de carga del juego (queda en el log); el resto de VR dibuja encima de los archivos del juego. El
+  caso propio de SWMM+ (`swmm`) pasa; los formularios de issues ya mandan los problemas solo-con-mods a SWMM+.
 
 ## 2026-12-17 (los ojos de Multiview distintos tras teletransportes: la copia de sombra del sol por ojo, constantes de cámara viejas)
 

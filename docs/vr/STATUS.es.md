@@ -87,8 +87,12 @@ Bugs y pendientes sobre lo que ya existe, en orden. Cada punto dice cómo saber 
   cargando): no hay tirones que arreglar.
 - ~~CI: docker/setup-qemu-action v4, si el build aarch64 usa qemu~~: `vr-release.yml` instala `qemu-user-binfmt` por su
   cuenta (el nightly de upstream usa la acción); sus builds aarch64 pasaron (2026-12-11).
-- SWMM+ desde la Configuración de Beta 1: encuentra la carpeta y el binario de BOTW VR; qué mods rompen VR (cámara,
-  HUD, modelo del jugador); los formularios mandan los problemas sólo de mods a SWMM+.
+- ~~SWMM+ desde la Configuración de Beta 1~~: revisado 2026-12-18. Recibe el ejecutable de BOTW VR y su Launch entra
+  al visor (`swmm`); los parches de código de un mod mantienen los hooks de VR en las funciones que cambian
+  (`mod-code`: el arco apuntado con la mano con un mod que parchea la función de la flecha); un mod que reemplaza el
+  pack `Bootup` deja los consejos de carga del juego; los formularios mandan los problemas solo-con-mods a SWMM+. Los
+  mods que cambian la cámara, el HUD o el modelo de Link de formas que VR no espera son una pregunta para el visor: el
+  formulario pide los mods en uso.
 
 ### 4. Esperando el visor
 

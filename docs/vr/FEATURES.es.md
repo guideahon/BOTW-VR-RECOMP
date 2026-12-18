@@ -288,7 +288,7 @@ Resumen: 205 features; implementadas 189, validadas por IA 178, validadas por hu
 | S15 | 30 a 360 fps | SW | ➖ | ➖ | ➖ | En VR los fps los marca el visor (el doble de su Hz) |
 | S16 | Discord Rich Presence | SW | ✅ | ⬜ | ⬜ | Opcional |
 | S17 | Ray tracing: apagado en el visor (medido el 2026-12-11: los ojos coinciden, pero 40 fps de visor contra 123 en Stereo). SAVAGEWIND_RT=1: encendido, para tests | SW | ➖ | ✅ | ➖ | Todavía no es para VR: sus filas dicen por qué |
-| S18 | SWMM+ (el gestor de mods): la Configuración le pasa el ejecutable de BOTW VR, y su Launch entra directo al juego en VR (test_vr_swmm.py) | SW | ✅ | ✅ | ⬜ | Mods > Abrir SWMM+, aplicar un mod, Launch: el juego en el visor con él |
+| S18 | SWMM+ (el gestor de mods): la Configuración le pasa el ejecutable de BOTW VR, y su Launch entra directo al juego en VR (test_vr_swmm.py); los parches de código de un mod mantienen los hooks de VR en las funciones que cambian (test_vr_mod_code.py) | SW | ✅ | ✅ | ⬜ | Mods > Abrir SWMM+, aplicar un mod, Launch: el juego en el visor con él |
 
 ## Donde este mod va más allá de BetterVR
 
