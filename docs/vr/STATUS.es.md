@@ -71,16 +71,22 @@ Bugs y pendientes sobre lo que ya existe, en orden. Cada punto dice cómo saber 
 | B14 | El equipo parpadeando al correr: arreglado y probado a ~200 fps de fake_xr, pero con el equipo propio de la partida 100% el código viejo aguantaba a ese ritmo: el caso del tester necesita el ritmo del visor | arreglo sin confirmar en el visor; fake_xr a 90 Hz pasa con el equipo propio de la partida (2026-12-18, `body-run-gear-90`) | reporte del visor |
 | H10 | Los marcadores sobre enemigos quedan en el panel del HUD, no a la profundidad del enemigo | conocido, "ignorar por ahora" en el checklist | ver "Falta implementar" |
 | - | Animales y enemigos se congelan a unos metros y se mueven sólo de cerca (visor, 2026-11-24) | **probablemente arreglado en `merge-beta1` (2026-12-10):** VR ponía en cero todas las consultas de oclusión para ocultar el destello del sol, y Savage Wind encontró (#1361) que un sol "no visto" hacía que los enemigos no persiguieran; ahora sólo la del sol, informada como 1, como upstream | confirmarlo en el visor: una partida frente a animales y enemigos |
-| - | `test_vr_climb.py`: el rumbo de Link deriva decenas de grados entre `goto`s, distinto en cada corrida (probablemente por los fps) | el test ahora lo corrige; la causa no se midió | medir la deriva contra los fps |
 | - | 9 de 49 grupos de tests unitarios fallan en esta PC Linux (faltan bibliotecas o archivos) | igual antes y después de Beta 1 | correrlos en CI o instalar lo que necesitan |
 
 ### 3. A revisar después de mergear upstream ([UPSTREAMS.es.md](UPSTREAMS.es.md), clase C)
 
-- El movimiento de Steam Input / Steam Controller (hle/motion.c) no pelea con los controles del visor; el debounce del
-  stick derecho en los menús no se come la entrada de VR.
-- Los parches del juego regenerados (6a26579) pueden mover los lugares que engancha BOTW VR: `regress.py` después del merge.
-- El "saltear el pipeline en el que murió el driver" de Setup cubre también los pipelines estéreo y multiview (precompile.c).
-- CI: docker/setup-qemu-action v4, si el build aarch64 usa qemu.
+- El movimiento de Steam Input / Steam Controller (hle/motion.c) no pelea con los controles del visor (el giroscopio de un
+  control todavía llega al juego en VR: hace falta un control con sensores para probarlo). ~~El debounce del stick
+  derecho en los menús~~: revisado el 2026-12-18, solo toca el stick de un joystick; los controles de VR se aplican
+  después (`vr_input_apply`).
+- ~~Los parches del juego regenerados (6a26579)~~: la batería pasa en el build mergeado (56 de 56, 2026-12-18).
+- ~~El "saltear el pipeline en el que murió el driver" de Setup para los pipelines estéreo y multiview~~: revisado el
+  2026-12-18, Setup precompila solo las variantes planas (`ShaderKey.multiview` solo con `SAVAGEWIND_VK_MV_TEST`); las
+  de VR se arman jugando, así que un crash del driver ahí no es de Setup. Medido desde una caché nueva hecha por Setup
+  (49 s acá): Multiview armó 1660 pipelines jugando contra 1015 de Mono, y los congelamientos fueron los mismos (2 y 3,
+  cargando): no hay tirones que arreglar.
+- ~~CI: docker/setup-qemu-action v4, si el build aarch64 usa qemu~~: `vr-release.yml` instala `qemu-user-binfmt` por su
+  cuenta (el nightly de upstream usa la acción); sus builds aarch64 pasaron (2026-12-11).
 - SWMM+ desde la Configuración de Beta 1: encuentra la carpeta y el binario de BOTW VR; qué mods rompen VR (cámara,
   HUD, modelo del jugador); los formularios mandan los problemas sólo de mods a SWMM+.
 

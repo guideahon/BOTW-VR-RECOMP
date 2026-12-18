@@ -58,6 +58,13 @@ engineering: [re-notes.md](re-notes.md); the state of every feature: [FEATURES.m
 - **The frame the latch holds is not shown either**: on the virtual screen it was the game's own camera for a frame
   between the map and play (`eyes-mono`'s `after_minus_0`, the suite after the latch: the capture fell on it). The
   headset now keeps the previous picture for it (`SAVAGEWIND_VR_WORLD_HOLD=0`: shown, to compare).
+- **Checked, nothing to fix**: (1) "Link's heading drifts between `goto`s" (`test_vr_climb.py`): in the open he
+  walks exactly where the head points, 8 `goto`s each in Multiview and Stereo (180.0 +- 0.1 deg); the drift was his
+  walks toward the rock face ending in a climb (flags 0x90) that the next `goto` did not end, the climbing camera
+  turning by itself. (2) The menus' right stick debounce only touches a gamepad's stick: the VR controllers are
+  applied after it. (3) Setup precompiles only the flat variants, so its "skip the pipeline a driver died in" never
+  meets VR's; from a fresh cache made by Setup (49 s) Multiview built 1660 pipelines in play against Mono's 1015 with
+  the same freezes (while loading). (4) The aarch64 VR release installs its own qemu.
 
 ## 2026-12-17 (Multiview's eyes apart after teleports: the sun's shadow copy per eye, stale camera constants)
 

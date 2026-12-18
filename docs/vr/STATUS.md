@@ -70,16 +70,20 @@ Bugs and pending work on what exists, in order. Each item says how to tell it is
 | B14 | Gear flickering while running: fixed and tested at fake_xr's ~200 fps, but with the 100% save's own gear the old code held at that rate: the tester's case needs the headset's rate | fix unconfirmed in the headset; fake_xr at 90 Hz passes with the save's own gear (2026-12-18, `body-run-gear-90`) | headset report |
 | H10 | Markers over enemies sit on the HUD panel, not at the enemy's depth | known, "ignore for now" in the checklist | place them in the world per eye |
 | - | Animals and enemies freeze a few metres away and move only up close (headset, 2026-11-24) | **likely fixed on `merge-beta1` (2026-12-10):** VR zeroed every occlusion query to hide the sun's flare, and Savage Wind found (#1361) that a sun counted as unseen kept enemies from chasing; now only the sun's query, reported as 1, as upstream | confirm in the headset: a save in front of animals and enemies |
-| - | `test_vr_climb.py`: Link's heading drifts tens of degrees between `goto`s, by a different amount each run (likely the frame rate) | the test steers around it now; cause not measured | measure the drift against the frame rate |
 | - | 9 of 49 unit test groups fail on this Linux PC (libraries or files missing) | same before and after Beta 1 | run them in CI or install what they need |
 
 ### 3. To check after merging upstream ([UPSTREAMS.md](UPSTREAMS.md), class C)
 
-- Steam Input / Steam Controller motion (hle/motion.c) does not fight the headset's controllers; the right stick menu
-  debounce does not eat VR menu input.
-- Regenerated game patches (6a26579) may move the sites BOTW VR hooks: `regress.py` after the merge.
-- Setup's "skip the pipeline a driver died in" also covers the stereo and multiview pipelines (precompile.c).
-- CI: docker/setup-qemu-action v4, if the aarch64 build uses qemu.
+- Steam Input / Steam Controller motion (hle/motion.c) does not fight the headset's controllers (a controller's
+  gyroscope still reaches the game in VR: needs a controller with sensors to try). ~~The right stick menu debounce~~:
+  checked 2026-12-18, it only touches a gamepad's stick; the VR controllers are applied after it (`vr_input_apply`).
+- ~~Regenerated game patches (6a26579)~~: the suite passes on the merged build (56 of 56, 2026-12-18).
+- ~~Setup's "skip the pipeline a driver died in" for the stereo and multiview pipelines~~: checked 2026-12-18, setup
+  precompiles only the flat variants (`ShaderKey.multiview` only under `SAVAGEWIND_VK_MV_TEST`); VR's are built in
+  play, so a driver crash there is not setup's. Measured from a fresh cache made by Setup (49 s here): Multiview built
+  1660 pipelines in play against Mono's 1015, and the freezes were the same (2 and 3, while loading): no hitches to fix.
+- ~~CI: docker/setup-qemu-action v4, if the aarch64 build uses qemu~~: `vr-release.yml` installs `qemu-user-binfmt`
+  itself (upstream's nightly uses the action); its aarch64 builds passed (2026-12-11).
 - SWMM+ from Beta 1's Configuration: finds BOTW VR's folder and binary; which mods break VR (camera, HUD, player
   model); issue forms send mod-only problems to SWMM+.
 
