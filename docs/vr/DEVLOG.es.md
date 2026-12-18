@@ -63,6 +63,14 @@ probar con el visor puesto, en [CHECKLIST.es.md](CHECKLIST.es.md); el estado de 
 - **El cuadro que retiene el pestillo tampoco se muestra**: en la pantalla virtual era la cámara propia del juego por
   un cuadro entre el mapa y el juego (`after_minus_0` de `eyes-mono`, la batería después del pestillo: la captura cayó
   en él). Ahora el visor conserva la imagen anterior (`SAVAGEWIND_VR_WORLD_HOLD=0`: se muestra, para comparar).
+- **Revisado, nada que arreglar**: (1) "el rumbo de Link deriva entre `goto`s" (`test_vr_climb.py`): en campo abierto
+  camina exactamente hacia donde apunta la cabeza, 8 `goto`s en Multiview y en Estéreo (180,0 +- 0,1 grados); la deriva
+  eran sus caminatas hacia la pared terminando escalando (flags 0x90), que el `goto` siguiente no cortaba, con la cámara
+  de escalar girando sola. (2) El debounce del stick derecho en los menús solo toca el stick de un joystick: los
+  controles de VR se aplican después. (3) Setup precompila solo las variantes planas, así que su "saltear el pipeline
+  en el que murió el driver" nunca ve los de VR; desde una caché nueva hecha por Setup (49 s) Multiview armó 1660
+  pipelines jugando contra 1015 de Mono, con los mismos congelamientos (cargando). (4) El release aarch64 de VR instala
+  su propio qemu.
 
 ## 2026-12-17 (los ojos de Multiview distintos tras teletransportes: la copia de sombra del sol por ojo, constantes de cámara viejas)
 
