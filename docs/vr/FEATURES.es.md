@@ -13,7 +13,7 @@ In English: [FEATURES.md](FEATURES.md).
   captura de la ventana del juego y el `savagewind.log` si podés.
 - **Origen**: BVR de BetterVR, Mod propio de este mod, SW de Savage Wind.
 
-Resumen: 205 features; implementadas 189, validadas por IA 178, validadas por humano 4, fallando en el visor 1.
+Resumen: 205 features; implementadas 189, validadas por IA 180, validadas por humano 4, fallando en el visor 1.
 
 ## V. Visor e imagen
 
@@ -190,7 +190,7 @@ Resumen: 205 features; implementadas 189, validadas por IA 178, validadas por hu
 | I04 | Las ventanas de objetos: el del cofre, el objeto nuevo, la descripción del inventario | Mod | ✅ | ✅ | ✅ | Abrir un cofre; abrir el inventario: los cuadros del tamaño y en el lugar del juego |
 | I05 | Montar a caballo | SW | ✅ | ✅ | ⬜ | Subir y andar: la vista acompaña |
 | I06 | Planear, escalar, nadar (escalar: test_vr_climb.py; nadar: test_vr_ride_swim.py; planear: test_vr_glide.py, el salto en el aire (stick derecho arriba) lo abre, ~3 m/s de bajada, el stick lo dirige, el ojo en su cabeza) | SW | ✅ | ✅ | ⬜ | Probar cada uno |
-| I07 | Cocinar, hablar, comprar | SW | ✅ | ⬜ | ⬜ | Cocinar en una olla, comprar en una tienda |
+| I07 | Cocinar, hablar, comprar (test_vr_talk.py: hablar con el pintor de Kakariko en la pantalla virtual desde el principio, hasta el final con A, el mundo de vuelta; cocinar y las tiendas todavía sin test) | SW | ✅ | 🟡 | ⬜ | Cocinar en una olla, comprar en una tienda |
 | I08 | Calmar al caballo: montado y con la mano vacía, el gatillo derecho (BetterVR 1.0.2) | BVR | ✅ | ✅ | ⬜ | Montar sin arma afuera y apretar el gatillo derecho: el caballo se calma, no saca el arma; con un arma afuera ataca |
 | I09 | Acariciar al caballo: palmear con la mano vacía bajo y adelante (su cuello) | Mod | ✅ | ✅ | ⬜ | Montado, palmear el aire bajo y adelante: Link acaricia al caballo |
 
@@ -220,7 +220,7 @@ Resumen: 205 features; implementadas 189, validadas por IA 178, validadas por hu
 | H06 | Overlay de rendimiento en el visor | BVR | ✅ | ✅ | ⬜ | Video > Overlay de rendimiento: arriba a la derecha |
 | H07 | Opciones de VR dentro del juego | BVR | ✅ | ✅ | ⬜ | Pausa > Sistema > Opciones > VR |
 | H08 | Página de guía de controles | BVR | ✅ | ✅ | ⬜ | Opciones > VR > Guía de controles: cada botón y gesto |
-| H09 | Diálogos y textos legibles (test_vr_text.py: el menú de pausa en la pantalla virtual, 1374x772, su texto nítido; un diálogo con un NPC usa la misma pantalla, todavía sin prueba que lo provoque) | SW | ✅ | 🟡 | ⬜ | Hablar con alguien: se lee bien en la pantalla |
+| H09 | Diálogos y textos legibles (test_vr_text.py: el menú de pausa en la pantalla virtual, 1374x772, su texto nítido; un diálogo con un NPC usa la misma pantalla desde el principio, test_vr_talk.py) | SW | ✅ | ✅ | ⬜ | Hablar con alguien: se lee bien en la pantalla |
 | H10 | Marcadores de pantalla sobre el HUD flotante (nombres, objetivos) | BVR | ✅ | 🟡 | ⬜ | Fijar un enemigo, poner un pin en el mapa: el marcador queda sobre la cosa, no más al centro (HUD que sigue la mirada) |
 | H11 | La rueda de stamina ubicada para el HUD flotante (primera persona: arriba a la izquierda, a la derecha de las habilidades de los Elegidos; test_vr_stamina.py) | BVR | ✅ | ✅ | ⬜ | Correr o escalar en primera persona con una partida pasadas las Bestias Divinas: la rueda al lado de los íconos de los Elegidos, no sobre la Gracia de Mipha |
 | H12 | Arreglos de transparencias de la interfaz | BVR | ➖ | ✅ | ⬜ | No hace falta: el HUD se separa de otra forma; las capturas se ven bien |
@@ -234,7 +234,7 @@ Resumen: 205 features; implementadas 189, validadas por IA 178, validadas por hu
 | E02 | Cinemáticas siempre en primera, tercera persona o en pantalla | BVR | ✅ | ✅ | ⬜ | Probar cada modo con un evento (abrir un cofre) |
 | E03 | Barras negras para cinemáticas en la pantalla | BVR | ✅ | ✅ | ⬜ | Opciones > VR > Barras negras en cinemáticas |
 | E04 | Eventos sin bajada de fps (aparece el cofre, abrirlo) | Mod | ✅ | ✅ | ⬜ | Limpiar un campamento: aparece el cofre a buen fps |
-| E05 | Eventos que deben ir a 30 fps (Kohga) en la pantalla | SW+Mod | ✅ | ⬜ | ⬜ | Solo si llegás |
+| E05 | Eventos que deben ir a 30 fps (Kohga) en la pantalla (test_vr_events.py held: el evento inicial retenido a 30 fps como el de Kohga, en la pantalla virtual a 30 cuadros por segundo) | SW+Mod | ✅ | ✅ | ⬜ | Solo si llegás |
 
 ## O. Opciones, instalación y plataforma
 

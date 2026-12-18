@@ -123,7 +123,7 @@ también en [BETTERVR-GAP.es.md](BETTERVR-GAP.es.md).
 | O17 | ~~Estéreo sincrónico~~ | ya no hace falta: Multiview, el modo por defecto, es un cuadro del juego por par |
 | V15 | Profundidad para reproyección (encendida por defecto) | la profundidad de cada ojo ya va en Estéreo y Multiview (`test_vr_depth.py`, 2026-12-12); encenderla por defecto necesita un runtime que no pierda la GPU (Virtual Desktop la perdía): probar en el visor con SteamVR o Meta Link |
 | O07 | ~~Renderizado foveado~~: **hecho 2026-12-12** (Opciones > VR, apagado por defecto) | falta: el veredicto en un visor limitado por GPU (Steam Frame: Turnip tiene la tasa por adjunto en Adreno 7xx), si Medio debería venir encendido ahí |
-| - | Pruebas automáticas para las 28 filas sin control de IA (B07, A10, R05, I01-I03, I05, I07, H09, E05, S01-S16...; S07, V09, V17 y S02 hechas el 2026-12-10) | escenarios de fake_xr como los casos de regresión: tirar un objeto, montar a caballo, cocinar, prender pasto con una antorcha |
+| - | Pruebas automáticas para las filas sin control de IA: A10 (fuego, sogas), cocinar y tiendas de I07, S01 (DLC), S13 (amiibo), S16 (Discord). Hechas desde entonces: B07, R05, I01-I03, I05, H09 y las charlas de I07 (`talk`, 2026-12-18), E05 (`events`, 2026-12-18) | escenarios de fake_xr como los casos de regresión: cocinar en una olla, comprar en una tienda, prender pasto con una antorcha |
 
 ### Grande (código del juego por encontrar: ingeniería inversa)
 

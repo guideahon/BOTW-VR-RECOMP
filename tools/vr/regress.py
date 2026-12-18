@@ -121,6 +121,13 @@ CASES = [
     ('gyro-aim', False, 'a controller\'s gyroscope (a gamepad, DSU, a handheld\'s own) turned the game\'s aiming camera and '
      'the view swung with it while drawing the bow (13-30 degrees, 2026-12-18): fake_dsu.py swinging, the view held',
      [PY, 'tools/vr/test_vr_gyro_aim.py', '--exe', '{exe}', '--save', '{save}', '--out', '{out}']),
+    ('talk', False, 'a talk whose name starts NPC_ (Kakariko\'s painter, NPC_artist_009) showed the eyes\' picture until '
+     'the dialogue box drew, then the virtual screen (only Npc_ went to it at once, 2026-12-18); the talk gone through '
+     'with A and the world back after it (I07)',
+     [PY, 'tools/vr/test_vr_talk.py', '--exe', '{exe}', '--save', '{save}', '--out', '{out}']),
+    ('events', False, 'events (cutscenes) in each SAVAGEWIND_VR_EVENTS mode, and one held at the console\'s 30 fps (as '
+     'Master Kohga\'s entrance is, E05) on the virtual screen at ~30 frames a second: the test existed but was not in '
+     'the suite (2026-12-18)', [PY, 'tools/vr/test_vr_events.py', '--out', '{out}']),
     ('mod-code', False, 'a mod\'s code patches (SWMM+\'s patches.txt, from a .pchtxt / .ips) on a function VR hooks: '
      'the function translated again with the mod\'s change has to keep VR\'s hook sites (the bow aimed by the hand; '
      'no bug yet, STATUS 3 "which mods break VR", 2026-12-18)',

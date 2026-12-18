@@ -21,6 +21,7 @@
 #include <stdatomic.h>
 #include <stdlib.h>
 #include <string.h>
+#include <strings.h>
 
 #include "../rt.h"
 #include "../framepace.h"
@@ -479,8 +480,13 @@ static bool world_view(const char **why) {
     if (!vr_enabled() || !vr_session_running()) return false;
     // Enter the virtual screen when an NPC conversation starts, before MessageDialog's first draw. Switching from
     // the eye picture only once its layout is drawing made the text and choices disappear from the presented image.
+    // The talks' names start Npc_ or NPC_ (Kakariko's painter: NPC_artist_009; with only Npc_ it went to the
+    // screen a moment late, on "a dialogue": tools/vr/test_vr_talk.py). SAVAGEWIND_VR_NPC_CASE=0: Npc_ only, to compare
+    static int any_case = -1;
+    if (any_case < 0) any_case = !(getenv("SAVAGEWIND_VR_NPC_CASE") && *getenv("SAVAGEWIND_VR_NPC_CASE") == '0');
     const char *event = framepace_in_event() ? framepace_event_name() : NULL;
-    if (event && (!strncmp(event, "Npc_", 4) || strstr(event, "Talk"))) return *why = "an NPC dialogue", false;
+    if (event && ((any_case ? !strncasecmp(event, "npc_", 4) : !strncmp(event, "Npc_", 4)) || strstr(event, "Talk")))
+        return *why = "an NPC dialogue", false;
     if (framepace_dialogue_ui()) return *why = "a dialogue", false;
     if (framepace_in_event()) {
         if (events_mode() == EV_SCREEN) return *why = "the events' mode is screen", false;
