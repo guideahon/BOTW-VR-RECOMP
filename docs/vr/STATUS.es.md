@@ -75,8 +75,8 @@ Bugs y pendientes sobre lo que ya existe, en orden. Cada punto dice cómo saber 
 
 ### 3. A revisar después de mergear upstream ([UPSTREAMS.es.md](UPSTREAMS.es.md), clase C)
 
-- El movimiento de Steam Input / Steam Controller (hle/motion.c) no pelea con los controles del visor (el giroscopio de un
-  control todavía llega al juego en VR: hace falta un control con sensores para probarlo). ~~El debounce del stick
+- ~~El movimiento de Steam Input / Steam Controller (hle/motion.c) no pelea con los controles del visor~~: peleaba,
+  arreglado el 2026-12-18 (un giroscopio mecía la vista al apuntar; `gyro-aim`). ~~El debounce del stick
   derecho en los menús~~: revisado el 2026-12-18, solo toca el stick de un joystick; los controles de VR se aplican
   después (`vr_input_apply`).
 - ~~Los parches del juego regenerados (6a26579)~~: la batería pasa en el build mergeado (56 de 56, 2026-12-18).
