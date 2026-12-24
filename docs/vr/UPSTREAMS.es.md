@@ -287,11 +287,22 @@ importancia).
 | Una línea `[perf]` en el log cada 10 s: cargas, relojes, temperaturas, memoria, desglose del tiempo de cuadro (ddda5d0, 70af4ba) | **A** | útil en los logs de jugadores VR |
 | Algunas ideas de TotK Recomp (MIT), escritas de nuevo | nota | conflicto en docs/third-party.md: conservar las dos listas |
 
-Próximo paso (espera el OK del dueño): mergear `upstream/test` en a50cc99 en una rama desde `main` (o parar en
-c03c909, el contenido del tag 0.7.2 en `test`, si los dos commits de 0.7.3 parecen demasiado frescos: a50cc99 ya
-arregla un congelamiento que trajo su propio nightly de esa mañana), como el 2026-12-15. Los puntos de riesgo son la
-disposición Xbox contra los gestos VR y los archivos del juego en NUP contra las rutas propias de VR; después, todos
-los modos de regress.py.
+**Mergeado el 2026-12-24** hasta **8ddd0b7** (`upstream/test` de ese día: además "Broken shapes in the sky on AMD
+Linux, arrows at high frame rates, faster champion recharge and quick menus"), rama `merge-sw-8ddd0b7`. Los 30
+conflictos conservaron ambos lados; lo que conviene saber:
+- Imágenes de post-proceso: las nuevas 45-60 de Savage Wind (cubo del entorno, debanding, niebla volumétrica, filtros
+  de pantalla, contornos) pasaron a 58-73, después de las 38-57 de VR (`POST_IMAGES` 74, runtime/nvn/vulkan/exec.c).
+- La copia sin HUD ahora es un dibujo (el arreglo de redondeo sRGB de Savage Wind) para una imagen de una capa; la
+  imagen de dos capas de Multiview se sigue copiando con blit, igual en los dos ojos.
+- `vkCreateDevice` sigue siendo el `vr_vk_create_device` de VR (un segundo `vkCreateDevice` común que dejó la fusión
+  hacía que el runtime rechazara la sesión: lo detectó `launcher-first`), con el hook de salida de Savage Wind después.
+- El proceso del juego de la configuración en vivo arranca con prioridad normal (el nuevo argumento `background` de
+  `plat_spawn` en false).
+- Tests unitarios: pasan los 77. regress.py `--quick`: 37 de 40 en la primera corrida; `colour-in-headset` y
+  `eyes-stereo` pasaron al repetir (el mundo cambió entre capturas, una captura perdida); `improvised-weapons` (la
+  antorcha) falló en ambas, por culpa de la prueba: el grip de cada ronda de 40 s saca el arma o la guarda, y la
+  duración del arranque elegía qué ronda se medía (la antorcha daba -1, guardada). test_vr_swing_hits.py ahora mide una
+  ronda que deja el arma en la mano; pasa con la versión fusionada y con el `main` anterior.
 
 ## BetterVR
 

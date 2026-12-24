@@ -328,10 +328,21 @@ ui/launcher.mm, tools/gen_collectibles.py, tools/patches.py and the 13 `i18n/*.i
 | A `[perf]` line in the log every 10 s: loads, clocks, temperatures, memory, frame time split (ddda5d0, 70af4ba) | **A** | useful in VR players' logs |
 | Some ideas from TotK Recomp (MIT), written anew | note | docs/third-party.md conflict: keep both lists |
 
-Next step (waits for the owner's OK): merge `upstream/test` at a50cc99 into a branch from `main` (or stop at c03c909,
-the 0.7.2 tag's content on `test`, if the two 0.7.3 commits look too fresh: a50cc99 already fixes a freeze its own
-morning nightly brought), as on 2026-12-15. The risk points are the Xbox layout against the VR gestures and the NUP
-game files against VR's own paths; then every mode of regress.py.
+**Merged 2026-12-24** to **8ddd0b7** (`upstream/test` that day: also "Broken shapes in the sky on AMD Linux, arrows at
+high frame rates, faster champion recharge and quick menus"), branch `merge-sw-8ddd0b7`. The 30 conflicts kept both
+sides; the points worth knowing:
+- Post images: Savage Wind's new 45-60 (surroundings cube, debanding, volumetric fog, screen filters, outlines) moved to
+  58-73, past VR's 38-57 (`POST_IMAGES` 74, runtime/nvn/vulkan/exec.c).
+- The HUD-less copy is now a draw (Savage Wind's sRGB rounding fix) for a one-layer image; Multiview's two-layer image
+  is still blitted, both eyes alike.
+- `vkCreateDevice` stays VR's `vr_vk_create_device` (a second plain one, left by the merge, made the runtime refuse
+  the session: `launcher-first` caught it), with Savage Wind's exit hook after it.
+- The live configuration's game process starts at normal priority (`plat_spawn`'s new `background` argument false).
+- Unit tests: all 77 targets pass. regress.py `--quick`: 37 of 40 on the first run; `colour-in-headset` and
+  `eyes-stereo` passed on a rerun (a world change between shots, one capture missed); `improvised-weapons` (the Torch)
+  failed on both, a fault of the test: the grip of each 40 s round takes the weapon out or puts it away, and the boot's
+  length chose which round was measured (the Torch read -1, put away). test_vr_swing_hits.py now measures a round that
+  leaves the weapon in the hand; it passes on the merged build and on `main` before it.
 
 ## BetterVR
 

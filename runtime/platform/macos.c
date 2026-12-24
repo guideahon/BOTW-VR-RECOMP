@@ -116,6 +116,8 @@ bool plat_committed_range(uint64_t addr, uint64_t end, uint64_t *a, uint64_t *e)
 
 void plat_decommit(uint64_t addr, uint64_t size) { (void)addr; (void)size; }
 
+uint64_t plat_thread_cpu_ns(pthread_t th) { (void)th; return 0; }  // (no per-thread clock by pthread here)
+
 int plat_protect(uint64_t addr, uint64_t size, int prot) {
     int p = prot == PLAT_PROT_NONE ? PROT_NONE : prot == PLAT_PROT_READ ? PROT_READ : PROT_READ | PROT_WRITE;
     return mprotect((void *)(uintptr_t)addr, size, p);
@@ -164,7 +166,7 @@ bool plat_exe_path(char *buf, size_t size) {
 }
 
 void plat_exec(char *const argv[]) {
-    if (argv) { execv(argv[0], argv); return; }
+    if (argv) { execvp(argv[0], argv); return; }
     char path[4096];
     if (plat_exe_path(path, sizeof path)) execv(path, *_NSGetArgv());
 }
@@ -213,10 +215,11 @@ void plat_crash_handler_install(void) {
 #include <fcntl.h>
 #include <ftw.h>
 #include <spawn.h>
+#include <sys/resource.h>
 #include <sys/wait.h>
 extern char **environ;
 
-PlatProc plat_spawn(const char *const argv[], const char *log_path, bool append_log) {
+PlatProc plat_spawn(const char *const argv[], const char *log_path, bool append_log, bool background) {
     posix_spawn_file_actions_t fa;
     posix_spawn_file_actions_init(&fa);
     posix_spawn_file_actions_addopen(&fa, 1, log_path ? log_path : "/dev/null",
@@ -230,6 +233,7 @@ PlatProc plat_spawn(const char *const argv[], const char *log_path, bool append_
     int rc = posix_spawn(&pid, argv[0], &fa, &at, (char *const *)argv, environ);
     posix_spawnattr_destroy(&at);
     posix_spawn_file_actions_destroy(&fa);
+    if (!rc && background) setpriority(PRIO_PGRP, (id_t)pid, 5);
     return rc ? 0 : (PlatProc)pid;
 }
 

@@ -11,10 +11,12 @@
 #include <stdatomic.h>
 #include <string.h>
 #include <shellapi.h>
+#include <intrin.h>
 #include <timeapi.h>
 #include <objbase.h>
 #define DIRECTINPUT_VERSION 0x0800
 #include <dinput.h>
+#include <dxgi.h>
 #include <io.h>
 
 #include "../gamelib.h"
@@ -35,29 +37,8 @@ __declspec(dllexport) int AmdPowerXpressRequestHighPerformance = 1;
 // does not fault: such buffers must be inside committed regions.
 static uint64_t g_lo, g_hi;
 #define COMMIT_CHUNK 0x10000ull
-#define SPARSE_HEAP_MAX_PAGES (0x0190000000ull / COMMIT_CHUNK)  // (the heap at its largest: HEAP_MAX_LARGEST, rt.h)
-#define SPARSE_HEAP_BITMAP_WORDS ((SPARSE_HEAP_MAX_PAGES + 63) / 64)
-static atomic_uint_fast64_t guest_commit_gen;  // (counted after the pages are noted: who sees the new count sees them)
-static uint64_t sparse_heap_base, sparse_heap_size;
-static atomic_uint_fast64_t sparse_heap_pages[SPARSE_HEAP_BITMAP_WORDS];
 static bool sparse_heap_enabled;
 static bool sparse_heap_configured;
-
-static void sparse_heap_note_commit(uint64_t addr, uint64_t size) {
-    if (!size || addr >= sparse_heap_base + sparse_heap_size ||
-        (addr < sparse_heap_base && size <= sparse_heap_base - addr)) return;
-    uint64_t end = addr + size;
-    if (end < addr || end > sparse_heap_base + sparse_heap_size) end = sparse_heap_base + sparse_heap_size;
-    uint64_t first = (addr < sparse_heap_base ? 0 : addr - sparse_heap_base) / COMMIT_CHUNK;
-    uint64_t last = (end - sparse_heap_base + COMMIT_CHUNK - 1) / COMMIT_CHUNK;
-    for (uint64_t page = first; page < last && page < SPARSE_HEAP_MAX_PAGES; page++)
-        atomic_fetch_or_explicit(&sparse_heap_pages[page / 64], 1ull << (page % 64), memory_order_relaxed);
-}
-
-static void sparse_heap_clear_pages(void) {
-    for (size_t i = 0; i < SPARSE_HEAP_BITMAP_WORDS; i++)
-        atomic_store_explicit(&sparse_heap_pages[i], 0, memory_order_relaxed);
-}
 
 static bool guest_page_allows_access(DWORD protect, ULONG_PTR access) {
     if (protect & PAGE_GUARD) return false;
@@ -94,8 +75,6 @@ static bool lazy_commit(uint64_t a, ULONG_PTR access) {
         if (mi.State == MEM_RESERVE) {
             uint64_t base = a & ~(COMMIT_CHUNK - 1);
             if (VirtualAlloc((void *)(uintptr_t)base, COMMIT_CHUNK, MEM_COMMIT, PAGE_READWRITE)) {
-                sparse_heap_note_commit(base, COMMIT_CHUNK);
-                atomic_fetch_add_explicit(&guest_commit_gen, 1, memory_order_release);
                 handled = true;
             } else if (VirtualQuery((void *)(uintptr_t)a, &mi, sizeof mi) && mi.State == MEM_COMMIT) {
                 handled = guest_page_allows_access(mi.Protect, access);
@@ -186,13 +165,7 @@ int plat_any_written(uint64_t addr, uint64_t size) {
 
 // Decommit everything: the range stays reserved, and pages come back zeroed when committed again (lazily).
 bool plat_reset_guest(uint64_t lo, uint64_t hi) {
-    bool ok = VirtualFree((void *)(uintptr_t)lo, hi - lo, MEM_DECOMMIT) != 0;
-    if (ok) {
-        atomic_fetch_add_explicit(&guest_commit_gen, 1, memory_order_relaxed);
-        if (lo < sparse_heap_base + sparse_heap_size && hi > sparse_heap_base)
-            sparse_heap_clear_pages();
-    }
-    return ok;
+    return VirtualFree((void *)(uintptr_t)lo, hi - lo, MEM_DECOMMIT) != 0;
 }
 
 void plat_commit(uint64_t addr, uint64_t size) {
@@ -201,25 +174,6 @@ void plat_commit(uint64_t addr, uint64_t size) {
     if (!VirtualAlloc((void *)(uintptr_t)a, e - a, MEM_COMMIT, PAGE_READWRITE))
         fprintf(stderr, "[plat] commit %llx+%llx failed (%lu)\n", (unsigned long long)addr,
                 (unsigned long long)size, GetLastError());
-    else {
-        sparse_heap_note_commit(a, e - a);
-        atomic_fetch_add_explicit(&guest_commit_gen, 1, memory_order_release);
-    }
-}
-
-uint64_t plat_guest_commit_generation(void) {
-    return atomic_load_explicit(&guest_commit_gen, memory_order_acquire);
-}
-
-void plat_guest_sparse_heap_range(uint64_t base, uint64_t size) {
-    sparse_heap_base = base;
-    sparse_heap_size = size;
-    sparse_heap_clear_pages();
-}
-
-uint64_t plat_guest_sparse_heap_committed_word(uint64_t word) {
-    if (word >= SPARSE_HEAP_BITMAP_WORDS) return 0;
-    return atomic_load_explicit(&sparse_heap_pages[word], memory_order_relaxed);
 }
 
 bool plat_guest_commit_sparse_range(uint64_t addr, uint64_t size) {
@@ -241,8 +195,6 @@ bool plat_guest_commit_sparse_range(uint64_t addr, uint64_t size) {
                 (unsigned long long)addr, (unsigned long long)size, GetLastError());
         return false;
     }
-    sparse_heap_note_commit(begin, end - begin);
-    atomic_fetch_add_explicit(&guest_commit_gen, 1, memory_order_release);
     return true;
 }
 
@@ -325,6 +277,24 @@ void plat_wait_until_ns(uint64_t t) {
         if (!timer || !SetWaitableTimer(timer, &due, 0, NULL, NULL, FALSE)) { Sleep(1); continue; }
         WaitForSingleObject(timer, INFINITE);
     }
+}
+
+// (cycles into ns by the time stamp counter's rate, measured once over the first second from plat_init and kept: a
+// rate measured anew at each call would move a thread's total back and forth. 0 until then)
+static uint64_t g_cpu_tsc0, g_cpu_ns0;
+uint64_t plat_thread_cpu_ns(pthread_t th) {
+    static _Atomic uint64_t ns_per_2_32_cycles;
+    uint64_t rate = atomic_load_explicit(&ns_per_2_32_cycles, memory_order_relaxed);
+    if (!rate) {
+        uint64_t ns = plat_now_ns(), tsc = __rdtsc();
+        if (!g_cpu_tsc0 || ns < g_cpu_ns0 + 1000000000ull || tsc <= g_cpu_tsc0) return 0;
+        rate = (uint64_t)((double)(ns - g_cpu_ns0) / (double)(tsc - g_cpu_tsc0) * 4294967296.0);
+        atomic_store_explicit(&ns_per_2_32_cycles, rate, memory_order_relaxed);
+    }
+    HANDLE h = pthread_gethandle(th);
+    ULONG64 cycles;
+    if (!h || !QueryThreadCycleTime(h, &cycles)) return 0;
+    return (uint64_t)(((unsigned __int128)cycles * rate) >> 32);
 }
 
 void plat_thread_realtime(uint64_t period_ns) {
@@ -496,6 +466,7 @@ void plat_fatal_notice(void) {
 }
 
 void plat_init(void) {
+    g_cpu_tsc0 = __rdtsc(), g_cpu_ns0 = plat_now_ns();
     log_to_file_without_console();
     require_cpu();
     _fmode = _O_BINARY;  // fopen/open default to binary (the runtime's "r"/"w" files are binary or LF text)
@@ -513,20 +484,13 @@ void plat_init(void) {
     timeBeginPeriod(1);  // 1 ms Sleep / condition-variable timeouts (default 15.6 ms)
 }
 
-// One logical processor per physical core for the whole process: the game's main thread and the render thread then
-// never share a core with another busy thread of the game. With fewer cores than the game's busy threads (main, two job
-// workers, render, recorder, audio, file loading) they queue for one instead: by default with SMT and 4 or more
-// physical cores (plat_one_per_core_default). SAVAGEWIND_ONE_PER_CORE=1: always, 0: never. Called when the game
-// starts, so what the start screen runs (the game code build) keeps every logical processor. On hybrid architectures
-// (Intel 12th+ Gen, Core Ultra, heterogeneous P/E cores) keeping all logical processors avoids starving P-core SMT
-// execution slots and forcing critical threads onto low-clock E-cores. Under Wine / Proton the Linux kernel schedules
-// the threads, and there the Steam Deck measured one processor per core as a loss (platform.h): the default keeps
-// every logical processor, as the Linux build does.
+// With SAVAGEWIND_ONE_PER_CORE=1, one logical processor per physical core for the whole process: the game's main thread
+// and the render thread then never share a core with another busy thread of the game, but the busy threads (main, two
+// job workers, render, recorder, audio, file loading) can queue for one, so it is off by default (platform.h). Called
+// when the game starts, so what the start screen runs (the game code build) keeps every logical processor.
 void plat_cpu_placement(void) {
     DWORD_PTR all, sys, one = 0;
     if (!GetProcessAffinityMask(GetCurrentProcess(), &all, &sys)) return;
-    HMODULE ntdll = GetModuleHandleA("ntdll.dll");
-    bool wine = ntdll && GetProcAddress(ntdll, "wine_get_version") != NULL;
     int logical = __builtin_popcountll((unsigned long long)all), cores = 0;
     DWORD len = 0;
     GetLogicalProcessorInformationEx(RelationProcessorCore, NULL, &len);
@@ -552,11 +516,9 @@ void plat_cpu_placement(void) {
     free(buf);
     bool hybrid = cores > 0 && cores_mixed(min_eff, max_eff, min_lp, max_lp);
     const char *x = getenv("SAVAGEWIND_ONE_PER_CORE");
-    bool on = one && (x ? atoi(x) != 0 : !wine && !hybrid && plat_one_per_core_default(cores, logical));
-    fprintf(stderr, "[cpu] %d cores%s, %d logical processors: %s%s\n", cores,
-            hybrid ? " (hybrid P/E)" : "", logical,
-            on ? "one logical processor per core" : "all logical processors",
-            wine && !x ? " (Wine)" : hybrid && !x ? " (hybrid architecture)" : "");
+    bool on = one && x && atoi(x) != 0;
+    fprintf(stderr, "[cpu] %d cores%s, %d logical processors: %s\n", cores, hybrid ? " (hybrid P/E)" : "", logical,
+            on ? "one logical processor per core" : "all logical processors");
     if (on) SetProcessAffinityMask(GetCurrentProcess(), one);
 }
 
@@ -647,17 +609,36 @@ const char *plat_symbol(uint64_t pc, uint64_t *offset) {
 
 const char *rt_host_fn_name(uint64_t pc, uint64_t *offset);  // runtime/dispatch.c
 
+static void print_frame(int i, uint64_t pc) {
+    uint64_t off = 0;
+    const char *s = plat_symbol(pc, &off);
+    if (!s) s = rt_host_fn_name(pc, &off);
+    if (s) fprintf(stderr, "  #%-2d %016llx %s+%llx\n", i, (unsigned long long)pc, s, (unsigned long long)off);
+    else fprintf(stderr, "  #%-2d %016llx savagewind+%llx\n", i, (unsigned long long)pc,
+                 (unsigned long long)(pc - (uint64_t)(uintptr_t)GetModuleHandleA(NULL)));
+}
+
+static const CONTEXT *g_bad_call;  // (unhandled_filter) a call to an address in no module
+
 void plat_print_backtrace(void) {
     void *bt[64];
     USHORT n = RtlCaptureStackBackTrace(0, 64, bt, NULL);
-    uint64_t exe = (uint64_t)(uintptr_t)GetModuleHandleA(NULL);
-    for (int i = 0; i < n; i++) {
-        uint64_t pc = (uint64_t)(uintptr_t)bt[i], off = 0;
-        const char *s = plat_symbol(pc, &off);
-        if (!s) s = rt_host_fn_name(pc, &off);
-        if (s) fprintf(stderr, "  #%-2d %016llx %s+%llx\n", i, (unsigned long long)pc, s, (unsigned long long)off);
-        else fprintf(stderr, "  #%-2d %016llx savagewind+%llx\n", i, (unsigned long long)pc,
-                     (unsigned long long)(pc - exe));
+    for (int i = 0; i < n; i++) print_frame(i, (uint64_t)(uintptr_t)bt[i]);
+    if (!g_bad_call) return;
+    // The walk above ends at that address, which has no unwind data: from its return address on, on top of the stack,
+    // it is the function that made the call and its callers (#1735: only amdvlk64.dll was known, not what called it)
+    CONTEXT c = *g_bad_call;
+    ULONG_PTR lo, hi;
+    GetCurrentThreadStackLimits(&lo, &hi);
+    fprintf(stderr, "called from:\n");
+    for (int i = n; i < n + 48 && c.Rsp >= lo && c.Rsp + 8 <= hi; i++) {
+        if (i == n) c.Rip = *(uint64_t *)(uintptr_t)c.Rsp, c.Rsp += 8;
+        DWORD64 base, frame;
+        void *data;
+        PRUNTIME_FUNCTION f = c.Rip ? RtlLookupFunctionEntry(c.Rip, &base, NULL) : NULL;
+        if (!f) break;
+        print_frame(i, c.Rip);
+        RtlVirtualUnwind(UNW_FLAG_NHANDLER, base, c.Rip, f, &c, &data, &frame, NULL);
     }
 }
 
@@ -684,6 +665,10 @@ static LONG WINAPI unhandled_filter(EXCEPTION_POINTERS *ep) {
     MEMORY_BASIC_INFORMATION mi;
     if (VirtualQuery((void *)(uintptr_t)ep->ContextRecord->Rsp, &mi, sizeof mi) && mi.State == MEM_COMMIT)
         lr = *(uint64_t *)(uintptr_t)ep->ContextRecord->Rsp;
+    HMODULE m;
+    if (!GetModuleHandleExA(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                            (LPCSTR)(uintptr_t)ep->ContextRecord->Rip, &m))
+        g_bad_call = ep->ContextRecord;
     rt_fault_report(what, fa, ep->ContextRecord->Rip, lr);
 }
 
@@ -705,45 +690,9 @@ void plat_crash_handler_install(void) {
     signal(SIGABRT, on_abort);
 }
 
-// ---- POSIX shims (win_compat.h)
-static ssize_t prw(int fd, void *buf, size_t n, off_t off, bool write) {
-    HANDLE h = (HANDLE)_get_osfhandle(fd);
-    if (h == INVALID_HANDLE_VALUE) return -1;
-    size_t done = 0;
-    DWORD max = 0x4000000;  // (64 MB a request)
-    while (done < n) {
-        OVERLAPPED ov = {0};
-        uint64_t o = (uint64_t)off + done;
-        ov.Offset = (DWORD)o;
-        ov.OffsetHigh = (DWORD)(o >> 32);
-        DWORD chunk = n - done > max ? max : (DWORD)(n - done), got = 0;
-        BOOL ok = write ? WriteFile(h, (const char *)buf + done, chunk, &got, &ov)
-                        : ReadFile(h, (char *)buf + done, chunk, &got, &ov);
-        if (!ok) {
-            DWORD e = GetLastError();
-            if (e == ERROR_HANDLE_EOF) break;
-            // A big request some drives and drivers turn down for its size alone (an external or network drive: not
-            // enough system resources for one read of a whole pack, #1301): the same bytes in smaller pieces
-            if ((e == ERROR_NO_SYSTEM_RESOURCES || e == ERROR_WORKING_SET_QUOTA || e == ERROR_NOT_ENOUGH_MEMORY ||
-                 e == ERROR_NOT_ENOUGH_QUOTA) && chunk > 0x100000) {
-                max = chunk / 4 > 0x100000 ? chunk / 4 : 0x100000;
-                continue;
-            }
-            fprintf(stderr, "[plat] %s of %lu bytes at %llu failed: Windows error %lu\n", write ? "write" : "read",
-                (unsigned long)chunk, (unsigned long long)o, (unsigned long)e);
-            errno = EIO;
-            return done ? (ssize_t)done : -1;
-        }
-        if (!got) break;
-        done += got;
-    }
-    return (ssize_t)done;
-}
-ssize_t pread(int fd, void *buf, size_t n, off_t off) { return prw(fd, buf, n, off, false); }
-ssize_t pwrite(int fd, const void *buf, size_t n, off_t off) { return prw(fd, (void *)buf, n, off, true); }
-
 // ---- child processes
-PlatProc plat_spawn(const char *const argv[], const char *log_path, bool append_log) {
+PlatProc plat_spawn(const char *const argv[], const char *log_path, bool append_log, bool background) {
+    const DWORD flags = CREATE_NO_WINDOW | CREATE_SUSPENDED | (background ? BELOW_NORMAL_PRIORITY_CLASS : 0);
     static __thread char cmd[32768];
     cmd[0] = 0;
     for (int i = 0; argv[i]; i++) append_arg(cmd, sizeof cmd, argv[i]);
@@ -779,12 +728,12 @@ PlatProc plat_spawn(const char *const argv[], const char *log_path, bool append_
             STARTUPINFOEXW six = {.StartupInfo = si, .lpAttributeList = list};
             six.StartupInfo.cb = sizeof six;
             if (UpdateProcThreadAttribute(list, 0, PROC_THREAD_ATTRIBUTE_MITIGATION_POLICY, &policy, sizeof policy, NULL, NULL))
-                ok = CreateProcessW(app, wcmd, NULL, NULL, TRUE, CREATE_NO_WINDOW | CREATE_SUSPENDED | EXTENDED_STARTUPINFO_PRESENT,
+                ok = CreateProcessW(app, wcmd, NULL, NULL, TRUE, flags | EXTENDED_STARTUPINFO_PRESENT,
                                     NULL, NULL, &six.StartupInfo, &pi);
             DeleteProcThreadAttributeList(list);
         }
     }
-    if (!ok) ok = CreateProcessW(app, wcmd, NULL, NULL, TRUE, CREATE_NO_WINDOW | CREATE_SUSPENDED, NULL, NULL, &si, &pi);
+    if (!ok) ok = CreateProcessW(app, wcmd, NULL, NULL, TRUE, flags, NULL, NULL, &si, &pi);
     if (!ok) fprintf(stderr, "[plat] could not start %s (error %lu)\n", argv[0], GetLastError());
     CloseHandle(log);
     if (!ok) return 0;
@@ -982,6 +931,43 @@ bool plat_directinput_works(void) {
     }
     if (SUCCEEDED(co)) CoUninitialize();
     return SUCCEEDED(hr);
+}
+
+int plat_gpu_adapters(PlatGpuAdapter *out, int max) {
+    static const GUID iid = {0x770aae78, 0xf26f, 0x4dba, {0xa8, 0x29, 0x25, 0x3c, 0x83, 0xd1, 0xb3, 0x87}};  // IDXGIFactory1
+    HMODULE dxgi = LoadLibraryW(L"dxgi.dll");
+    HRESULT(WINAPI * create)(REFIID, void **) =
+        dxgi ? (HRESULT(WINAPI *)(REFIID, void **))(void *)GetProcAddress(dxgi, "CreateDXGIFactory1") : NULL;
+    IDXGIFactory1 *f = NULL;
+    int n = 0;
+    if (create && SUCCEEDED(create(&iid, (void **)&f)) && f) {
+        IDXGIAdapter1 *a = NULL;
+        for (UINT i = 0; n < max && f->lpVtbl->EnumAdapters1(f, i, &a) != DXGI_ERROR_NOT_FOUND; i++) {
+            DXGI_ADAPTER_DESC1 d;
+            if (a && SUCCEEDED(a->lpVtbl->GetDesc1(a, &d)) && !(d.Flags & DXGI_ADAPTER_FLAG_SOFTWARE)) {
+                PlatGpuAdapter *o = &out[n++];
+                WideCharToMultiByte(CP_UTF8, 0, d.Description, -1, o->name, sizeof o->name, NULL, NULL);
+                o->name[sizeof o->name - 1] = 0;
+                o->vendor = d.VendorId;
+                o->luid = (uint64_t)(uint32_t)d.AdapterLuid.HighPart << 32 | d.AdapterLuid.LowPart;
+                o->vram_mb = d.DedicatedVideoMemory >> 20;
+            }
+            if (a) a->lpVtbl->Release(a);
+            a = NULL;
+        }
+        f->lpVtbl->Release(f);
+    }
+    if (dxgi) FreeLibrary(dxgi);
+    return n;
+}
+
+bool plat_gpu_preference(char *out, size_t size) {
+    wchar_t exe[MAX_PATH], v[256];
+    DWORD n = GetModuleFileNameW(NULL, exe, MAX_PATH), bytes = sizeof v;
+    if (!n || n >= MAX_PATH || RegGetValueW(HKEY_CURRENT_USER, L"Software\\Microsoft\\DirectX\\UserGpuPreferences", exe,
+                                            RRF_RT_REG_SZ, NULL, v, &bytes) != ERROR_SUCCESS)
+        return false;
+    return WideCharToMultiByte(CP_UTF8, 0, v, -1, out, (int)size, NULL, NULL) > 0;
 }
 
 int plat_hdr_peak_nits(void *hwnd_, char *profile, size_t profile_size) {

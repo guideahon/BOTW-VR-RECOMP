@@ -42,6 +42,7 @@
 #include "../maxwell/shader.h"
 #include "../output_scale.h"
 #include "mvec.h"
+#include "mvec_match.h"
 #include "record.h"
 
 #define MVEC_SLOTS 5
@@ -457,8 +458,9 @@ void mvec_sync(void) {
     if (threaded <= 0 || tq.done == tq.w) return;
     if ((tq.done = atomic_load_explicit(&q_done.cells, memory_order_acquire)) == tq.w) return;
     SW_ZONE("mvec sync");
-    while (atomic_load_explicit(&q_done.cells, memory_order_acquire) != tq.w) RELAX();
-    tq.done = tq.w;
+    uint32_t d;  // (what W has done, not tq.w again: T may have handed more on since, when the game's thread waits here)
+    while ((d = atomic_load_explicit(&q_done.cells, memory_order_acquire)) != tq.w) RELAX();
+    tq.done = d;
 }
 
 void mvec_guest_write(uint64_t lo, uint64_t hi) {
@@ -587,27 +589,19 @@ static void w_frame(const MvecHead *h) {
     memset(rtaken, 0, (size_t)npk * sizeof *rtaken);
 }
 
-// How far apart two fingerprints are: the mean relative difference of their values (0 equal, 1 unrelated); values
-// that are no finite floats (integers, flags) count as equal or different by their bits
-static float fingerprint_distance(const MvecRec *a, const MvecRec *b) {
-    int n = a->nfeat < b->nfeat ? a->nfeat : b->nfeat;
-    if (!n || a->nfeat != b->nfeat) return 1;
-    if (!memcmp(a->feat, b->feat, (size_t)n * sizeof a->feat[0])) return 0;  // (a still object: most draws)
-    float d = 0;
-    for (int i = 0; i < n; i++) {
-        float x = a->feat[i], y = b->feat[i];
-        if (!isfinite(x) || !isfinite(y)) { d += memcmp(&x, &y, 4) ? 1.0f : 0.0f; continue; }
-        float s = fabsf(x) + fabsf(y);
-        d += s > 1e-6f ? fabsf(x - y) / s : 0.0f;
+// How far an object can be from its record that stood still or was new (mvec_match.h mvec_candidate), in world units.
+// SAVAGEWIND_MVEC_JUMP=<units>: (testing) that limit, 0: none.
+static float jump_limit(void) {
+    static float limit = -1;
+    if (limit < 0) {
+        limit = getenv("SAVAGEWIND_MVEC_JUMP") ? (float)atof(getenv("SAVAGEWIND_MVEC_JUMP")) : 1.0f;
+        if (!(limit > 0)) limit = INFINITY;
     }
-    return d / (float)n;
+    return limit;
 }
 
-// The previous frame's record for a draw: among the ones with its key and not taken yet, the nearest fingerprint.
-// Culling shifts a key's draws by a few places, not hundreds: the search starts at the draw's own place in the key's
-// order and looks MATCH_WINDOW places either way (a key can have hundreds of draws: comparing all of them took ~40 us a
-// draw), and stops at an identical fingerprint (a still object, the most common case).
-#define MATCH_WINDOW 24
+// The previous frame's record for a draw: among the ones with its key and not taken yet, the nearest fingerprint
+// (mvec_match.h mvec_search)
 static int32_t prev_match(MvecRec *r) {
     if (w_prev < 0 || !npk) return -1;
     uint32_t h = (uint32_t)(r->key >> 40) & krange_mask;
@@ -617,15 +611,8 @@ static int32_t prev_match(MvecRec *r) {
     int ncand = end - lo, at = lo + (int)r->ord;
     if (!ncand) return -1;
     if (at >= end) at = end - 1;
-    int best = -1;
-    float bd = 2;
-    for (int k = 0; k <= 2 * MATCH_WINDOW && bd > 0; k++) {  // (at, at + 1, at - 1, at + 2, ...)
-        int i = at + (k & 1 ? (k + 1) / 2 : -(k / 2));
-        if (i < lo || i >= end || ptaken[i] || rtaken[pidx[i]]) continue;
-        if (slots[w_prev].rec[pidx[i]].ninst != r->ninst) continue;
-        float d = fingerprint_distance(r, &slots[w_prev].rec[pidx[i]]);
-        if (d < bd) bd = d, best = i;
-    }
+    float bd, bj = 0;
+    int best = mvec_search(r, slots[w_prev].rec, pidx, ptaken, rtaken, lo, end, at, jump_limit(), &bd, &bj);
     if (best < 0) return -1;
     static float limit = -1;  // SAVAGEWIND_MVEC_MATCH_LIMIT: the largest fingerprint distance of a match (default 0.2)
     if (limit < 0) limit = getenv("SAVAGEWIND_MVEC_MATCH_LIMIT") ? (float)atof(getenv("SAVAGEWIND_MVEC_MATCH_LIMIT")) : 0.2f;
@@ -634,6 +621,7 @@ static int32_t prev_match(MvecRec *r) {
     ptaken[best] = true;
     rtaken[pidx[best]] = true;
     r->dist = bd;
+    r->jump = bj;
     static const float edges[5] = {1e-4f, 1e-3f, 0.01f, 0.05f, 0.2f};
     int bucket = 0;
     while (bucket < 5 && bd >= edges[bucket]) bucket++;
@@ -650,16 +638,12 @@ static int32_t prev_match_loose(MvecRec *r) {
     if (w_prev < 0 || !npk) return -1;
     int lo = 0, hi = npk;
     while (lo < hi) { int m = (lo + hi) / 2; if (pkeys2[m] < r->key2) lo = m + 1; else hi = m; }
-    int best = -1;
-    float bd = 0.01f;
-    for (int i = lo, n = 0; i < npk && pkeys2[i] == r->key2 && n < 64 && bd > 0; i++, n++) {
-        if (rtaken[pidx2[i]]) continue;
-        float d = fingerprint_distance(r, &slots[w_prev].rec[pidx2[i]]);
-        if (d < bd) bd = d, best = i;
-    }
+    float bd, bj = 0;
+    int best = mvec_search_loose(r, slots[w_prev].rec, pidx2, pkeys2, rtaken, lo, npk, jump_limit(), &bd, &bj);
     if (best < 0) return -1;
     rtaken[pidx2[best]] = true;
     r->dist = bd;
+    r->jump = bj;
     mstat.loose++;
     return pidx2[best];
 }
@@ -803,6 +787,9 @@ static void w_draw(const MvecDrawIn *d, uint32_t *pc) {
         uint32_t off = copy_in(d->cb[k].addr, d->cb[k].size, d->h.gen, true, rows, sl == 3, &ch);
         if (off == UINT32_MAX) goto full;
         r->hash = mix(r->hash, mix(d->cb[k].slot, ch));
+        // (too small for the fingerprint: a distant tree group's map cell. As the camera turned, one cell's trees matched
+        // another's by key2 and got a vector of thousands of units)
+        if (d->cb[k].size < 48 && d->cb[k].slot != 3) key2 = mix(key2, mix(d->cb[k].slot, ch));
         if (d->cb[k].slot == 3) {  // (camera block candidates: camera_finish)
             int i = 0;
             while (i < ncamc && camc[i].addr != d->cb[k].addr) i++;
@@ -834,6 +821,7 @@ static void w_draw(const MvecDrawIn *d, uint32_t *pc) {
             r->nfeat += (uint8_t)nf;
         }
     }
+    r->huge = mvec_huge(r->feat, r->nfeat);
     r->key = key;
     r->key2 = key2;
     r->ord = next_ordinal(key);

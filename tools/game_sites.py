@@ -240,6 +240,11 @@ SITES = [
          '14000000/fc000000', 5),
     # arrows' fall (tools/patches.py _arrow_gravity): the load of the gravity added to an arrow's velocity per update
     Site('arrow_fall_gravity', 'code', 'bd410a81 1e212849 bd410e81 1e21280a 94000000/fc000000 36000000/fff8001f f9404288 2d400500', 0),
+    # when an arrow's fall starts (tools/patches.py _arrow_falls): the test of its flight that says it is past its bow's
+    # distance. The pattern holds the fields rt_arrow_falls reads (the distance, the start, the actor and its position; its
+    # speed, at +0xb4, is not in it)
+    Site('arrow_falls', 'code', 'f9403408 1e249001 bd400100 1e212000 54000009/ff00001f f9400408 bd411c01 bd412002 bd412403 '
+         'bd43a504 1e243821 bd43b505 bd43c506', 0),
     # Experimental glide decay (tools/patches.py _glide_overspeed_dec): the paraglider's stick-gated update subtracts
     # its OverSpeedDec parameter from velocity +0x181c / +0x1824 once per guest update, with no time step. The first
     # three words are identical at both sites; the store word tells them apart. `at` 2 is the fsub at +8.
@@ -265,6 +270,9 @@ SITES = [
     Site('stale_actor_flag2', 'code', 'f942ba68 528120a1 72a6b2c1 f9404500 94000000/fc000000 2a000288 37000008/fff8001f f942ba68', 0),
     Site('stale_actor_flag3', 'code', 'f942ba68 528071a1 72a900c1 f9404500 94000000/fc000000 14000000/fc000000 52800034 14000000/fc000000', 0),
     Site('stale_actor_flag4', 'code', 'f942ba68 528cfa41 72ad8a41 f9404500 94000000/fc000000 36000000/fff8001f 14000000/fc000000', 0),
+    # and the places where the target manager takes the aimed actor and keeps the last one (1.9.0 0x7000b33090; #1829)
+    Site('stale_actor_aimed', 'code', 'f9020a60 94000000/fc000000 36000000/fff8001f b9409268 37400008/fff8001f f9420a69 f942066a eb0a013f', 0),
+    Site('stale_actor_last', 'code', 'f9412e68 f9020a7f f9000fa8 b4000008/ff00001f 910063a0 52800101 94000000/fc000000 7100081f', 0),
     # AI message send to an actor link whose actor may be null (1.9.0 0x7000bbb670; #1130)
     Site('stale_actor_ai_msg', 'code', 'f942f834 3900501f f9400415 b4000015/ff00001f aa0003f6 2a0203f3 f84106c8 f9400908 d63f0100 f94002a8 aa0003e3 12000264 aa1503e0 aa1403e1 f9400905', 0),
     # the physics step's solver microsteps (tools/patches.py _solver_steps): the delta frame times 6
@@ -296,6 +304,8 @@ SITES = [
     # the sound system's frame (tools/patches.py _snd_frame_floor): the delta frame, at least 0.5, its timers' step
     Site('snd_frame_floor', 'code', '1e2c1001 1e212000 1e204c28 94000000/fc000000 b4000000/ff00001f bd415660 '
          'aa0003f4 7e21d800', 0),
+    # a sound's fade out, seconds to a count of frames (tools/patches.py _snd_fade_frames): fdiv s0, s8, s0
+    Site('snd_fade_frames', 'code', '1e201900 1e3c1001 1e2c1002 91004260 1e202008 1e21ac41 1e212800 1e380001', 0),
     Site('gui_speed', 'code', 'bd0b2100 94000000/fc000000 f9400260 94000000/fc000000 52800020 94000000/fc000000 '
          'a9414ff4 a8c27bfd', 0),
     # MainShortCut's HoldShortCutBg: repair P_Capture_00's alpha after a fractional opening frame (#173).
@@ -367,6 +377,9 @@ SITES = [
     # life recovery counts its timer down and heals when it runs out (1.9.0 0x70010cbc5c: b.ls to the heal).
     Site('enemy_regen', 'code', '1e283800 1e212000 bd000260 54000009/ff00001f 91003260 94000000/fc000000 bd400e60 '
          '0f016681 1e283800 1e212000 bd000e60 54000008/ff00001f', 3),
+    # Bow Lift Smuggle Slide (tools/patches.py _blss; runtime/assists.c rt_blss): mov x3, x0, the collision group
+    # ignored by the ray Link casts ahead of him while he steps up.
+    Site('blss_step_ray', 'code', 'aa0003e3 f9422ce7/ffc003ff 9101a3e0 52800061 528001e2 52801004 390003ff 2a1f03e5', 0),
     # Cooking's great success (tools/patches.py _cook_great_success; runtime/assists.c rt_cook_great_success): after a
     # cook, the result's bonus check adds up the dish's success rate, rolls a random percentage and takes the bonus
     # when the rate is above it (1.9.0 0x7000cfe9e0: b.gt to the bonus at 0x7000cfea00). With the option on the branch
@@ -391,6 +404,13 @@ SITES = [
     # CameraAiming (the bow, its zoom, the scope): the load of its latStickScale for the vertical part
     Site('cam_pitch_aim', 'code', 'f9400268/ffc003ff 1e200923 910083e0 910063a1 bd400101 1e210860 bd4057e1 1e210809',
          4),
+    # CameraAiming again (tools/patches.py _aim_angles, _aim_offset; runtime/hle/freecam.c): its calls that turn eye - at
+    # into angles and the new angles into eye - at
+    Site('aim_angles', 'code', '94000000/fc000000 f85b43a8 9101c3e0 3901c3ff f9003fff 390203ff f81a83a8 b85bc3a8', 0),
+    Site('aim_offset', 'code', '94000000/fc000000 bd486e83 1e202863 bd487280 bd487684 1e242842 1e212801 bd086283', 0),
+    # ... and the same two calls of the Camera rune's camera
+    Site('finder_angles', 'code', '94000000/fc000000 f84443e8 aa1603e0 f9001fe8 b9404fe8 b90043e8 94000000/fc000000 360000a0', 0),
+    Site('finder_offset', 'code', '94000000/fc000000 bd486e63 1e202860 bd487263 1e212861 bd487663 bd086260 1e232842', 0),
     # ... and CameraAiming2's (the camera for a held item)
     Site('cam_pitch_item', 'code', '94000000/fc000000 1e20400b 94000000/fc000000 f9400268/ffc003ff 1e200960 bd400101 '
          '90000008/9f00001f 1e210800', 5),
@@ -499,6 +519,26 @@ SITES = [
          'bd42e660', 0),
     # the stamina setter's store, PlayerInfo +0xa4 (tools/patches.py _stamina)
     Site('stamina_store', 'code', '1e204008 94000000/fc000000 bd00a668 f9400ff3 a940fbfd fc4207e8 d65f03c0', 2),
+    Site('arrow_stack_full', 'code', '52000017 14000000/fc000000 aa1503e0 52800081 2a1f03e2 94000000/fc000000 0b140008 7101911f', 0),
+    Site('bullet_time_ok', 'code', 'fc1d0fe8 a900fbfd f9000ff5 a9024ff4 910023fd b94cec14 aa0003f3 b94cf815', 0),
+    Site('demo_skip_state', 'code', 'b9401268 51000509 7100113f 54000008/ff00001f 9000000a/9f00001f 9100014a/ffc003ff 1000000b/9f00001f 3869694c', 0),
+    Site('rain_slip', 'code', '36000000/fff8001f 52b7f016 90000017/9f00001f b90013f6 910043e1 910023e2 f94002f7/ffc003ff bd4017e0', 0),
+    Site('horse_warp', 'code', '36000000/fff8001f 90000013/9f00001f 90000008/9f00001f 91000108/ffc003ff f9400273/ffc003ff 90000014/9f00001f 910073a1 910023e2', 0),
+    # Cheats > Enemies chase farther (tools/patches.py _enemy_float_param, _enemy_lost_range; runtime/link_perks.c)
+    Site('enemy_float_param', 'code', '7100041f 540000e1 f9400288 aa1403e0 f9402108 d63f0100 52800028 14000004', 6),
+    Site('enemy_lost_range', 'code', 'bd40d100 bd411101 bd40f102 94000000/fc000000 36000000/fff8001f b9407e68 7100051f', 2),
+    Site('cryonis_break', 'code', '51000508 b9003a68 94000000/fc000000 14000000/fc000000', 2),
+    Site('link_speed_run', 'code', '1e28cc08 14000000/fc000000 90000008/9f00001f 91000108/ffc003ff f9400108 b4000008/ff00001f b945c109 34000009/ff00001f', 0),
+    Site('link_speed_swim', 'code', '1e204008 14000000/fc000000 90000001/9f00001f 91000021/ffc003ff aa1303e0 94000000/fc000000 36000000/fff8001f b9605a68', 0),
+    Site('link_speed_climb', 'code', '1e204008 7100051f 5400000b/ff00001f f9400268 aa1303e0 f9442508 d63f0100 b4000000/ff00001f', 0),
+    Site('armor_resist_heat', 'call', '94000000/fc000000 b9202a60 aa1303e0 94000000/fc000000 aa1403e0 94000000/fc000000 b9202e60 aa1303e0', 0),
+    Site('armor_resist_cold', 'call', '94000000/fc000000 b9202e60 aa1303e0 94000000/fc000000 aa1403e0 94000000/fc000000 b9203260 aa1403e0', 0),
+    Site('armor_resist_fire', 'call', '94000000/fc000000 b9203260 aa1403e0 94000000/fc000000 b9203660 aa1403e0 94000000/fc000000 b9203a60', 0),
+    Site('armor_resist_ice', 'call', '94000000/fc000000 b9203660 aa1403e0 94000000/fc000000 b9203a60 aa1403e0 94000000/fc000000 b9203e60', 0),
+    Site('armor_resist_shock', 'call', '94000000/fc000000 b9203a60 aa1403e0 94000000/fc000000 b9203e60 aa1303e0 94000000/fc000000 aa1303e0', 0),
+    Site('armor_resist_lightning', 'call', '94000000/fc000000 b9203e60 aa1303e0 94000000/fc000000 aa1303e0 94000000/fc000000 aa1303e0 94000000/fc000000', 0),
+    Site('armor_fire_set', 'code', '39400008 37200008/fff8001f b9603288 b9601689 0b080128 52800049 7100091f 1a89b108', 0),
+    Site('armor_effects_update', 'code', 'd10303ff fd003be8 f90047f9 a907fbfd a9095ff8 a90a57f6 a90b4ff4 9101e3fd 52800809', 0),
     # Perfect dodge window (tools/patches.py _just_avoid_time): PlayerSideStep and PlayerBackJump's enter_ copy their
     # own JustAvoidTime parameter ([x19 + 0x50] and [x19 + 0x38]) into the action's state, and the patch scales it there.
     Site('just_avoid_time_side_step', 'code',
@@ -821,6 +861,9 @@ SITES = [
     Site('game_shrine_buffer', 'code', '52820000 72a03c00 52800102 94000000/fc000000 aa0003e1 f901eaa0 f941dea0 52a03c02', 1),
     Site('game_shrine_heap', 'code', '8b080121 f940014a/ffc003ff 91004156 a901d7f6 94000000/fc000000 f900ae60 '
          'b4000000/ff00001f', 0),
+    # ... and TextureHandle's second try at a texture that found no room in that pool: mov w0, #1 / ret, empty in the
+    # game (the words after it are the next function's start)
+    Site('texture_retry', 'code', '52800020 d65f03c0 a9bd7bfd f9000bf5 a9024ff4 910003fd 39406008 9104c015', 0),
     # ... and the smaller heaps the HD texture pack's own emulator patch (for 1.6.0) also enlarges: UiHeap (28 MB, or
     # 27 MB in the mode the branch before it picks), Havok's HavokMainHeap (45 MB), PhysicsSystem (0x24000: mov w0,
     # #0x4000 / movk w0, #2, lsl #16), PhysicsTempDefault / PhysicsTempLow (384 / 192 KB), GameDataWork (4 MB, in
@@ -845,12 +888,37 @@ SITES = [
     # Linkle) gives index 0xff: both read past their arrays (SWMMPlus #8)
     Site('mat_texture_get', 'call', '94000000/fc000000 39400308 f8687a69 f100013f 9a890009 b4000009/ff00001f f94002ca d1006301', 0),
     Site('mat_texture_override', 'code', '39400308 f8687a69 f100013f 9a890009 b4000009/ff00001f f94002ca d1006301 d10013a2', 1),
+    # The sensor UI and slate's dedicated IsGet_Obj_SheikSensorLv2 accessor.
+    Site('sensor_plus_get', 'code', 'f0008368 2a0003e1 b94c2100 17fff665 f0008368 2a0003e1 b94c2500 17fff661 '
+         'f0008368 2a0003e1 b94c2900 17fff65d', 4),
+    # AppPictureBook's ownership query, independent of the Camera rune and Album.
+    Site('sensor_compendium_get', 'code', '90008388 2a0003e1 b94c1100 17fff675 f0008368 2a0003e1 b94c1500 '
+         '17fff671 f0008368 2a0003e1 b94c1900 17fff66d', 4),
+    Site('korok_picker_tick', 'code', 'a9be7bfd a9014ff4 910003fd d0007ca8 aa0003f3 f944cd08 f9400100 '
+         '97feebc6 36000060', 0),
+    # The sensor picker's open handler (its vtable +0xd8), which sets AppHome_00's sensor guides next; their case in
+    # AppHome's guide modes (mode 0xc: Select, Back); the guide bar's add (id, message key, button) and the call that
+    # sets the sensor guides.
+    Site('korok_picker_open', 'code', 'a9be7bfd f9000bf3 910003fd aa0003f3 94000000/fc000000 94000000/fc000000 '
+         '34000000/ff00001f 2a0003e1', 0),
+    Site('korok_guides', 'code', 'f95b3a60 f9400008 f9406908 d63f0100 90000016/9f00001f 910002d6/ffc003ff b94002c3 '
+         '5286d708 8b080274 910022c2 aa1403e0 2a1f03e1', 0),
+    Site('korok_guide_add', 'call', '94000000/fc000000 b94032c3 9100e2c2 aa1403e0 14000000/fc000000 '
+         '90000016/9f00001f 910002d6/ffc003ff b94002c3', 0),
+    Site('korok_guide_sensor', 'call', '94000000/fc000000 90000008/9f00001f 91000108/ffc003ff f9400108 b9402909 '
+         'f9401908 7100b13f 52802c09 9a9f8129 f8696913 94000000/fc000000 b4000013/ff00001f f9400268 aa0003e1 '
+         'aa1303e0 f9400908 d63f0100 36000000/fff8001f aa1303e0 f9400bf3 a8c27bfd 14000000/fc000000', 21),
     # Radar target evaluation and the Korok Mask's live actor search (Switch 1.9.0).
     Site('korok_radar_begin', 'code', 'b9405c08 7100011f 5400004d d65f03c0 d10303ff 6d0433ed f90043f9', 0),
+    Site('korok_actor_get', 'code', 'd0008189 aa0003e8 f9423d29 f9400120 b5000040 d65f03c0 d0008389 b9491122 36000061 aa0803e1 14001575 aa0803e1 14001582', 0),
+    Site('korok_actor_set', 'code', 'd0008388 2a0103e2 b9491101 17ffff91 d0008388 2a0003e1 b9491100 17ffffc1', 0),
     Site('korok_panel_focus', 'code', 'd10203ff a9067bfd a9074ff4 910183fd b9410408 52800029 7100191f 1ac82128', 0),
-    Site('korok_panel_select', 'code', '54000060 d65f03c0 14000088 14000001 a9bc7bfd a9015ff8 a90257f6 a9034ff4 910003fd f9409413 aa0103f5 aa0003f4', 4),
+    Site('korok_panel_select', 'code', 'f9409408 b40000c8 b940c108 7100891f 54000080 7100a91f 54000060 d65f03c0 14000088 14000001', 0),
     Site('korok_panel_set_text', 'call', '910023e1 910063e2 a900d7f6 f9401100 9402ca9a f940ca68 f00042a1 9137b821', 4),
     Site('korok_panel_messages', 'ref', 'b0008240 9124c000 910023e1 a900a3f6 910063e2 9402ca6c f940ca68', 1),
+    # The slate's own change to the Shrine target (slate, and 1 to refresh the open map): the picker's Shrine button.
+    Site('korok_shrine_mode', 'code', 'd100c3ff a9017bfd f90013f3 910043fd 52871588 2a0103f3 b938a81f 8b080008 '
+         '39400109 34000069 52800029 3900b109 2a1f03e0', 0),
     Site('korok_slate_state', 'ref', '2a1f03f5 b0008228 913be108 f9400100 97fee956 6b0002bf 54000080', 2),
     Site('korok_radar_update', 'code', '1e212000 1a9fd7e1 aa1303e0 9400016e 91030260 97e8c892 f9006a60', 3),
     Site('korok_search', 'code', '9000b348 91062108 f9400108 b4002c68 d10483ff fd005be8 a90c7bfd', 0),
@@ -867,11 +935,14 @@ SITES = [
 # second group it turns it without the game's camera inversion options. Without the pause System page's sites it
 # has no Achievements button (Achievements are still in Options).
 OPTIONAL_GROUPS = [
+    ('sensor_plus_get', 'sensor_compendium_get'),
     ('equip_set_open', 'equip_set_layout_equip', 'equip_set_layout_remove', 'equip_set_text_equip',
      'equip_set_text_remove', 'equip_set_choose', 'equip_set_answer', 'pouch_equip_armor', 'armor_series',
      'inventory_equip_preview', 'inventory_preview_owner'),
     ('korok_radar_begin', 'korok_radar_update', 'korok_search', 'korok_search_npc', 'korok_search_linked',
-     'korok_panel_focus', 'korok_panel_select', 'korok_panel_set_text', 'korok_panel_messages', 'korok_slate_state'),
+     'korok_panel_focus', 'korok_panel_select', 'korok_picker_tick', 'korok_panel_set_text', 'korok_panel_messages', 'korok_slate_state',
+     'korok_shrine_mode',
+     'korok_actor_get', 'korok_actor_set', 'korok_picker_open', 'korok_guides', 'korok_guide_add', 'korok_guide_sensor'),
     ('native_history_tick', 'native_history_focus', 'native_history_mode', 'native_history_open',
      'native_history_pick', 'native_history_button', 'native_history_accept'),
     ('history_pause_poll', 'history_title_update', 'history_slot_info', 'history_save_manager', 'history_dialog_row',
@@ -910,10 +981,12 @@ OPTIONAL_GROUPS = [
     ('job_push_skip',),  # (VR: actors' job skips as long in stereo as flat; without it LinkTag / EventTag may miss updates)
     ('weapon_attack',),  # (VR: the held weapon hits whenever it is swung; without it, in the game's attacks only)  # (VR: the held weapon's hits follow the hand; without it they follow the animation)  # (VR: the bow aimed by hand; without it arrows follow the head)
     ('cook_great_success',),  # (the cooking assist: a version without the check goes without it)
+    ('blss_step_ray',),  # (Bow Lift Smuggle Slide: a version whose ray has no group never lost it)
     ('gyro_scene_actor',),
     ('surf_contact', 'surf_boost_remove', 'surf_jump_request'),
     ('stale_actor_helper', 'stale_actor_helper2', 'stale_actor_kind', 'stale_actor_target', 'stale_actor_flag',
-     'stale_actor_flag2', 'stale_actor_flag3', 'stale_actor_flag4', 'stale_actor_ai_msg'),
+     'stale_actor_flag2', 'stale_actor_flag3', 'stale_actor_flag4', 'stale_actor_ai_msg',
+     'stale_actor_aimed', 'stale_actor_last'),
     ('quick_menu_capture_alpha',),
     ('cjk_font_size', 'cjk_font_bin', 'cjk_font_quad', 'cjk_font_evict_width', 'cjk_font_evict_prev', 'cjk_font_evict_tail'),
     ('kf_angle',),
@@ -928,6 +1001,8 @@ OPTIONAL_GROUPS = [
     ('pc_cursor_manager', 'pc_cursor_activate', 'pc_pane_bounds'),
     ('menu_wrap', 'ui_control_layer'),  # (without them the menus stop at their ends, as in the game)
     ('cam_stick', 'cam_pitch_chase', 'cam_pitch_surf', 'cam_pitch_wakeboard', 'cam_pitch_aim', 'cam_pitch_item'),
+    ('aim_angles', 'aim_offset'),  # (without them the scope turns in steps at high frame rates)
+    ('finder_angles', 'finder_offset'),  # (... and the Camera rune)
     ('cam_reverse_x', 'cam_reverse_y'),
     ('pause_button', 'msg_find', 'pause_upgrade_offer', 'pause_upgrade_owned', 'pause_upgrade_text'),
     ('cam_stick_end',),  # (Controls > Controller camera speed: without it the setting does nothing)
@@ -944,6 +1019,7 @@ OPTIONAL_GROUPS = [
     ('tree_start',),  # (without it: distant trees drawn over near ones after loading, #1369)
     ('act_hold', 'act_trig', 'act_masks'),
     ('pouch_remove_arrows',),
+    ('arrow_falls',),
     ('stamps_load', 'stamps_loaded', 'stamps_store', 'stamps_free', 'stamp_add', 'stamps_icons', 'stamp_icon',
      'stamps_view', 'stamp_next', 'stamps_left',
      'stamps_max', 'stamps_text', 'stamps_text_max'),
@@ -959,6 +1035,16 @@ OPTIONAL_GROUPS = [
     ('camera_squat_idle', 'camera_enter_start', 'camera_exit_finished', 'camera_exit_active', 'camera_leave'),
     ('horse_crash', 'horse_stop_check'),  # (Cheats > Improved horse controls' stops: without them it does nothing)
     ('horse_ride', 'horse_stick_scale', 'horse_play_rate'),  # (Cheats > Improved horse controls' steering: without them it does nothing)
+    ('arrow_stack_full',),  # (Infinite arrows with 999 of them: without it it does nothing)
+    ('bullet_time_ok',),  # (No bullet time: without it it does nothing)
+    ('demo_skip_state',),  # (Skip cutscenes: without it it does nothing)
+    ('rain_slip',),  # (No slipping in the rain: without it it does nothing)
+    ('enemy_float_param', 'enemy_lost_range'),  # (Enemies chase farther: without them it does nothing)
+    ('horse_warp',),  # (Call your horse from anywhere: without it it does nothing)
+    ('cryonis_break',),  # (Cryonis blocks: without it it does nothing)
+    ('link_speed_run', 'link_speed_swim', 'link_speed_climb'),  # (the three speeds: without them it does nothing)
+    ('armor_resist_heat', 'armor_resist_cold', 'armor_resist_fire', 'armor_resist_ice', 'armor_resist_shock',
+     'armor_resist_lightning', 'armor_fire_set', 'armor_effects_update'),  # (Cheats > Protection: all or none)
     ('tp_gate',),  # (a far teleport of the control endpoint: without it a long jump freezes the world)
     ('title_version_text_a', 'title_version_text_b'),  # (the title's version line in full: without them it stops at 15 letters)
     ('item_tick', 'pouch_item_get', 'pouch_mgr'),
@@ -974,6 +1060,7 @@ OPTIONAL_GROUPS = [
     ('game_save_buffer',),
     ('game_shrine_buffer', 'game_shrine_heap'),  # (both or neither: the heap is the buffer's whole size)
     ('game_resource_s', 'game_resource_l', 'game_starter_pack', 'game_starter_pack_title'),  # (StarterPackMgr grows inside ForResourceL)
+    ('texture_retry',),  # (a model texture that found no room once: without it, missing until its model loads again)
     ('game_ui_heap', 'game_ui_heap_b'),
     ('game_havok_heap', 'game_physics_system', 'game_physics_temp', 'game_physics_temp_low'),
     ('game_gamedata_work',),
@@ -1169,6 +1256,7 @@ KNOWN = {
         'weather_forecast_publish': 0x70014294a8,
         'weather_hud_refresh': 0x7000ddc7ac,
         'arrow_fall_gravity': 0x70005ee734,
+        'arrow_falls': 0x70005efe10,
         'glide_overspeed_dec_181c': 0x7000c866f0,
         'glide_overspeed_dec_1824': 0x7000c867b4,
         'glide_overspeed_add_181c': 0x7000c86718,
@@ -1185,6 +1273,8 @@ KNOWN = {
         'stale_actor_flag3': 0x700120c80c,
         'stale_actor_flag4': 0x700120c830,
         'stale_actor_ai_msg': 0x7000bbb670,
+        'stale_actor_aimed': 0x7000b331d4,
+        'stale_actor_last': 0x7000b330d0,
         'phys_solver_steps': 0x700156f930,
         'demo_move_arrive': 0x7000c711dc,
         'rail_point_radius': 0x7000c89d4c,
@@ -1194,6 +1284,7 @@ KNOWN = {
         'phys_motion_tick': 0x700011f95c,
         'phys_motion_tick_c': 0x70001207cc,
         'snd_frame_floor': 0x7001551004,
+        'snd_fade_frames': 0x7001334c64,
         'persp_matrix': 0x7000eb4a50,
         'persp_matrix_offset': 0x7000eb4a58,
         'persp_unproject_y': 0x7000eb4b28,
@@ -1222,6 +1313,7 @@ KNOWN = {
         'cook_great_success': 0x7000cfe9e0,
         'event_flow': 0x70000a57a0,
         'enemy_regen': 0x70010cbc5c,
+        'blss_step_ray': 0x7000c95f60,
         'cam_stick': 0x7000d57fe0,
         'cam_stick_end': 0x7000d5801c,
         'horse_cam_lr': 0x7000c29000,
@@ -1229,6 +1321,10 @@ KNOWN = {
         'cam_pitch_surf': 0x7000c1a52c,
         'cam_pitch_wakeboard': 0x7000c22104,
         'cam_pitch_aim': 0x7000bf0bfc,
+        'aim_angles': 0x7000bf096c,
+        'aim_offset': 0x7000bf118c,
+        'finder_angles': 0x7000c0d348,
+        'finder_offset': 0x7000c0dab4,
         'cam_pitch_item': 0x7000bf2c0c,
         'cam_reverse_x': 0x7000d17024,
         'cam_reverse_y': 0x7000d1703c,
@@ -1269,6 +1365,7 @@ KNOWN = {
         'game_save_buffer': 0x700112b228,
         'game_shrine_buffer': 0x700156087c,
         'game_shrine_heap': 0x7000d0389c,
+        'texture_retry': 0x700131ed0c,
         'game_ui_heap': 0x7000e612ec,
         'game_ui_heap_b': 0x7000e61348,
         'game_havok_heap': 0x700156dfc8,
@@ -1326,6 +1423,25 @@ KNOWN = {
         'horse_ride': 0x70006afe60,
         'horse_stick_scale': 0x70006b1cf4,
         'horse_play_rate': 0x70006b218c,
+        'arrow_stack_full': 0x7000d913ec,
+        'bullet_time_ok': 0x7000cda080,
+        'demo_skip_state': 0x7000d0a2e4,
+        'rain_slip': 0x70011d9a9c,
+        'horse_warp': 0x70011c3a90,
+        'enemy_float_param': 0x70014fdb08,
+        'enemy_lost_range': 0x70007a3a4c,
+        'cryonis_break': 0x7000b2e7c4,
+        'link_speed_run': 0x7000cd743c,
+        'link_speed_swim': 0x7000cd74dc,
+        'link_speed_climb': 0x7000cd7518,
+        'armor_resist_heat': 0x70011769a0,
+        'armor_resist_cold': 0x7001176be8,
+        'armor_resist_fire': 0x7001176ad0,
+        'armor_resist_ice': 0x7001176d00,
+        'armor_resist_shock': 0x7001176e18,
+        'armor_resist_lightning': 0x7001176f40,
+        'armor_fire_set': 0x7000ce9b38,
+        'armor_effects_update': 0x7000cda1dc,
         'item_tick': 0x7000cc4c3c,
         'pouch_item_get': 0x7000d921bc,
         'pouch_item_get_one': 0x7000d92e3c,
@@ -1452,6 +1568,21 @@ def compile_pattern(p):
     return re.compile(b''.join(parts), re.DOTALL)
 
 
+def fixed_run(p):
+    """(bytes, offset) of the longest run of words without masked bits in a pattern; (b'', 0) when it has none"""
+    best, at, run, start = b'', 0, b'', 0
+    for i, (v, m) in enumerate(parse_pattern(p)):
+        if m != 0xFFFFFFFF:
+            run = b''
+            continue
+        if not run:
+            start = 4 * i
+        run += struct.pack('<I', v)
+        if len(run) > len(best):
+            best, at = run, start
+    return best, at
+
+
 # ------------------------------------------------------------------ a main module
 
 class Main:
@@ -1466,15 +1597,28 @@ class Main:
     def find(self, pattern, limit=2):
         """Addresses (word-aligned, in .text) where the pattern matches; at most `limit`."""
         rx, out, pos = compile_pattern(pattern), [], 0
+        key, off = fixed_run(pattern)
         while len(out) < limit:
-            m = rx.search(self.text, pos)
-            if not m:
-                break
-            if m.start() % 4:
-                pos = m.start() + 1
-                continue
-            out.append(self.base + self.text_off + m.start())
-            pos = m.start() + 4
+            # (the longest run of whole words looked for first: the regular expression alone over the 30 MB of code
+            # took a third of the setup's "Reading the game code", #1551)
+            if key:
+                hit = self.text.find(key, pos + off)
+                if hit < 0:
+                    break
+                start = hit - off
+                if start % 4 or not rx.match(self.text, start):
+                    pos = start + 1
+                    continue
+            else:
+                m = rx.search(self.text, pos)
+                if not m:
+                    break
+                start = m.start()
+                if start % 4:
+                    pos = start + 1
+                    continue
+            out.append(self.base + self.text_off + start)
+            pos = start + 4
         return out
 
     def target(self, kind, a):

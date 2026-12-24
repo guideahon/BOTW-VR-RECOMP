@@ -51,7 +51,9 @@ ROUTES = [
     ('korok',    '462.6,249.6,-2110.1', 0.0, -8.0, 10.0, None),
 ]
 
-CONTINUE = '150:A:2,170:A:2,190:A:2,210:A:2'  # (SAVAGEWIND_SCRIPT_CLOCK=1: 30ths of a second) title, Continue
+# (SAVAGEWIND_SCRIPT_CLOCK=1: 30ths of a second) title, Continue. With add-on content the game opens its
+# downloaded content notice by itself after the title: B closes it, and B does nothing on the title menu.
+CONTINUE = '165:B:2,190:B:2,215:B:2,250:A:2,270:A:2,290:A:2,310:A:2,330:A:2,350:A:2,370:A:2'
 
 VK_LINE = re.compile(r'^\[vk\] t=([\d.]+) frame (\d+) ([\d.]+) fps max (\d+)ms \((.*)\)\s*$')
 
@@ -481,10 +483,32 @@ STALLS = (('build_wait', 'build_wait_ms'), ('astc', 'astc_ms'), ('gpu_wait', 'gp
 SPIKES = (('main_cpu', 'main_excess'), ('render_cpu', 'render_excess'), ('recorder_cpu', 'recorder_excess'))
 
 
+def hitch_cause(r, med, med_faults):
+    excess = r['frame_ms'] - med
+    name, ms = max(((n, r[k]) for n, k in STALLS), key=lambda x: x[1])
+    spike, sms = max(((n, r[k]) for n, k in SPIKES), key=lambda x: x[1])
+    if ms >= 0.25 * excess:
+        cause = name
+    elif r['build_ms'] >= 0.25 * excess:  # (synchronous shaders, the default: built on the render thread itself)
+        cause = 'pipeline_build'
+    elif sms >= 0.25 * excess:
+        cause = spike
+    elif r['builds'] > 0:
+        cause = 'builds'
+    elif r['upload_mb'] >= 4:
+        cause = 'upload'
+    elif r['faults'] > 4 * max(1.0, med_faults):
+        cause = 'faults'
+    else:
+        cause = 'unknown'
+    return cause
+
+
 def hitch_analysis(trace_path, out_path):
     with open(trace_path, encoding='utf-8') as f:
         rows = [{k: float(v) for k, v in r.items()} for r in csv.DictReader(f)]
     if len(rows) < 10:
+        print('{}: {} frames, too few for the hitch analysis (hitches -1)'.format(trace_path, len(rows)))
         return {'hitches': -1, 'hitch_causes': '', 'hitch_ms': -1}
     rows = rows[1:]  # (the first frame began before the trace)
     med = statistics.median(r['frame_ms'] for r in rows)
@@ -498,29 +522,14 @@ def hitch_analysis(trace_path, out_path):
         r = dict(r, gpu_wait_excess=max(0.0, r['gpu_wait_ms'] - med_wait), index=i)
         for k in ('present', 'main', 'render', 'recorder'):
             r[k + '_excess'] = max(0.0, r.get(k + '_ms', 0.0) - medk[k + '_ms'])
-        excess = r['frame_ms'] - med
-        name, ms = max(((n, r[k]) for n, k in STALLS), key=lambda x: x[1])
-        spike, sms = max(((n, r[k]) for n, k in SPIKES), key=lambda x: x[1])
-        if ms >= 0.25 * excess:
-            cause = name
-        elif r['build_ms'] >= 0.25 * excess:  # (synchronous shaders, the default: built on the render thread itself)
-            cause = 'pipeline_build'
-        elif sms >= 0.25 * excess:
-            cause = spike
-        elif r['builds'] > 0:
-            cause = 'builds'
-        elif r['upload_mb'] >= 4:
-            cause = 'upload'
-        elif r['faults'] > 4 * max(1.0, med_faults):
-            cause = 'faults'
-        else:
-            cause = 'unknown'
-        r['cause'] = cause
+        r['cause'] = hitch_cause(r, med, med_faults)
         hits.append(r)
     cols = ['index', 'end_ms', 'frame_ms', 'cause', 'builds', 'build_ms', 'build_waits', 'build_wait_ms', 'upload_mb',
             'tex_mb', 'astc_ms', 'astc_mb', 'gpu_wait_ms', 'gpu_wait_excess', 'file_reads', 'file_mb', 'file_ms',
             'valloc_ms', 'present_ms', 'faults', 'hard_faults', 'main_ms', 'render_ms', 'recorder_ms', 'main_excess',
             'render_excess', 'recorder_excess']
+    # The recorder and its waiters can overlap. Keep both timings for inspection, out of the stall ranking.
+    cols.extend(k for k in ('rec_wait_ms', 'rec_present_ms') if k in rows[0])
     with open(out_path, 'w', newline='', encoding='utf-8') as f:
         w = csv.DictWriter(f, cols, extrasaction='ignore')
         w.writeheader()
@@ -572,14 +581,17 @@ def measure(game, args, log_path, route, run_dir, tag):
             polls.append(m)
         time.sleep(max(0.0, min(1.0, end - time.monotonic())))
     th_b = game.cmd('threads')
-    trace_rel = 'build/frametrace_{}.csv'.format(os.getpid())
-    dump = game.cmd('frametrace', 'dump', trace_rel, ok=False) if trace else {'error': 'off'}
-    traced = 'error' not in dump
-    mem_last = polls[-1] if polls else {}
+    # The presenting thread writes the CSV synchronously. End the trace now, dump it after both windows.
+    if trace:
+        game.cmd('frametrace', 'stop', ok=False)
     frames = game.cmd('frames', min(args.duration, 60))
     time.sleep(1.2)  # (the next fps line, which covers the end of the window)
     log_b = os.path.getsize(log_path)
     stop.set()
+    trace_rel = 'build/frametrace_{}.csv'.format(os.getpid())
+    dump = game.cmd('frametrace', 'dump', trace_rel, ok=False) if trace else {'error': 'off'}
+    traced = 'error' not in dump
+    mem_last = polls[-1] if polls else {}
     # 2. the view, the GPU time per pass of one frame, then stack samples (both slow the game a little)
     pos = game.cmd('pos', ok=False)
     shot_rel = 'build/perf_routes_{}.png'.format(os.getpid())
@@ -635,7 +647,7 @@ def measure(game, args, log_path, route, run_dir, tag):
         'cpu_main_ms': cpu_main, 'cpu_render_ms': cpu_render,
         'spinning': sum(1 for k, v in cpu.items() if k.startswith('guest.') and frame_ms and v / frame_ms > 0.9),
         'compiles': int(sum(r['compile'] for r in rows)),
-        'compile_ms': sum(r['tr_ms'] + r['pipe_ms'] for r in rows), 'hitches': hitches,
+        'compile_ms': sum(r['tr_ms'] + r['pipe_ms'] for r in rows), 'log_hitches': hitches,
         'gpu_clock_mhz': statistics.mean(g[0] for g in gpu) if gpu else -1,
         'cpu_clock_mhz': statistics.mean(g[3] for g in gpu) if gpu and len(gpu[0]) > 3 else -1,
         'gpu_util_pct': statistics.mean(g[1] for g in gpu) if gpu else -1,
@@ -665,7 +677,7 @@ def limiter(r):
 FIELDS = ['config', 'size', 'run', 'route', 'fps_avg', 'low1_fps', 'frame_ms_avg', 'p99_ms', 'max_ms', 'over33', 'over50',
           'game_ms', 'render_ms', 'gpu_ms', 'limiter', 'main_wait_render', 'main_wait_gpu', 'main_wait_other',
           'render_wait_gpu', 'render_idle', 'exec_ms', 'gpu_wait_ms', 'cpu_ms', 'cpu_main_ms', 'cpu_render_ms',
-          'spinning', 'compiles', 'compile_ms', 'hitches', 'gpu_clock_mhz', 'gpu_util_pct', 'gpu_power_w', 'gpuprof_ms',
+          'spinning', 'compiles', 'compile_ms', 'log_hitches', 'gpu_clock_mhz', 'gpu_util_pct', 'gpu_power_w', 'gpuprof_ms',
           'top_passes', 'look', 'place', 'others', 'shot',
           # memory (memstats) and hitches (frametrace)
           'busy_from', 'recorder_ms', 'ram_peak_mb', 'ram_med_mb', 'ram_hwm_mb', 'sys_used_peak_mb', 'gpu_local_peak_mb',

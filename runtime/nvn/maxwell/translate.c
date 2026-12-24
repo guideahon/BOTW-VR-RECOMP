@@ -22,11 +22,12 @@
 #include <string.h>
 
 #include "shader.h"
+#include "loop_shadow.h"
 // fragment output kinds (ShaderKey rt_kind): 1 / 2 signed / unsigned integer; 5 / 6 unsigned 16 / 8-bit, 7 / 8 signed
 #define RT_SINT(k) ((k) == 1 || (k) == 7 || (k) == 8)
 #define RT_UINT(k) ((k) == 2 || (k) == 5 || (k) == 6)
 
-uint64_t maxwell_gmem_base, maxwell_gmem_size;
+uint64_t maxwell_gmem_base, maxwell_gmem_size, maxwell_gmem_split_at = GMEM_SPLIT;
 const uint8_t *maxwell_dbg_code;
 uint32_t maxwell_dbg_pc;
 int maxwell_dbg_reg;
@@ -70,7 +71,9 @@ typedef struct {
     bool rt_shadow;        // one of the game's deferred sun shadow passes, with ray traced shadows on (maxwell_rt_shadow_pass)
     bool rt_lb;            // one of the game's light composition passes, with the light buffer smoothed (maxwell_rt_comp_pass)
     bool wet;              // one of the game's wet lighting passes, with Video > Wet grass fix on (maxwell_wet_lighting)
+    bool dref_grad;        // depth-compare samples with their derivatives given (maxwell_dref_grad_shader)
     int stars;             // the night sky's stars (maxwell_stars): 1 their vertex shader, 2 their fragment shader
+    bool exact;            // (GLSL) adds a tiny constant (eps_add): its registers are precise
     const ShaderKey *key;
     ShaderInfo *info;
     Str body;
@@ -750,7 +753,9 @@ static void glsl_sample(Ctx *c, char *out, int slot, const char *const *co, cons
     }
     char e[2000], ex[300] = "";
     if (extra) snprintf(ex, sizeof ex, ", %s", extra);
-    if (lod_kind == 0) snprintf(e, sizeof e, "texture(t%d, %s%s)", slot, P, ex);
+    if (lod_kind == 0 && t->shadow && c->dref_grad && n == 2 && !extra)  // (2D and 2D array: maxwell_dref_grad)
+        snprintf(e, sizeof e, "textureGrad(t%d, %s, dFdx(%s), dFdy(%s))", slot, P, xs, xs);
+    else if (lod_kind == 0) snprintf(e, sizeof e, "texture(t%d, %s%s)", slot, P, ex);
     else if (lod_kind == 1) snprintf(e, sizeof e, "textureLod(t%d, %s%s, %s)", slot, P, ex, lod);
     else snprintf(e, sizeof e, "texture(t%d, %s%s, %s)", slot, P, ex, lod);
     if (!t->shadow && c->rt_refl && type == TEXTYPE_CUBE) sprintf(out, "rt_rf(%s, %s)", e, lod_kind == 1 ? lod : "0.0f");
@@ -813,6 +818,9 @@ static bool glsl_texs(Ctx *c, uint64_t w, bool fetch, int *slot_out, char *call,
         case 4: slot = tex_slot(c, index, TEXTYPE_2D, false, false);
             sprintf(call, "texelFetch(t%d, ivec2(%s), 0)", slot, RSC2(c, slot, "uint2(int2(%s, %s) + int2(int(%s << 28) >> 28, int(%s << 24) >> 28))", A, A1, Bv, Bv)); break;
         case 5: slot = tex_slot(c, index, TEXTYPE_2D, false, false);
+            sprintf(call, "texelFetch(t%d, ivec2(%s), int(%s))", slot, RSC2(c, slot, "uint2(%s, %s)", A, A1), Bv); break;
+        case 6: slot = tex_slot(c, index, TEXTYPE_2D_MS, false, false);
+            // TLDS.LZ.MZ: two coordinates at Ra, sample index at Rb (not a mip level).
             sprintf(call, "texelFetch(t%d, ivec2(%s), int(%s))", slot, RSC2(c, slot, "uint2(%s, %s)", A, A1), Bv); break;
         case 7: slot = tex_slot(c, index, TEXTYPE_3D, false, false);
             sprintf(call, "texelFetch(t%d, ivec3(%s, %s, %s), 0)", slot, A, A1, Bv); break;
@@ -1202,6 +1210,17 @@ static void emit_tex(Ctx *c, uint64_t w, uint32_t pc, bool bindless) {
 }
 
 // ------------------------------------------------------------------ instruction translation
+// (GLSL) A float add of a tiny constant: a guard such as x + 1e-10 before a reciprocal. The GPU runs each Maxwell
+// instruction as written, but a Vulkan driver may regroup plain arithmetic: in BOTW's forward materials
+// (1 - min/max) + 1e-10 became (1 + 1e-10) - min/max, which is 0 for a grey or white texel, then 1 / 0 and 0 * inf:
+// NaN, saturated to black. Link's hair and teeth went black when he faded near the camera (NVIDIA). Such a shader's
+// registers are precise (NoContraction), so its arithmetic is kept in the order the code gives.
+static void eps_add(Ctx *c, uint32_t bits_) {
+    float f;
+    memcpy(&f, &bits_, sizeof f);
+    if (c->glsl && f != 0.0f && fabsf(f) < 1e-5f) c->exact = true;
+}
+
 static void emit_insn(Ctx *c, uint64_t w, uint32_t pc) {
     char t[2048], u[2048];
     int d = (int)bits(w, 0, 8), a = (int)bits(w, 8, 8);
@@ -1338,7 +1357,7 @@ static void emit_insn(Ctx *c, uint64_t w, uint32_t pc) {
         if (qt == 1 && c->glsl) {  // tsize<slot>() is emitted with the slot's final type
             c->uses_rscale = true;
             sp(&c->body, "    { uint lv = %s; uvec4 q = uvec4(uint(floor(float(tsize%d(int(lv)).x) / rscale[%d].x + 0.5f)), "
-               "uint(floor(float(tsize%d(int(lv)).y) / rscale[%d].y + 0.5f)), 1u, uint(textureQueryLevels(t%d)));\n",
+               "uint(floor(float(tsize%d(int(lv)).y) / rscale[%d].y + 0.5f)), 1u, uint(tlevels%d()));\n",
                R(a), slot, slot + 1, slot, slot + 1, slot);
             int n = 0;
             for (int i = 0; i < 4; i++)
@@ -1381,9 +1400,12 @@ static void emit_insn(Ctx *c, uint64_t w, uint32_t pc) {
         set_reg(c, d, FRES(x, false));
     } else if (OPM(0x5c58000000000000ull, 0xfff8000000000000ull) || OPM(0x4c58000000000000ull, 0xfff8000000000000ull) ||
                OPM(0x3858000000000000ull, 0xfef8000000000000ull)) {  // FADD
+        if (OPM(0x3858000000000000ull, 0xfef8000000000000ull))
+            eps_add(c, ((uint32_t)bits(w, 20, 19) | ((uint32_t)bits(w, 56, 1) << 19)) << 12);
         sprintf(t, "(%s + %s)", NA(F(R(a)), bits(w, 48, 1), bits(w, 46, 1)), NA(F(B(true)), bits(w, 45, 1), bits(w, 49, 1)));
         set_reg(c, d, FRES(t, bits(w, 50, 1)));
     } else if (OPM(0x0800000000000000ull, 0xfc00000000000000ull)) {  // FADD32I
+        eps_add(c, (uint32_t)bits(w, 20, 32));
         sprintf(u, "as_type<float>(0x%08xu)", (uint32_t)bits(w, 20, 32));
         sprintf(t, "(%s + %s)", NA(F(R(a)), bits(w, 56, 1), bits(w, 54, 1)), NA(u, bits(w, 53, 1), bits(w, 57, 1)));
         set_reg(c, d, FRES(t, false));
@@ -1871,6 +1893,9 @@ static void emit_insn(Ctx *c, uint64_t w, uint32_t pc) {
         if (c->glsl && c->stage == STAGE_COMPUTE && maxwell_gmem_snap && !store)  // (a copied constant buffer: see GLD)
             sp(&c->body, g32 ? "      ok = ok || (gc == 0u && ga - 0x%llxu < 0x%xu);\n" : "      ok = ok || ga - 0x%llxul < 0x%xul;\n",
                (unsigned long long)maxwell_gmem_size, GSNAP_CS_SPAN);
+        if (c->glsl && c->stage == STAGE_COMPUTE && maxwell_gmem_snap && maxwell_gmem_snap_w && store)
+            sp(&c->body, "      ok = ok || ga - 0x%llxul < 0x%xul;\n",
+               (unsigned long long)maxwell_gmem_size, GSNAP_CS_SPAN);
         static const char *const ld_small[] = {"uint(gmem[ga])", "uint(int(char(gmem[ga])))",
                                                "uint(*(device ushort *)(gmem + ga))", "uint(int(*(device short *)(gmem + ga)))"};
         int nw = size == 5 ? 2 : size >= 6 ? 4 : 1;
@@ -1896,15 +1921,20 @@ static void emit_insn(Ctx *c, uint64_t w, uint32_t pc) {
                 }
             } else {
                 c->uses_gmem_store = true;
-                if (size < 4)
-                    sp(&c->body, "      if (ok) { uint wi = uint(ga >> 2); uint sh = uint(ga & %s) * 8u; uint gm = ~(0x%xu << sh), gv = (%s & 0x%xu) << sh; "
-                       "%s }\n", size < 2 ? "3ul" : "2ul", size < 2 ? 0xFFu : 0xFFFFu, R(d),
-                       size < 2 ? 0xFFu : 0xFFFFu,
+                if (size < 4) {
+                    sp(&c->body, "      if (ok) { uint wi = uint(ga >> 2); uint sh = uint(ga & %s) * 8u; uint gm = ~(0x%xu << sh), gv = (%s & 0x%xu) << sh; ",
+                       size < 2 ? "3ul" : "2ul", size < 2 ? 0xFFu : 0xFFFFu, R(d), size < 2 ? 0xFFu : 0xFFFFu);
+                    if (c->stage == STAGE_COMPUTE && maxwell_gmem_snap && maxwell_gmem_snap_w)
+                        sp(&c->body,
+                           "if (wi >= 0x%xu) { uint wj_ = wi - 0x%xu; if (wj_ < uint(gsnap_.w.length())) { atomicAnd(gsnap_.w[wj_], gm); "
+                           "atomicOr(gsnap_.w[wj_], gv); } } else ",
+                           (unsigned)(maxwell_gmem_size >> 2), (unsigned)(maxwell_gmem_size >> 2));
+                    sp(&c->body, "%s }\n",
                        maxwell_gmem_bda ? "atomicAnd(GW_(wi), gm); atomicOr(GW_(wi), gv);"
                        : maxwell_gmem_split ? "if (wi < GSPLIT) { atomicAnd(gmem_.w[wi], gm); atomicOr(gmem_.w[wi], gv); } "
                                               "else { atomicAnd(gmem2_.w[wi - GSPLIT], gm); atomicOr(gmem2_.w[wi - GSPLIT], gv); }"
                                             : "atomicAnd(gmem_.w[wi], gm); atomicOr(gmem_.w[wi], gv);");
-                else
+                } else
                     for (int k = 0; k < nw; k++)
                         sp(&c->body, "      if (ok) GST(uint(ga >> 2) + %du, %s);\n", k, R(d == RZ ? RZ : d + k));
             }
@@ -2457,6 +2487,7 @@ static char *mv_layer_rewrite(char *src, const ShaderInfo *info, uint32_t mask) 
 }
 
 static const char *glsl_sampler_type(const ShaderTexture *t) {
+    if (t->type == TEXTYPE_2D_MS) return "sampler2DMS";
     static const char *const names[][2] = {
         {"sampler1D", "sampler1DShadow"}, {"sampler2D", "sampler2DShadow"}, {"sampler3D", "sampler3D"},
         {"samplerCube", "samplerCubeShadow"}, {"sampler2DArray", "sampler2DArrayShadow"},
@@ -2469,7 +2500,7 @@ static const char *glsl_sampler_type(const ShaderTexture *t) {
 // variables (glsl_finish: main's, or a block of its own for the previous frame's copy, key->mvec)
 static void glsl_body(Ctx *c, Str *s, const char *body, bool any_branch, bool dbg) {
     for (int i = 0; i < 256; i++)
-        if (c->reg_used[i]) sp(s, "  uint r%d = 0u;\n", i);
+        if (c->reg_used[i]) sp(s, "  %suint r%d = 0u;\n", c->exact ? "precise " : "", i);
     for (int i = 0; i < 7; i++)
         if (c->pred_used[i]) sp(s, "  bool p%d = false;\n", i);
     if (c->uses_cc) sp(s, "  uint cc = 0u; bool ccz = false, ccs = false;\n");
@@ -2551,6 +2582,17 @@ int maxwell_rt_radd_pass(const uint8_t *blob, size_t max_size, int stage) {
     for (size_t i = 0x30; i < 0x230; i++) h = (h ^ blob[i]) * 0x100000001B3ull;
     if (h == 0xec9c39a52f0aac1eull) return 2;
     return h == 0x885045460b17b7fbull || h == 0x966dae9aeabc743aull || h == 0x513a7bc28dd8faf8ull || h == 0x93be9efe796c375bull;
+}
+
+// (maxwell_dref_grad) The light shafts of agl_technique.sharcb sample the shadow cascades with depth compare and the LOD
+// the hardware works out in loops whose length differs from pixel to pixel (loop_shadow.h). AMD's Windows driver
+// crashed in the compile of three of them, at once and every time (#1766, #1796, #1800, #1797), while the setups had
+// got through the game's other samples in such loops (no depth compare, 28 shaders, compiled before them) and its
+// depth-compare samples outside loops. There these samples give their derivatives themselves: textureGrad with dFdx /
+// dFdy of the same coordinates, which is how Vulkan defines the implicit LOD's, so the result is the same.
+bool maxwell_dref_grad;
+bool maxwell_dref_grad_shader(const uint8_t *blob, size_t max_size, int stage) {
+    return maxwell_dref_grad && stage == STAGE_FRAGMENT && loop_shadow_sample(blob, max_size);
 }
 
 bool maxwell_wet_fix;
@@ -2667,7 +2709,7 @@ static ShaderInfo *glsl_finish(Ctx *c, bool any_branch, bool dbg) {
     info->writes_gmem = info->uses_gmem && c->uses_gmem_store;
     if (info->uses_gmem) {
         // The heap in one storage buffer, or (maxwell_gmem_split: the device's maxStorageBufferRange is below the heap,
-        // Mali-G610's 2 GB against 3 GB) in two, split at GMEM_SPLIT. GLD / GST read and write a word of it.
+        // Mali-G610's 2 GB against 3 GB) in two, split at maxwell_gmem_split_at. GLD / GST read and write a word of it.
         bool split = maxwell_gmem_split && !maxwell_gmem_bda;
         // (maxwell_gmem_bda) The heap by address: GMemInfo holds it and its mapped size, and emit_insn checks every
         // access. Each word's address is made in 64 bits (GW_). As a 32-bit index into one array from the heap's start,
@@ -2694,7 +2736,7 @@ static ShaderInfo *glsl_finish(Ctx *c, bool any_branch, bool dbg) {
         if (split)
             sp(&s, "layout(std430, set = %d, binding = %d) %sbuffer GMem2 { uint w[]; } gmem2_;\n", set, GMEM2_BUFFER_INDEX,
                c->uses_gmem_store ? "" : "readonly ");
-        if (split) sp(&s, "#define GSPLIT 0x%xu\n#define GLD0(i) ((i) < GSPLIT ? gmem_.w[(i)] : gmem2_.w[(i) - GSPLIT])\n", (unsigned)(GMEM_SPLIT >> 2));
+        if (split) sp(&s, "#define GSPLIT 0x%xu\n#define GLD0(i) ((i) < GSPLIT ? gmem_.w[(i)] : gmem2_.w[(i) - GSPLIT])\n", (unsigned)(maxwell_gmem_split_at >> 2));
         else if (maxwell_gmem_bda) sp(&s, "#define GLD0(i) GW_(i)\n");
         else sp(&s, "#define GLD0(i) gmem_.w[(i)]\n");
         if (stage == STAGE_COMPUTE && maxwell_gmem_snap) {
@@ -2702,12 +2744,22 @@ static ShaderInfo *glsl_finish(Ctx *c, bool any_branch, bool dbg) {
             // gives it (cb0). Those are copied at translation into the buffer here (exec.c gsnap_cs_prepare), and
             // the block gives addresses past the heap's window for them: such a read comes from the copies (and
             // never past them), the rest and every store in place.
-            sp(&s, "layout(std430, set = %d, binding = %d) readonly buffer GSnap { uint w[]; } gsnap_;\n", set, GSNAP_BUFFER_INDEX);
+            bool snap_w = maxwell_gmem_snap_w && c->uses_gmem_store;
+            if (snap_w)
+                sp(&s, "layout(std430, set = %d, binding = %d) buffer GSnap { uint w[]; } gsnap_;\n", set, GSNAP_BUFFER_INDEX);
+            else
+                sp(&s, "layout(std430, set = %d, binding = %d) readonly buffer GSnap { uint w[]; } gsnap_;\n", set, GSNAP_BUFFER_INDEX);
             sp(&s, "uint GLD(uint i) {\n"
                    "  if (i < 0x%xu) return GLD0(i);\n"
                    "  return gsnap_.w[min(i - 0x%xu, uint(gsnap_.w.length()) - 1u)];\n}\n",
                (unsigned)(maxwell_gmem_size >> 2), (unsigned)(maxwell_gmem_size >> 2));
-            if (split)
+            if (snap_w && split)
+                sp(&s, "#define GST(i, v) { uint gi_ = (i); if (gi_ < GSPLIT) gmem_.w[gi_] = (v); else if (gi_ < 0x%xu) gmem2_.w[gi_ - GSPLIT] = (v); else if (gi_ - 0x%xu < uint(gsnap_.w.length())) gsnap_.w[gi_ - 0x%xu] = (v); }\n",
+                   (unsigned)(maxwell_gmem_size >> 2), (unsigned)(maxwell_gmem_size >> 2), (unsigned)(maxwell_gmem_size >> 2));
+            else if (snap_w)
+                sp(&s, "#define GST(i, v) { uint gi_ = (i); if (gi_ < 0x%xu) gmem_.w[gi_] = (v); else if (gi_ - 0x%xu < uint(gsnap_.w.length())) gsnap_.w[gi_ - 0x%xu] = (v); }\n",
+                   (unsigned)(maxwell_gmem_size >> 2), (unsigned)(maxwell_gmem_size >> 2), (unsigned)(maxwell_gmem_size >> 2));
+            else if (split)
                 sp(&s, "#define GST(i, v) { uint gi_ = (i); if (gi_ < GSPLIT) gmem_.w[gi_] = (v); else gmem2_.w[gi_ - GSPLIT] = (v); }\n");
             else if (maxwell_gmem_bda)
                 sp(&s, "#define GST(i, v) { GW_(i) = (v); }\n");
@@ -2757,12 +2809,15 @@ static ShaderInfo *glsl_finish(Ctx *c, bool any_branch, bool dbg) {
         sp(&s, "layout(set = %d, binding = %d) uniform %s t%d;\n", set, 32 + i, glsl_sampler_type(t), i);
         // size of level l as (width, height, depth or layers)
         switch (t->type) {
+        case TEXTYPE_2D_MS: sp(&s, "ivec3 tsize%d(int l) { return ivec3(textureSize(t%d), 1); }\n", i, i); break;
         case TEXTYPE_1D: sp(&s, "ivec3 tsize%d(int l) { return ivec3(textureSize(t%d, l), 1, 1); }\n", i, i); break;
         case TEXTYPE_1D_ARRAY: sp(&s, "ivec3 tsize%d(int l) { ivec2 s = textureSize(t%d, l); return ivec3(s.x, 1, s.y); }\n", i, i); break;
         case TEXTYPE_3D: case TEXTYPE_2D_ARRAY: case TEXTYPE_CUBE_ARRAY:
             sp(&s, "ivec3 tsize%d(int l) { return textureSize(t%d, l); }\n", i, i); break;
         default: sp(&s, "ivec3 tsize%d(int l) { return ivec3(textureSize(t%d, l), 1); }\n", i, i);
         }
+        if (t->type == TEXTYPE_2D_MS) sp(&s, "int tlevels%d() { return 1; }\n", i);
+        else sp(&s, "int tlevels%d() { return textureQueryLevels(t%d); }\n", i, i);
     }
     if (c->rt_radd && !dbg) sp(&s, "layout(set = %d, binding = %d) uniform sampler2D rt_radd;\n", set, RT_RADD_BINDING);
     if (c->rt_gi && !dbg) sp(&s, "layout(set = %d, binding = %d) uniform sampler2D rt_gi;\n", set, RT_GI_BINDING);
@@ -3044,10 +3099,11 @@ const char *maxwell_translator_id(void) { return TRANSLATOR_ID; }
 // the variant it was made under; one of a global memory shader made under another is translated again
 // (shaders.c xlate_load), the rest are kept: a change of these switches (a device, a driver, a new default in exec.c)
 // no longer throws every cache away, as it did when they were part of the translator's id.
-bool maxwell_gmem_split, maxwell_gmem_snap, maxwell_gmem_bda, maxwell_gmem_bda64;
+bool maxwell_gmem_split, maxwell_gmem_snap, maxwell_gmem_snap_w, maxwell_gmem_bda, maxwell_gmem_bda64;
 const char *maxwell_translation_variant(void) {
     static __thread char v[64];  // (per thread: the precompile's workers ask for it at once)
-    snprintf(v, sizeof v, "%s%s%s%s %llx+%llx", maxwell_gmem_split ? "s" : "-", maxwell_gmem_snap ? "n" : "-",
+    snprintf(v, sizeof v, "%s%s%s%s%s %llx+%llx", !maxwell_gmem_split ? "-" : maxwell_gmem_split_at == GMEM_SPLIT ? "s" : "S", maxwell_gmem_snap ? "n" : "-",
+             maxwell_gmem_snap_w ? "w" : "",
              gmem_bda32() ? "a32" : maxwell_gmem_bda ? "a" : "",  // (by address: Turnip; nothing added otherwise, so other caches stay valid)
              maxwell_plain_minmax ? "p" : "",  // (RADV; in the translations' ids as well, so no file is of another)
              (unsigned long long)maxwell_gmem_base, (unsigned long long)maxwell_gmem_size);
@@ -3644,6 +3700,7 @@ ShaderInfo *maxwell_translate(const uint8_t *blob, size_t max_size, int stage, c
     if (stage == STAGE_COMPUTE) code = blob;
     c->code = code;
     c->wet = maxwell_wet_lighting(blob, max_size, stage);
+    c->dref_grad = maxwell_dref_grad_shader(blob, max_size, stage);
     c->rt_shadow = maxwell_rt_shadow_pass(blob, max_size, stage);
     c->rt_lb = maxwell_rt_comp_pass(blob, max_size, stage);
     c->rt_refl = maxwell_rt_refl_pass(blob, max_size, stage);

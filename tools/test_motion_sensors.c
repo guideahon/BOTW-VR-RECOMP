@@ -1,6 +1,7 @@
 // Motion from the controller's sensors (runtime/hle/motion.c): sensitivity and inversion on the world's axes (held
 // flat and upright as a handheld), lean to turn, repeated reports, the shrine apparatus's own pose, one controller
-// seen twice, Steam Input's hidden controllers and the DSU axes. No game files. make test-gyro
+// seen twice, Steam Input's hidden controllers, the DSU axes, holes and stalls in the stream. No game files.
+// make test-gyro
 #include <assert.h>
 #include <stdio.h>
 #include "../runtime/hle/motion.c"
@@ -113,8 +114,8 @@ static void repeated_reports(void) {
 
 // Gyroscope readings at 250 Hz by the PC's clock whose sensor clock runs `speed` times as fast (a controller that passes
 // for a DualShock 4 over its dongle, #136): the yaw turned from 1.2 s to 3 s, once the first second has shown the clock
-// is off, must be the one a right clock gives.
-static double yaw_turned(double speed) {
+// is off, must be the one a right clock gives. hole: of every 100 readings, the last `hole` lost (a weak Bluetooth link).
+static double yaw_turned(double speed, int hole) {
     motion_reboot_reset();
     memset(&g, 0, sizeof g), g.q.w = g.aim_q.w = 1, g.acc[2] = -1;
     memset(&hs, 0, sizeof hs), memset(&ck, 0, sizeof ck);
@@ -133,6 +134,7 @@ static double yaw_turned(double speed) {
         e.gsensor.data[0] = 0, e.gsensor.data[2] = 0, e.gsensor.data[1] = (float)(0.6 * sin(5 * t) + 0.3);
         e.gsensor.sensor_timestamp = 1000 + (uint64_t)(i * 4000000.0 * speed);
         clock_ns += 4000000;
+        if (i % 100 >= 100 - hole) continue;
         e.gsensor.timestamp = clock_ns;
         motion_sensor_event(&e);
         e.gsensor.sensor = SDL_SENSOR_ACCEL;
@@ -150,17 +152,31 @@ static double yaw_turned(double speed) {
     return 0;
 }
 static void clock_speed(void) {
-    double right = yaw_turned(1);
+    double right = yaw_turned(1, 0);
     assert(fabs(right) > 0.2 && !ck.host);
-    double fast = yaw_turned(4);
+    double fast = yaw_turned(4, 0);
     assert(ck.host);
-    double slow = yaw_turned(0.25);
+    double slow = yaw_turned(0.25, 0);
     assert(ck.host);
     if (fabs(fast - right) > 0.01 || fabs(slow - right) > 0.01) {
         fprintf(stderr, "sensor clock x4: %.4f, x0.25: %.4f, right: %.4f rad\n", fast, slow, right);
         abort();
     }
-    printf("sensor clock at 4 and 0.25 times the PC's: timed by the PC's clock, the same turn as a right one PASS\n");
+    // Holes of 0.12 s every 0.4 s: a right clock stays the sensor's (it was taken for one at 0.7 times the PC's, and
+    // every reading timed by the PC's made up a share of the holes); a wrong one is still caught, the same turn again
+    double holes = yaw_turned(1, 30);
+    if (ck.host) {
+        fprintf(stderr, "a right sensor clock with holes in the stream taken for a wrong one\n");
+        abort();
+    }
+    double fast_holes = yaw_turned(4, 30);
+    assert(ck.host);
+    if (fabs(fast_holes - holes) > 0.01) {
+        fprintf(stderr, "with holes, sensor clock x4: %.4f, right: %.4f rad\n", fast_holes, holes);
+        abort();
+    }
+    printf("sensor clock at 4 and 0.25 times the PC's: timed by the PC's clock, the same turn as a right one; holes in "
+           "the stream don't make a right clock look wrong PASS\n");
 }
 
 // At a shrine apparatus the game gets the controller as it is held (gravity agrees), whatever the sensitivity
@@ -260,6 +276,67 @@ static void steam_sensor_identity(void) {
     for (int i = 0; i < 5; i++) { SDL_CloseGamepad(pads[i]); assert(SDL_DetachVirtualJoystick(ids[i])); }
     SDL_Quit();
     printf("Steam Input sensor identity: external, handheld, disconnected and ambiguous PASS\n");
+}
+
+// A controller whose reports stop for a while (a DualSense on a weak Bluetooth link), through SDL as the window loop
+// takes it: its events, then motion_poll. SDL still holds its last reading. The source goes when the half second is up
+// and stays gone until a new reading comes (it came straight back on the stale one, went again half a second later,
+// and the motion started over twice each time); the sensors are re-armed only after 1.2 s without a reading, and
+// not as they are turned on.
+static SDL_Joystick *stall_joy;
+static uint64_t stall_ts;
+static int stall_drops, stall_returns;
+static void stall_step(bool reading) {
+    if (reading) {
+        float gyro[3] = {0, 0.3f, 0}, acc[3] = {0, SDL_STANDARD_GRAVITY, 0};
+        gyro[1] += (float)(stall_ts % 7) * 0.01f;  // (a hand's tremor: every reading its own)
+        stall_ts += 4000000;
+        assert(SDL_SendJoystickVirtualSensorData(stall_joy, SDL_SENSOR_GYRO, stall_ts, gyro, 3));
+        assert(SDL_SendJoystickVirtualSensorData(stall_joy, SDL_SENSOR_ACCEL, stall_ts, acc, 3));
+    }
+    clock_ns += 4000000;
+    int before = backend.source;
+    SDL_Event e;
+    while (SDL_PollEvent(&e))
+        if (e.type == SDL_EVENT_GAMEPAD_SENSOR_UPDATE) e.gsensor.timestamp = clock_ns, motion_sensor_event(&e);
+    motion_poll();
+    if (before == SRC_PAD && backend.source != SRC_PAD) stall_drops++;
+    if (before != SRC_PAD && backend.source == SRC_PAD) stall_returns++;
+}
+static void stalled_stream(void) {
+    putenv("SAVAGEWIND_DSU=off");
+    assert(SDL_Init(SDL_INIT_GAMEPAD));
+    SDL_JoystickID id = sensor_test_pad(0x054c, 0x0ce6, true);
+    SDL_Gamepad *pad = SDL_OpenGamepad(id);
+    assert(pad);
+    stall_joy = SDL_GetGamepadJoystick(pad);
+    motion_reboot_reset();
+    memset(&g, 0, sizeof g), g.q.w = g.aim_q.w = 1, g.acc[2] = -1;
+    memset(&hs, 0, sizeof hs), memset(&ck, 0, sizeof ck), memset(&backend, 0, sizeof backend);
+    nhidden = 0;
+    motion_pads(pad, &pad, 1);
+    assert(backend.enabled && backend.pad == pad && backend.pad_why == PAD_IN_USE);
+    stall_step(false);  // (a window loop turn before its first reading: no re-arm yet)
+    assert(backend.rearm_count == 0);
+    for (int i = 0; i < 250; i++) stall_step(true);  // (1 s of readings)
+    assert(backend.source == SRC_PAD && backend.rearm_count == 0 && !stall_drops);
+    stall_returns = 0;
+    for (int i = 0; i < 250; i++) stall_step(false);  // (1 s without)
+    if (stall_drops != 1 || stall_returns || backend.source != SRC_NONE) {
+        fprintf(stderr, "stalled stream: the source went %d times, came back %d times on SDL's last reading\n",
+                stall_drops, stall_returns);
+        abort();
+    }
+    assert(backend.rearm_count == 0);  // (silent 1 s: not yet)
+    for (int i = 0; i < 75; i++) stall_step(false);  // (1.3 s)
+    assert(backend.rearm_count == 1 && backend.enabled);
+    for (int i = 0; i < 100; i++) stall_step(true);  // (the readings again)
+    assert(backend.source == SRC_PAD && backend.rearm_count == 0 && stall_returns == 1);
+    SDL_CloseGamepad(pad);
+    assert(SDL_DetachVirtualJoystick(id));
+    SDL_Quit();
+    printf("stalled stream: the source goes once and comes back with the next reading, not SDL's last one; re-armed "
+           "after 1.2 s without a reading PASS\n");
 }
 
 static void dsu_axes(void) {
@@ -431,6 +508,36 @@ static void sticks_and_sensors(void) {
            "sticks with the controller lying still PASS\n");
 }
 
+// A steady level turn (1 rad/s for 3 seconds) read once a frame: what the game adds up from the newest sample's speed is
+// the turn made at any frame rate, no frame finds the controller standing still, and the sample numbers never go back.
+// Above 200 fps some frames found no new sample and the game's aim all but stopped (#1856)
+static void every_frame(void) {
+    static const int rates[] = {30, 60, 120, 144, 240, 300, 360};
+    for (int k = 0; k < (int)(sizeof rates / sizeof rates[0]); k++) {
+        motion_reboot_reset();
+        memset(&g, 0, sizeof g), g.q.w = g.aim_q.w = 1, g.acc[2] = -1;
+        g.sensors = g.started = true;
+        double turned = 0, dt = 1.0 / rates[k];
+        int64_t number = 0;
+        int still = 0;
+        for (int i = 0; i < rates[k] * 3; i++) {
+            clock_ns += (uint64_t)(1e9 * dt);
+            g.aim_q = euler_quat(i * dt, 0, 0);
+            update(clock_ns), deliver(clock_ns);
+            const SixAxisState *st = &s.out[s.out_head];
+            assert(st->sampling_number >= number);
+            if (i > rates[k] / 2 && (st->sampling_number == number || st->gyro[2] < 0.05f)) still++;
+            number = st->sampling_number;
+            turned += st->gyro[2] * 2 * PI * dt;
+        }
+        if (still || fabs(turned - 3) > 0.15) {
+            fprintf(stderr, "%d fps: turned %.3f of 3 rad, %d frames standing still\n", rates[k], turned, still);
+            abort();
+        }
+    }
+    printf("a steady turn read at 30 to 360 fps: the same turn, new in every frame PASS\n");
+}
+
 int main(void) {
     world_axes();
     repeated_reports();
@@ -438,10 +545,12 @@ int main(void) {
     apparatus_pose();
     twins_found();
     steam_sensor_identity();
+    stalled_stream();
     steam_hidden();
     dsu_axes();
     scaled_accel();
     fast_turn();
+    every_frame();
     sticks_and_sensors();
     return 0;
 }

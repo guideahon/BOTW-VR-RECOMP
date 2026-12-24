@@ -581,12 +581,21 @@ static const char *host_sym(uint64_t pc, uint64_t *offset) {
 }
 
 void (*rt_crash_note)(void);
+void (*rt_setup_crash_note)(void);
 
 uint64_t rt_log_bytes;  // what rt_log has taken this run (rt.h RT_LOG_CAP)
 
 void rt_log_capped(void) {
     fprintf(stderr, "[log] this log reached %llu MB: later lines are left out until the next start, crash reports "
                     "still come through\n", (unsigned long long)(RT_LOG_CAP >> 20));
+}
+
+// Threads that faulted during another's report. The report names them at its end: their own line landed inside one of its.
+static _Atomic uint64_t late_faults[8];
+static _Atomic unsigned nlate_faults;
+static void late_fault_line(unsigned i) {
+    uint64_t t = atomic_exchange(&late_faults[i], 0);  // (whoever takes it writes it: once)
+    if (t) fprintf(stderr, "FATAL: another fault on thread %llu while reporting the first one\n", (unsigned long long)t);
 }
 
 static void fatal_claim(void) {
@@ -596,9 +605,63 @@ static void fatal_claim(void) {
     if (entered) { signal(SIGABRT, SIG_DFL); abort(); }
     entered = 1;
     if (atomic_flag_test_and_set(&reporting)) {
-        fprintf(stderr, "FATAL: another fault on thread %llu while reporting the first one\n",
-                (unsigned long long)(uintptr_t)pthread_self());
-        for (;;) plat_wait_until_ns(plat_now_ns() + 1000000000ull);
+        unsigned i = atomic_fetch_add(&nlate_faults, 1);
+        if (i < 8) atomic_store(&late_faults[i], (uint64_t)(uintptr_t)pthread_self());
+        for (int s = 1;; s++) {
+            plat_wait_until_ns(plat_now_ns() + 1000000000ull);
+            if (s == 5 && i < 8) late_fault_line(i);  // (the report is stuck, or was done before this fault)
+        }
+    }
+}
+
+// A length-prefixed name of the game's files, printable characters only.
+static bool peek_name(uint64_t at, char *out, size_t max) {
+    uint16_t n;
+    if ((at & 1) || !control_mem_peek(at, &n, sizeof n) || !n || n >= max || !control_mem_peek(at + 2, out, n)) return false;
+    out[n] = 0;
+    for (int i = 0; i < n; i++) if (out[i] < 0x20 || out[i] > 0x7e) return false;
+    return true;
+}
+// The model file an address lies in, looked for backwards from it (0: none).
+static uint64_t model_file_of(uint64_t p) {
+    static uint64_t page[512];
+    uint64_t at = p & ~0xfffull;
+    for (int n = 0; n < 0x4000 && at >= HEAP_BASE; n++, at -= 0x1000) {  // (64 MB)
+        if (!control_mem_peek(at, page, sizeof page)) return 0;
+        for (int i = 511; i >= 0; i--) {
+            uint64_t f = at + 8 * (uint64_t)i;
+            uint32_t h[6];  // from +8: version, byte order, the name's place, flags, relocations, size
+            if (page[i] != 0x2020202053455246ull || f > p || !control_mem_peek(f + 8, h, sizeof h)) continue;  // "FRES    "
+            if ((h[1] & 0xffff) == 0xfeff && p - f < h[5]) return f;
+        }
+    }
+    return 0;
+}
+// Which model the crash was handling: a register, or the first word of the object it holds, that points into a model file.
+static void fatal_models(const Cpu *c) {
+    uint64_t seen[31];
+    int nseen = 0;
+    for (int i = 0; i < 31; i++) {
+        uint64_t p = c->x[i], w = 0;
+        if ((p & 7) || p < HEAP_BASE || !control_mem_peek(p, &w, sizeof w)) continue;
+        for (int k = 0; k < 2; k++) {
+            uint64_t a = k ? w : p, name;
+            uint32_t magic;
+            if ((a & 7) || a < HEAP_BASE || !control_mem_peek(a, &magic, sizeof magic)) continue;
+            // (a section of a model file: FMDL, FMAT, FSHP, FSKL, FMAA...; its name's address at +0x10)
+            if ((magic & 0xffff) != 0x4d46 && (magic & 0xffff) != 0x5346) continue;  // "FM", "FS"
+            char part[128], file[128];
+            if (!control_mem_peek(a + 0x10, &name, sizeof name) || !peek_name(name, part, sizeof part)) continue;
+            bool dup = false;
+            for (int j = 0; j < nseen; j++) dup |= seen[j] == a;
+            if (dup) continue;
+            seen[nseen++] = a;
+            uint64_t f = model_file_of(a);
+            uint32_t at;
+            if (!f || !control_mem_peek(f + 0x10, &at, sizeof at) || at < 2 || !peek_name(f + at - 2, file, sizeof file)) snprintf(file, sizeof file, "?");
+            fprintf(stderr, "  x%d: %.4s %s of the model file %s\n", i, (const char *)&magic, part, file);
+            break;
+        }
     }
 }
 
@@ -607,6 +670,7 @@ static void fatal_trace(void) {
     fprintf(stderr, "host backtrace (guest functions are f_<addr>):\n");
     plat_print_backtrace();
     if (rt_crash_note) rt_crash_note();
+    if (rt_setup_crash_note) rt_setup_crash_note();
     Cpu *c = kernel_current_cpu();
     if (c) {
         fprintf(stderr, "guest: sp=%llx lr=%llx\n", c->sp, c->x[30]);
@@ -616,22 +680,38 @@ static void fatal_trace(void) {
         // Who called: the frame records ([fp] the caller's fp, [fp + 8] its return address). And what the registers
         // point at: an object's first word inside the game's modules is its vtable, which names its class. (A crash
         // writing 0x8 after the game's allocator returned NULL, #363, showed only lr.)
-        fprintf(stderr, "guest frames:");
+        // (whole lines, so that what other threads log meanwhile doesn't land inside them)
+        char line[512];
+        int len = snprintf(line, sizeof line, "guest frames:");
         uint64_t fp = c->x[29];
         for (int i = 0; i < 16 && fp; i++) {
             uint64_t rec[2];
             if ((fp & 7) || !control_mem_peek(fp, rec, sizeof rec)) break;
-            fprintf(stderr, " %llx", (unsigned long long)rec[1]);
+            len += snprintf(line + len, sizeof line - (size_t)len, " %llx", (unsigned long long)rec[1]);
             if (rec[0] <= fp) break;
             fp = rec[0];
         }
-        fprintf(stderr, "\n");
+        fprintf(stderr, "%s\n", line);
         for (int i = 0; i < 31; i++) {
             uint64_t w;
             if ((c->x[i] & 7) || !control_mem_peek(c->x[i], &w, sizeof w) || w < MAIN_BASE || w >= MAIN_BASE + 0x4000000)
                 continue;
             fprintf(stderr, "  x%d -> %llx\n", i, (unsigned long long)w);
         }
+        // The objects the callee-saved registers hold, 0x80 bytes each from their address: a pointer read from one of
+        // them can be garbage (#1805: 0xbfe8c244 in an effect holder, a float where its effect pointer was), and
+        // whether the rest of the object is whole or another object's memory tells a stray write from a stale object.
+        for (int i = 19; i < 29; i++) {
+            uint64_t p = c->x[i], w[16];
+            bool seen = false;
+            for (int j = 19; j < i; j++) seen |= c->x[j] == p;
+            if (seen || (p & 7) || p < HEAP_BASE || !control_mem_peek(p, w, sizeof w)) continue;
+            len = snprintf(line, sizeof line, "  [x%d]", i);
+            for (int k = 0; k < 16; k++)
+                len += snprintf(line + len, sizeof line - (size_t)len, "%s%llx", k == 8 ? "\n       " : " ", (unsigned long long)w[k]);
+            fprintf(stderr, "%s\n", line);
+        }
+        fatal_models(c);
     }
     extern int fs_recent_files(const char **out, int max);  // runtime/services/fs.c
     const char *files[8];
@@ -642,6 +722,7 @@ static void fatal_trace(void) {
     const char *damaged = fs_damaged_note();
     if (damaged) fprintf(stderr, "FATAL: %s\n", damaged);  // (the line plat_fatal_notice shows)
     { extern void gfc_recent_report(void); gfc_recent_report(); }
+    for (unsigned i = 0; i < 8; i++) late_fault_line(i);
     plat_fatal_notice();
     // our crash handler also catches SIGABRT: without this abort() re-entered it forever (a 5 GB log)
     signal(SIGABRT, SIG_DFL);

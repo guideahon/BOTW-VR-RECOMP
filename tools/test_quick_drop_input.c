@@ -6,6 +6,7 @@
 #undef RT_ON_RESET
 #define RT_ON_RESET(fn) static void fn(void)
 #include "../runtime/hle/input.c"
+#include "../runtime/map_strip.c"
 #include "test_freecam_disabled.h"
 #include "../runtime/quick_drop_action.c"
 
@@ -21,13 +22,16 @@ uint64_t g_heap_max;
 uint64_t rt_log_bytes;  // (rt.h's LOG: runtime/dispatch.c)
 void rt_log_capped(void) {}
 int game_opt_get(int id) { (void)id; return 0; }  // (the game's defaults: no jump swap)
+bool game_opt_live(int id) { (void)id; return false; }
 bool game_options_hold_a(void) { return false; }  // (runtime/ui/game_options.mm)
 bool ui_layout_mirror_rotate(void) { return false; }
 bool act_sprint_custom(void) { return false; }
 int16_t g_bind_key[BIND_KEY_COUNT], g_bind_key2[BIND_KEY_COUNT];  // (nothing bound)
+int bind_host(int dev, int slot, bool alt) { (void)dev; (void)slot; (void)alt; abort(); }
 int16_t g_bind_pad[BIND_KEY_COUNT] = {[0 ... BIND_KEY_COUNT - 1] = -1}, g_bind_pad2[BIND_KEY_COUNT] = {[0 ... BIND_KEY_COUNT - 1] = -1};
 void act_jump_swap(bool on) { (void)on; }
 void act_moving(bool on) { (void)on; }
+bool act_window_confirm(bool talk, int (*held)(int), uint32_t host) { (void)talk; (void)held; (void)host; return false; }  // (hle/bindings.c)
 static uint64_t test_frame = 100, pointer_injection, control_injection, replacement_retry;
 static bool game_menu = true;
 bool menu_input_captured(void) { return false; }
