@@ -183,6 +183,8 @@ static void cmd_vr(int argc, char **argv, ControlReply *r) {
     { extern float vr_view_yaw(void); control_field_num(r, "view_yaw", vr_view_yaw() * 57.29578f); }
     { extern uint32_t vr_swings_ignored(void); control_field_int(r, "swings_ignored", (int64_t)vr_swings_ignored()); }
     { extern uint32_t vr_swing_attacks(void); control_field_int(r, "swing_attacks", (int64_t)vr_swing_attacks()); }
+    { extern uint32_t vr_flurry_swings(void); control_field_int(r, "flurry_swings", (int64_t)vr_flurry_swings()); }
+    { extern int vr_player_flurry(void); control_field_int(r, "flurry", vr_player_flurry()); }
     { extern uint32_t vr_no_shake(void); control_field_int(r, "no_shake", (int64_t)vr_no_shake()); }
     { extern uint64_t vr_guide_frames(void); control_field_int(r, "slot_guide_frames", (int64_t)vr_guide_frames()); }
     { extern uint32_t vr_slot_guide_mask(void); control_field_int(r, "slot_guide_mask", (int64_t)vr_slot_guide_mask()); }

@@ -177,6 +177,8 @@ static struct {
     bool swing_ok;         // the attack going passed the gates below (vr_swing: the weapon's sensor follows it)
     uint32_t swings_ignored;
     uint32_t swing_attacks;   // swings that pressed the game's attack (Swings play Link's attack on)
+    uint32_t flurry_swings;   // swings that pressed it in a perfect dodge's slow motion or a flurry rush
+    int flurry;               // vr_player_flurry, this frame's
     // BetterVR's scheme and gestures (vr_gestures.h)
     bool bettervr;         // SAVAGEWIND_VR_CONTROLS: quest (the default) or bettervr (gestures), or classic (vr_input_map.h)
     bool quest;            // ... the Quest layout (vr_gestures.h)
@@ -464,6 +466,7 @@ static void motion(double now) {
                 } else {   // (the game's attack, held long enough to be seen, and the weapon's sensor)
                     in.swing_ok = true;
                     if (in.swing_attack) in.attack_until = now + 0.12, in.swing_attacks++;
+                    else if (in.flurry) in.attack_until = now + 0.12, in.flurry_swings++;
                     pulse(in.left_handed ? 0 : 1, 0.5f + 0.5f * (in.melee.power > 1 ? 1 : in.melee.power), 0.06);
                 }
             }
@@ -475,6 +478,17 @@ static void motion(double now) {
                         vr_shield_allowed(vr_skel_held(0), vr_skel_held(1));   // (Link's hands: his shield is in his left)
         else
             in.shield = false;
+    }
+    // A perfect dodge: the game asks for the attack button (Y) to start its flurry rush and for each blow of it, and a
+    // swing alone only hits (Swings play Link's attack is off). While it lasts a swing presses it; both hands feel the
+    // window open. SAVAGEWIND_VR_FLURRY_SWING=0: the button only
+    {
+        extern int vr_player_flurry(void);
+        static int on = -1;
+        if (on < 0) on = !(getenv("SAVAGEWIND_VR_FLURRY_SWING") && !strcmp(getenv("SAVAGEWIND_VR_FLURRY_SWING"), "0"));
+        int was = in.flurry;
+        in.flurry = on && in.motion ? vr_player_flurry() : 0;
+        if (in.flurry == 1 && !was) pulse(0, 0.6f, 0.25), pulse(1, 0.6f, 0.25);
     }
     if (now < in.attack_until) in.out.buttons |= 1ull << VRB_Y;
     if (in.shield) in.out.buttons |= 1ull << VRB_ZL;
@@ -1006,6 +1020,7 @@ bool vr_turn_stick_recent(void) {
 // for `vr`: the controllers' state as the game last got it
 uint32_t vr_swings_ignored(void) { return in.swings_ignored; }
 uint32_t vr_swing_attacks(void) { return in.swing_attacks; }
+uint32_t vr_flurry_swings(void) { return in.flurry_swings; }
 uint32_t vr_no_shake(void) { return in.no_shake; }
 
 void vr_motion_state(uint32_t *attacks, uint32_t *slashes, uint32_t *stabs, float *power, bool *shield, bool *on) {
