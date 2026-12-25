@@ -43,16 +43,28 @@ def main():
     yaws = []
     try:
         game, proc, log = re_run.boot(a.save, out, env, B.script())
-        t0 = time.time()
         try:
-            # (the script's first draw: the right trigger from 49 s to 52 s of fake_xr's time; sampled from 47 s to 58 s
-            # of ours, which starts a little later)
-            while time.time() - t0 < 60:
-                v = game.cmd('vr', ok=False, timeout=30)
-                t = time.time() - t0
-                if t > 46:
+            # (a round of the script draws from +9 s to +12 s of fake_xr's time: sampled by that clock, as test_vr_bow.py.
+            # By this PC's, the draw fell out of the window when the boot was slower: no arrow, nothing measured,
+            # 2026-12-24)
+            now = lambda: game.cmd('vr', ok=False, timeout=30).get('frames', 0) / 90.0  # noqa: E731
+            base = (now() // 40 + 1) * 40
+            # (the grip at a round's +5 s takes the bow out, or puts it away if a round before took it out: the round
+            # measured is the first that looses an arrow)
+            for _ in range(3):
+                yaws = []
+                while now() < base + 8.5:
+                    time.sleep(0.1)
+                while True:
+                    v = game.cmd('vr', ok=False, timeout=30)
+                    t = v.get('frames', 0) / 90.0 - base
                     yaws.append((round(t, 1), v.get('view_yaw'), v.get('arrows_aimed')))
-                time.sleep(0.25)
+                    if t > 14:
+                        break
+                    time.sleep(0.05)
+                if (yaws[-1][2] or 0) > (yaws[0][2] or 0):
+                    break
+                base += 40
         finally:
             perf_routes.stop_game(game, proc, log)
     finally:

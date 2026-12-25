@@ -35,7 +35,10 @@ def main():
     T.EXE = os.path.abspath(a.exe)
     out = os.path.abspath(a.out)
     sh = Shots(out)
-    env = dict(sh.env(), SAVAGEWIND_VR_STEREO='1', SAVAGEWIND_VR_RENDER='stereo', SAVAGEWIND_VR_ROOMSCALE='0')
+    env = dict(sh.env(), SAVAGEWIND_VR_STEREO='1', SAVAGEWIND_VR_RENDER='stereo', SAVAGEWIND_VR_ROOMSCALE='0',
+               # (the hour and the weather held: the sun coming out between two shots moved the colours by 88 on its own,
+               # more than the option's 35, 2026-12-24)
+               SAVAGEWIND_TEST_TIME='12', SAVAGEWIND_TEST_WEATHER='clear')
     game, proc, log = re_run.boot(a.save, out, env, ['0 ' + HEAD])
     send = sh.send
 

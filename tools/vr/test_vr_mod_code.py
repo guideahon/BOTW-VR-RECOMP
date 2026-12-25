@@ -51,6 +51,7 @@ def main():
     with open(os.path.join(overlay, 'savagewind-mods.txt'), 'w') as f:
         f.write('# deployed by tools/vr/test_vr_mod_code.py\nvrtest-same-code\n')
     env = dict(os.environ)
+    env.pop('SAVAGEWIND_NO_CODE_MODS', None)   # (regress.py sets it for the other cases: this one never passed there)
     if not a.no_mod:
         env['SAVAGEWIND_ROMFS_OVERLAY'] = overlay
     for kv in a.env:
