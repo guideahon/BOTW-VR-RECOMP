@@ -193,6 +193,8 @@ ROWS = [
      'Un menú rápido no gira la vista (el stick derecho elige en él; test_vr_quickmenu_view.py: el menú de armas elegido con el stick, cerrado con el stick empujado, la vista donde estaba)', 'Mantener el menú de runas o armas, mover el stick derecho a los costados, soltar: la vista mira adonde miraba'),
     ('C36', 'Mod', 'Y', 'Y', '', 'Climbing (Quest layout): A stays A (take an apple), B lets go', 'Hang on a tree with an apple near: A takes it, Link does not drop',
      'Escalando (esquema Quest): A sigue siendo A (tomar una manzana), B suelta', 'Colgado de un árbol con una manzana cerca: A la toma, Link no se cae'),
+    ('C37', 'Mod', 'Y', 'Y', '', 'Closing a menu leaves the view where it was, also with the body turned from where it was centred (test_vr_menu_heading.py; SAVAGEWIND_VR_BLENDED=0: as before)', 'Turn your body well aside, open and close the map and the inventory many times: the view never flashes another way',
+     'Cerrar un menú deja la vista donde estaba, también con el cuerpo girado respecto de donde se centró (test_vr_menu_heading.py; SAVAGEWIND_VR_BLENDED=0: como antes)', 'Girar bien el cuerpo, abrir y cerrar muchas veces el mapa y el inventario: la vista nunca muestra otro lado por un instante'),
     # ---- G. Gestures and body slots
     ('G01', 'BVR', 'Y', 'Y', '', 'Right shoulder + grip: the weapon out or away', 'Right hand at the shoulder, grip: sword out; again: away',
      'Hombro derecho + grip: sacar o guardar el arma', 'Mano derecha al hombro, grip: espada afuera; otra vez: la guarda'),

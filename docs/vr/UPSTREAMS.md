@@ -362,7 +362,8 @@ native build):
 - ~~**Cel-shading differs between the eyes** because exposure is measured per eye~~: not in Multiview, the default (one game
   frame a pair, each exposure target read back once for both eyes, `SAVAGEWIND_LOG_EXPOSURE=1`, 2026-12-25). Stereo not
   settled: that log samples too few frames to tell its eyes apart.
-- Crash in Magnesis or Stasis when the aimed object goes away (also Savage Wind #1829).
+- Crash in Magnesis or Stasis when the aimed object goes away (also Savage Wind #1829). Our own writes to a held object
+  are guarded since 2026-12-25 (the wrist's spin); the game's own crash, if it has one here, not looked at.
 - The world moving with the head inside a Divine Beast.
 - ~~**Flurry rush by swinging the sword** (a gesture)~~: done 2026-12-25, our own implementation (A11).
 - Shadow cascades blended, so the line between them stays put when the head tilts.

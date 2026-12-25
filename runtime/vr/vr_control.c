@@ -123,6 +123,7 @@ static void cmd_vr(int argc, char **argv, ControlReply *r) {
     }
     control_field_int(r, "stereo_pairs", (int64_t)vr_stereo_pairs());
     { extern uint64_t vr_pair_hands_kept(void); control_field_int(r, "pair_hands_kept", (int64_t)vr_pair_hands_kept()); }
+    { extern uint64_t vr_blended_cameras(void); control_field_int(r, "blended_cameras", (int64_t)vr_blended_cameras()); }
     { extern uint64_t vk_vr_rays_fixed(void); control_field_int(r, "rays_fixed", (int64_t)vk_vr_rays_fixed()); }
     { extern uint64_t vr_pair_poses_kept(void); control_field_int(r, "pair_poses_kept", (int64_t)vr_pair_poses_kept()); }
     { extern uint64_t vr_body_other_left(void); control_field_int(r, "body_other_left", (int64_t)vr_body_other_left()); }

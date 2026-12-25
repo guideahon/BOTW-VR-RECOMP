@@ -22,7 +22,21 @@ engineering: [re-notes.md](re-notes.md); the state of every feature: [FEATURES.m
   same frame without them. Fog 0.23 levels, occlusion 3.7, debanding 0.4, off 0.000; with both eyes on, 0.000 apart.
   Left: with the eyes in one place this does not tell whose camera the right eye used; a headset's look.
 - **Speed with them off** (`bench.py`, Multiview, interleaved): 186.3 headset fps against 186.7 before (medians of 7 runs each).
-- **Tests that failed by chance**, fixed: the weather and the hour held (`colour-in-headset`, `body-walk`), rounds tried again
+- **Closing a menu swung the view round for a frame or two** (both stereo modes, first person). For the first frames
+  back the game hands over a blend of its own camera and ours (95% ours, then 99.8%); equal to neither, it was taken as
+  the game's own and the head's turn, and the turns kept from the view (`c.turn`), were put on it again: 178 degrees in
+  the case that showed it (`map-close-stereo`, one close in twelve, its eyes apart). With the player turned 50 degrees
+  aside: 228 jumps in 30 closes; now 0 (`vr_camera.c` `blended_view`, the `vr` command's `blended_cameras`;
+  `SAVAGEWIND_VR_BLENDED=0`: as before). The camera of Link's figure in the inventory, set once more as the menu
+  closes, is no longer taken for the world's either. Cases `menu-heading-stereo` (0 of 10 closes) and
+  `menu-heading-multiview` (1 jump in 8 closes without the fix, 0 with it). Not seen in a headset.
+- **Magnesis: the wrist's spin no longer writes to an object that went away**: the thread that writes it looks at the body
+  again before each write and stops 50 ms after the last frame that asked. Found by reading the code (BetterVR 1.0.3 fixed
+  a like crash); no crash was seen here, and the object going away in the middle of a spin was not tried. `magnesis-spin`
+  and `magnesis-spin-stuck` pass.
+- **Tests that failed by chance**, fixed: a cloud's shadow between two shots (`colour-in-headset` takes the round again), a
+  torch only one eye sees glowing over the edge (`fire-light-stereo` leaves the edges out; without V19's fix still 40% apart,
+  limit 4), the closing menu's own frame (`eyes-stereo`), the enemy out of view (`flurry-swing`); the weather and the hour held (`colour-in-headset`, `body-walk`), rounds tried again
   when the weapon was put away or no arrow flew (`attack-no-anim`, `gyro-aim`), `mod-code` runs its mod inside the suite.
 
 ## 2026-12-18 (Multiview's object motion vectors for TAA; B14 at 90 Hz; a frame of the game's camera after the map; Pico and Cosmos controllers; a gyroscope swinging the view; mods' code patches in VR; a talk on the screen from its start)

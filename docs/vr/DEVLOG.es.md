@@ -26,7 +26,22 @@ probar con el visor puesto, en [CHECKLIST.es.md](CHECKLIST.es.md); el estado de 
   ellos. Niebla 0,23 niveles, oclusión 3,7, debanding 0,4, apagados 0,000; con los dos ojos, 0,000 de diferencia. Queda:
   con los ojos en un mismo punto no se distingue de quién es la cámara que usó el derecho; verlo en un visor.
 - **Velocidad con todo apagado** (`bench.py`, Multiview, intercalado): 186,3 fps en el visor contra 186,7 antes (medianas de 7 corridas de cada una).
-- **Pruebas que fallaban por azar**, corregidas: clima y hora fijos (`colour-in-headset`, `body-walk`), rondas repetidas si
+- **Al cerrar un menú la vista giraba de golpe uno o dos cuadros** (los dos modos estéreo, primera persona). En los
+  primeros cuadros de vuelta el juego entrega una mezcla de su cámara y la nuestra (95% nuestra, después 99,8%); como no era
+  igual a ninguna, se tomaba por la del juego y se le sumaban otra vez el giro de la cabeza y los giros que no se pasan a la
+  vista (`c.turn`): 178 grados en el caso que lo mostró (`map-close-stereo`, un cierre de cada doce, un ojo para cada lado).
+  Con el jugador girado 50 grados: 228 saltos en 30 cierres; ahora 0 (`vr_camera.c` `blended_view`, `blended_cameras` en
+  el comando `vr`; `SAVAGEWIND_VR_BLENDED=0`: como antes). La cámara de la figura de Link del inventario, que se fija una
+  vez más al cerrarse el menú, tampoco se toma ya por la del mundo. Casos `menu-heading-stereo` (0 en 10 cierres) y
+  `menu-heading-multiview` (1 salto en 8 cierres sin el arreglo, 0 con él). Sin ver en un visor.
+- **Magnesis: el giro de la muñeca ya no escribe en un objeto que desapareció**: el hilo que lo escribe vuelve a mirar el
+  cuerpo antes de cada escritura y se detiene 50 ms después del último cuadro que lo pidió. Encontrado leyendo el código
+  (BetterVR 1.0.3 arregló un crash parecido); acá no se vio ningún crash, y no se probó que el objeto desaparezca en medio
+  de un giro. Pasan `magnesis-spin` y `magnesis-spin-stuck`.
+- **Pruebas que fallaban por azar**, corregidas: la sombra de una nube entre dos tomas (`colour-in-headset` repite la
+  ronda), una antorcha que ve un solo ojo y brilla sobre el borde (`fire-light-stereo` deja afuera los bordes; sin el arreglo
+  de V19 sigue dando 40%, límite 4), el último cuadro del menú (`eyes-stereo`), el enemigo fuera de la vista
+  (`flurry-swing`); clima y hora fijos (`colour-in-headset`, `body-walk`), rondas repetidas si
   el arma quedó guardada o no salió flecha (`attack-no-anim`, `gyro-aim`), `mod-code` corre su mod dentro de la suite.
 
 ## 2026-12-18 (vectores de movimiento por objeto de Multiview para el TAA; B14 a 90 Hz; un cuadro de la cámara del juego después del mapa; controles Pico y Cosmos; un giroscopio que mecía la vista; parches de código de mods en VR; una charla en la pantalla desde que empieza)

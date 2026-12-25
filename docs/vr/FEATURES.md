@@ -13,7 +13,7 @@ En español: [FEATURES.es.md](FEATURES.es.md).
   the game window and `savagewind.log` if you can.
 - **Origin**: BVR from BetterVR, Mod this mod's own, SW Savage Wind's.
 
-Summary: 207 features; implemented 191, AI validated 182, human validated 4, failing in the headset 1.
+Summary: 208 features; implemented 192, AI validated 183, human validated 4, failing in the headset 1.
 
 ## V. Headset and picture
 
@@ -120,6 +120,7 @@ Summary: 207 features; implemented 191, AI validated 182, human validated 4, fai
 | C34 | Ladders: up and down whatever the view. On a real ladder (Gerudo Highlands, test_vr_ladder_real.py) the game climbs with forward wherever the head looks (0, 90, -90, 180 degrees); BetterVR's stick turn stopped the climb looking 90 degrees aside and is off since 2026-12-12 (SAVAGEWIND_VR_LADDER=1: on) | BVR | ✅ | ✅ | ⬜ | On a ladder, look to a side and push forward: Link climbs |
 | C35 | A quick menu does not turn the view (the right stick picks in it; test_vr_quickmenu_view.py: the weapons' menu picked with the stick, closed with it pushed, the view where it was) | Mod | ✅ | ✅ | ✅ | Hold the runes or weapons menu, push the right stick to the sides, let go: the view looks where it did |
 | C36 | Climbing (Quest layout): A stays A (take an apple), B lets go | Mod | ✅ | ✅ | ⬜ | Hang on a tree with an apple near: A takes it, Link does not drop |
+| C37 | Closing a menu leaves the view where it was, also with the body turned from where it was centred (test_vr_menu_heading.py; SAVAGEWIND_VR_BLENDED=0: as before) | Mod | ✅ | ✅ | ⬜ | Turn your body well aside, open and close the map and the inventory many times: the view never flashes another way |
 
 ## G. Gestures and body slots
 

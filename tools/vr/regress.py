@@ -93,6 +93,11 @@ CASES = [
      'controls: "podríamos cambiar los mensajes ingame de carga por instrucciones específicas del juego en VR" '
      '(2026-11-29); in Spanish, the user\'s language', [PY, 'tools/vr/test_vr_tips.py', '--exe', '{exe}', '--save',
                                                        '{save}', '--out', '{out}', '--lang', 'USes']),
+    ('menu-heading-stereo', True, 'closing a menu, the view swung round for a frame or two by the head\'s turn and by the '
+     'turns kept from it (178 degrees): the game hands back a blend of its camera and ours, taken as its own (2026-12-25)',
+     [PY, 'tools/vr/test_vr_menu_heading.py', '--exe', '{exe}', '--save', '{save}', '--out', '{out}', '--mode', 'stereo']),
+    ('menu-heading-multiview', False, 'menu-heading-stereo in Multiview (one jump in 8 closes before the fix, 2026-12-25)',
+     [PY, 'tools/vr/test_vr_menu_heading.py', '--exe', '{exe}', '--save', '{save}', '--out', '{out}', '--mode', 'multiview']),
     ('fire-light-stereo', True, 'the lights worked out for a centred field in the off-centre eyes: a torch lit things on '
      'one side in one eye and on the other in the other (2026-11-27; Lurelin at night 33% of the picture apart)',
      [PY, 'tools/vr/test_vr_eye_match.py', '--exe', '{exe}', '--save', '{save}', '--out', '{out}', '--mode', 'stereo',
