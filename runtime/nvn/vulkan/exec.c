@@ -78,8 +78,13 @@ static bool taint_has(const NvnTexture *t);
 static void mv_pend(NvnTexture *t);
 static const uint64_t *sync_cam_buf(uint64_t addr, uint64_t size);
 static bool sync_mono_off;  // SAVAGEWIND_VR_SYNC_MONO=0: the right pass redraws everything (vk_sync_replay)
+extern bool vr_sync_eye_camera(int eye, float inv_proj[16], float inv_vp[16], float pos[3], float *near_, float *far_);
 #else
 // (a build without VR: no multiview, no synchronous stereo's camera - the shared paths below still name them)
+static inline bool vr_sync_eye_camera(int eye, float inv_proj[16], float inv_vp[16], float pos[3], float *near_, float *far_) {
+    (void)eye, (void)inv_proj, (void)inv_vp, (void)pos, (void)near_, (void)far_;
+    return false;
+}
 static inline bool mv_on(void) { return false; }
 bool vk_mv_on(void) { return false; }
 static inline bool vr_sync_camera(int eye, float m[16], float jitter[2], float *near_, float *far_, float *fov_y,
@@ -12358,6 +12363,12 @@ static void cpost_pass(VkCommandBuffer cb, const char *cs, const VkImageView *sr
 // whole picture at its size in the window (vk_present_draw), or over the 3D image alone, last in scene_post, so the HUD
 // drawn afterwards stays as it is. The 3D glasses always there: they need the scene's depth, and the HUD stays flat.
 static int filter_in_scene(void) {
+#ifdef SW_VR
+    // (VR: on the window's picture only. In the eyes its cells, dots and scanlines lie at another place of the world in
+    // each eye, and Multiview never had them there)
+    extern bool vr_enabled(void);
+    if (vr_enabled()) return FILTER_OFF;
+#endif
     int f = g_settings.screen_filter;
     return f <= FILTER_OFF || f >= FILTER_COUNT || !g_settings.screen_filter_strength ? FILTER_OFF
          : f == FILTER_GLASSES || !filter_takes_hud(f, g_settings.screen_filter_hud) ? f : FILTER_OFF;
@@ -12707,54 +12718,146 @@ static void hdr_make_tonemap_prog(Prog *pr) {
 static bool mvec_scene_view(Prog *pr, CmdRec *r, NvnTexture **taa_t, TexBackend **taa);
 static TexBackend *fsr3_scene(VkCommandBuffer cb, TexBackend *b, uint32_t ow, uint32_t oh);
 
-// Multiview: Video > Colour and Sharpening on a per-eye scene, each eye's layer in turn, written back into that layer
-// (as TAA per eye: the composite then reads the eye's own layer). The upscalers change the scene's size and stay
+static float fg_ysign(void);
+static TexBackend *cam_depth_eyes(uint32_t w, uint32_t h);
+// scene_post's passes over the scene, each from src into its own image (Multiview runs them for each eye: mv_scene_post)
+static TexBackend *ao_pass(VkCommandBuffer cb, VkImageView src, VkImageView depth, const float inv_proj[16], float near_,
+                           float far_, uint32_t w, uint32_t h, VkFormat fmt) {
+    TexBackend *ao_raw = post_image(36, w, h, VK_FORMAT_R8_UNORM);
+    TexBackend *ao_out = post_image(37, w, h, fmt);
+    float gpc_ao[24];
+    memcpy(gpc_ao, inv_proj, 64);
+    gpc_ao[16] = (float)w; gpc_ao[17] = (float)h;
+    gpc_ao[18] = fg_ysign(); gpc_ao[19] = nvn_depth_mode() == 0 ? 1.0f : 0.0f;
+    gpc_ao[20] = near_; gpc_ao[21] = far_; gpc_ao[22] = 0.85f; gpc_ao[23] = 0.85f;
+    gp_mark(cb, "GTAO");
+    post_pass_pc(cb, "gtao.frag", &depth, 1, ao_raw, gpc_ao, sizeof gpc_ao, false);
+    VkImageView ai[3] = {src, post_view(ao_raw), depth};
+    float apc[8] = {(float)w, (float)h, 0, 0, 0.85f, 120.0f, 0, 0};
+    post_pass_pc(cb, "gtao_apply.frag", ai, 3, ao_out, apc, sizeof apc, false);
+    return ao_out;
+}
+static TexBackend *fog_pass(VkCommandBuffer cb, VkImageView src, VkImageView depth, const float inv_vp[16],
+                            const float cam[3], uint32_t w, uint32_t h, VkFormat fmt) {
+    TexBackend *fog_out = post_image(68, w, h, fmt);
+    VkImageView fi[2] = {src, depth};
+    float fpc[32];
+    memcpy(fpc, inv_vp, 64);
+    memcpy(fpc + 16, cam, 12);
+    fpc[19] = fog_light.sun[0], fpc[27] = fog_light.sun[1], fpc[31] = fog_light.sun[2];
+    VkHdrParams white;
+    vk_hdr_params(&white);
+    fpc[20] = white.v[0]; fpc[21] = g_settings.tone_mapper ? 1.0f : 0.0f;
+    fpc[22] = fg_ysign(); fpc[23] = nvn_depth_mode() == 0 ? 1.0f : 0.0f;
+    memcpy(fpc + 24, fog_light.dir, 12);
+    memcpy(fpc + 28, fog_light.air, 12);
+    gp_mark(cb, "volumetric fog");
+    post_pass_pc(cb, "volfog.frag", fi, 2, fog_out, fpc, sizeof fpc, false);
+    return fog_out;
+}
+static TexBackend *deband_pass(VkCommandBuffer cb, VkImageView src, uint32_t w, uint32_t h, VkFormat fmt) {
+    TexBackend *db_out = post_image(67, w, h, fmt);
+    float dpc[8] = {1.0f / (float)w, 1.0f / (float)h, (float)(renderer_present_count() & 63), 0.018f, 0, 0, 0, 0};
+    gp_mark(cb, "debanding");
+    post_pass(cb, "deband.frag", &src, 1, db_out, dpc, false);
+    return db_out;
+}
+
+// The thin line around them, over the finished scene (at its size in the window, after the upscaler).
+static TexBackend *outline_pass(VkCommandBuffer cb, TexBackend *db, VkImageView sten, VkImageView src, uint32_t w, uint32_t h, VkFormat fmt, bool mirrored) {
+    static const float colour[OUTLINE_COLOURS][3] = {  // (settings.h OUTLINE_*: linear light)
+        {0, 0, 0}, {1, .05f, .04f}, {1, .30f, .02f}, {1, .80f, .05f}, {.10f, .90f, .12f}, {.03f, .85f, 1}, {.07f, .22f, 1}, {1, .12f, .60f}, {1, 1, 1}};
+    const float *e = colour[g_settings.outline_enemies], *i = colour[g_settings.outline_items];
+    float pc[16] = {(float)w, (float)h, (float)db->width, (float)db->height, (float)g_settings.outline_width * (float)h / 1080.0f,
+                    OUTLINE_SHIFT, mirrored, 0, e[0], e[1], e[2], g_settings.outline_enemies != 0, i[0], i[1], i[2], g_settings.outline_items != 0};
+    VkImageView in[2] = {src, sten};
+    TexBackend *o = post_image(73, w, h, fmt);
+    vk_full_barrier(cb);
+    gp_mark(cb, "outlines");
+    post_pass_pc(cb, "outline.frag", in, 2, o, pc, sizeof pc, false);
+    vk_full_barrier(cb);
+    return o;
+}
+
+// Multiview: Video > Colour, Sharpening, Debanding, Finer ambient occlusion, Volumetric fog and Accessibility > Outlines
+// on a per-eye scene, each eye's layer in turn with its own layer of the depth and its own camera, written back into that
+// layer (as TAA per eye: the composite then reads the eye's own layer). The upscalers change the scene's size and stay
 // stereo-only (vr_camera.c: Automatic picks stereo with one on). True when the scene was a per-eye one
 static bool mv_scene_post(Prog *pr, CmdRec *r, bool grade, VkImageView lut, const float *gpc, bool cas, bool after_taa) {
     NvnTexture *t = scene_composite_(pr, r, true);
     TexBackend *b = t ? vk_tex(t, false) : NULL;
     if (!b || !b->stereo || b->layers != 2 || !b->image) return false;
-    if (!grade && !cas) return true;
+    bool ao = g_settings.finer_ao, deband = g_settings.debanding, lines = outlines_on();
+    bool fog = g_settings.volumetric_fog && !game_place_interior() && fog_light_now();
+    TexBackend *db = NULL;   // (the scene's depth, both eyes' layers)
+    if (ao || fog || lines) {
+        db = cam_depth_eyes(b->width, b->height);
+        if (db && (!db->stereo || !(db->aspect & VK_IMAGE_ASPECT_DEPTH_BIT))) db = NULL;
+        lines = lines && db && db->aspect & VK_IMAGE_ASPECT_STENCIL_BIT;
+        if (!db) ao = fog = false;
+    }
+    if (!grade && !cas && !deband && !ao && !fog && !lines) return true;
+    // (written back in place: a second composite of the same scene in a frame must not put the fog on twice)
+    static uint64_t done = ~0ull;
+    static VkImage done_img;
+    if (done == renderer_present_count() && done_img == b->image) return true;
     VkFormatProperties fp;
     vkGetPhysicalDeviceFormatProperties(g_vk.phys, b->format, &fp);
     if (!(fp.optimalTilingFeatures & VK_FORMAT_FEATURE_COLOR_ATTACHMENT_BIT)) return true;
+    done = renderer_present_count(), done_img = b->image;
     vk_end_pass();
     VkCommandBuffer cb = vk_cmd();
     static const VkComponentMapping id = {0};
+    uint32_t w = b->width, h = b->height;
     int keep = vk_eye_layer;
+    static int eyes = -1;   // SAVAGEWIND_VR_POST_EYES (tests): 1 the left eye alone, 2 the right: the other shows the frame without them
+    if (eyes < 0) eyes = getenv("SAVAGEWIND_VR_POST_EYES") ? atoi(getenv("SAVAGEWIND_VR_POST_EYES")) : 3;
     for (int e = 0; e < 2; e++) {
+        if (!(eyes >> e & 1)) continue;
         vk_full_barrier(cb);
         vk_eye_layer = e;   // (vk_image_view: a one-layer 2D view of a per-eye image is the eye's layer)
         VkImageView src = vk_image_view(b, VK_IMAGE_VIEW_TYPE_2D, b->format, 0, 1, 0, 1, id, VK_IMAGE_ASPECT_COLOR_BIT);
+        VkImageView dv = ao || fog ? vk_image_view(db, VK_IMAGE_VIEW_TYPE_2D, db->format, 0, 1, 0, 1, id, VK_IMAGE_ASPECT_DEPTH_BIT) : VK_NULL_HANDLE;
+        VkImageView sv = lines ? vk_image_view(db, VK_IMAGE_VIEW_TYPE_2D, db->format, 0, 1, 0, 1, id, VK_IMAGE_ASPECT_STENCIL_BIT) : VK_NULL_HANDLE;
         vk_eye_layer = 0;   // (the passes below draw into single images)
         TexBackend *out = NULL;
+        float inv_proj[16], inv_vp[16], cam[3], zn, zf;
+        bool have = (ao || fog) && vr_sync_eye_camera(e, inv_proj, inv_vp, cam, &zn, &zf);
+        if (ao && have) out = ao_pass(cb, src, dv, inv_proj, zn, zf, w, h, b->format), src = post_view(out);
+        if (fog && have) out = fog_pass(cb, src, dv, inv_vp, cam, w, h, b->format), src = post_view(out);
         if (grade) {
-            TexBackend *g = post_image(32, b->width, b->height, b->format);
+            TexBackend *g = post_image(32, w, h, b->format);
             VkImageView gi[3] = {src, lut};
             gp_mark(cb, "colour grading (eye %d)", e);
             post_pass_pc(cb, lut ? "grade_lut.frag" : "grade.frag", gi, lut ? 2 : 1, g, gpc, 16 * sizeof(float), false);
             src = post_view(g);
             out = g;
         }
+        if (deband) out = deband_pass(cb, src, w, h, b->format), src = post_view(out);
         if (cas) {
-            TexBackend *c = post_image(7, b->width, b->height, b->format);
+            TexBackend *c = post_image(7, w, h, b->format);
             float sh = g_settings.sharpening / 10.0f;
-            float pc[8] = {after_taa ? exp2f(-(2.0f - 2.0f * sh)) : sh, 0, 0, 0, (float)b->width, (float)b->height};
+            float pc[8] = {after_taa ? exp2f(-(2.0f - 2.0f * sh)) : sh, 0, 0, 0, (float)w, (float)h};
             VkImageView ci[3] = {src};
             post_pass(cb, after_taa ? "rcas.frag" : "cas.frag", ci, 1, c, pc, false);
+            src = post_view(c);
             out = c;
         }
+        if (lines) out = outline_pass(cb, db, sv, src, w, h, b->format, false);
+        if (!out) continue;
         vk_full_barrier(cb);
         VkImageCopy cp = {.srcSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1},
                           .dstSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, (uint32_t)e, 1},
-                          .extent = {b->width, b->height, 1}};
+                          .extent = {w, h, 1}};
         rec_CmdCopyImage(cb, out->image, VK_IMAGE_LAYOUT_GENERAL, b->image, VK_IMAGE_LAYOUT_GENERAL, 1, &cp);
     }
     vk_full_barrier(cb);
     vk_eye_layer = keep;
-    static bool said;
-    if (!said) said = true, LOG("[post] multiview: the scene %ux%u%s%s per eye\n", b->width, b->height, grade ? " graded" : "",
-                                cas ? after_taa ? " rcas" : " cas" : "");
+    static int said = -1;
+    int what = 1 | grade << 1 | cas << 2 | deband << 3 | ao << 4 | fog << 5 | lines << 6;
+    if (said != what) said = what, LOG("[post] multiview: the scene %ux%u%s%s%s%s%s%s per eye\n", w, h, grade ? " graded" : "",
+                                       cas ? after_taa ? " rcas" : " cas" : "", deband ? " debanded" : "", ao ? " ao" : "",
+                                       fog ? " fog" : "", lines ? " outlines" : "");
     return true;
 }
 static float fg_ysign(void);
@@ -12766,23 +12869,6 @@ static bool scene_camera_and_depth(uint32_t w, uint32_t h, TexBackend **out_db, 
 static bool scene_camera_world(uint32_t w, uint32_t h, TexBackend **out_db, float inv_vp[16], float cam_pos[3]);
 
 static _Atomic int xess_failed;  // (xess_run: XeSS is not used again this run)
-
-// The thin line around them, over the finished scene (at its size in the window, after the upscaler).
-static TexBackend *outline_pass(VkCommandBuffer cb, TexBackend *db, VkImageView src, uint32_t w, uint32_t h, VkFormat fmt, bool mirrored) {
-    static const float colour[OUTLINE_COLOURS][3] = {  // (settings.h OUTLINE_*: linear light)
-        {0, 0, 0}, {1, .05f, .04f}, {1, .30f, .02f}, {1, .80f, .05f}, {.10f, .90f, .12f}, {.03f, .85f, 1}, {.07f, .22f, 1}, {1, .12f, .60f}, {1, 1, 1}};
-    if (!(db->aspect & VK_IMAGE_ASPECT_STENCIL_BIT)) return NULL;
-    const float *e = colour[g_settings.outline_enemies], *i = colour[g_settings.outline_items];
-    float pc[16] = {(float)w, (float)h, (float)db->width, (float)db->height, (float)g_settings.outline_width * (float)h / 1080.0f,
-                    OUTLINE_SHIFT, mirrored, 0, e[0], e[1], e[2], g_settings.outline_enemies != 0, i[0], i[1], i[2], g_settings.outline_items != 0};
-    VkImageView in[2] = {src, vk_image_view(db, VK_IMAGE_VIEW_TYPE_2D, db->format, 0, 1, 0, 1, (VkComponentMapping){0}, VK_IMAGE_ASPECT_STENCIL_BIT)};
-    TexBackend *o = post_image(73, w, h, fmt);
-    vk_full_barrier(cb);
-    gp_mark(cb, "outlines");
-    post_pass_pc(cb, "outline.frag", in, 2, o, pc, sizeof pc, false);
-    vk_full_barrier(cb);
-    return o;
-}
 
 static void scene_post(Prog *pr, CmdRec *r) {
     scene_up.t = NULL;
@@ -12812,7 +12898,7 @@ static void scene_post(Prog *pr, CmdRec *r) {
         if (mv_on()) mv_scene_post(pr, r, grade, lut, gpc, cas, true);   // (multiview: TAA per eye done, in place)
         return;
     }
-    if (mv_on() && (grade || cas) && mv_scene_post(pr, r, grade, lut, gpc, cas, false)) return;
+    if (mv_on() && (grade || cas || ao || fog || deband || outlines_on()) && mv_scene_post(pr, r, grade, lut, gpc, cas, false)) return;
     bool mirror = rt_mirror();
     bool dlss = dlss_wanted();
     bool fsr = fsr_on && g_settings.upscaler == UPSCALE_FSR1;
@@ -12883,38 +12969,14 @@ static void scene_post(Prog *pr, CmdRec *r) {
         uint32_t w = b->width, h = b->height;
         TexBackend *out = taa, *in = b;
         if (ao_ok) {
-            TexBackend *ao_raw = post_image(36, w, h, VK_FORMAT_R8_UNORM);
-            TexBackend *ao_out = post_image(37, w, h, b->format);
             VkImageView dv = vk_image_view(ao_db, VK_IMAGE_VIEW_TYPE_2D, ao_db->format, 0, 1, 0, 1, id, VK_IMAGE_ASPECT_DEPTH_BIT);
-            float gpc_ao[24];
-            memcpy(gpc_ao, ao_inv_proj, 64);
-            gpc_ao[16] = (float)w; gpc_ao[17] = (float)h;
-            gpc_ao[18] = fg_ysign(); gpc_ao[19] = nvn_depth_mode() == 0 ? 1.0f : 0.0f;
-            gpc_ao[20] = ao_near; gpc_ao[21] = ao_far; gpc_ao[22] = 0.85f; gpc_ao[23] = 0.85f;
-            gp_mark(cb, "GTAO");
-            post_pass_pc(cb, "gtao.frag", &dv, 1, ao_raw, gpc_ao, sizeof gpc_ao, false);
-            VkImageView ai[3] = {src, post_view(ao_raw), dv};
-            float apc[8] = {(float)w, (float)h, 0, 0, 0.85f, 120.0f, 0, 0};
-            post_pass_pc(cb, "gtao_apply.frag", ai, 3, ao_out, apc, sizeof apc, false);
+            TexBackend *ao_out = ao_pass(cb, src, dv, ao_inv_proj, ao_near, ao_far, w, h, b->format);
             src = post_view(ao_out);
             out = in = ao_out;
         }
         if (fog_ok) {
-            TexBackend *fog_out = post_image(68, w, h, b->format);
             VkImageView dv = vk_image_view(fog_db, VK_IMAGE_VIEW_TYPE_2D, fog_db->format, 0, 1, 0, 1, id, VK_IMAGE_ASPECT_DEPTH_BIT);
-            VkImageView fi[2] = {src, dv};
-            float fpc[32];
-            memcpy(fpc, fog_inv_vp, 64);
-            memcpy(fpc + 16, fog_cam, 12);
-            fpc[19] = fog_light.sun[0], fpc[27] = fog_light.sun[1], fpc[31] = fog_light.sun[2];
-            VkHdrParams white;
-            vk_hdr_params(&white);
-            fpc[20] = white.v[0]; fpc[21] = g_settings.tone_mapper ? 1.0f : 0.0f;
-            fpc[22] = fg_ysign(); fpc[23] = nvn_depth_mode() == 0 ? 1.0f : 0.0f;
-            memcpy(fpc + 24, fog_light.dir, 12);
-            memcpy(fpc + 28, fog_light.air, 12);
-            gp_mark(cb, "volumetric fog");
-            post_pass_pc(cb, "volfog.frag", fi, 2, fog_out, fpc, sizeof fpc, false);
+            TexBackend *fog_out = fog_pass(cb, src, dv, fog_inv_vp, fog_cam, w, h, b->format);
             src = post_view(fog_out);
             out = in = fog_out;
         }
@@ -12927,10 +12989,7 @@ static void scene_post(Prog *pr, CmdRec *r) {
             out = in = g;
         }
         if (deband) {
-            TexBackend *db_out = post_image(67, w, h, b->format);
-            float dpc[8] = {1.0f / (float)w, 1.0f / (float)h, (float)(renderer_present_count() & 63), 0.018f, 0, 0, 0, 0};
-            gp_mark(cb, "debanding");
-            post_pass(cb, "deband.frag", &src, 1, db_out, dpc, false);
+            TexBackend *db_out = deband_pass(cb, src, w, h, b->format);
             src = post_view(db_out);
             out = in = db_out;
         }
@@ -13026,7 +13085,8 @@ static void scene_post(Prog *pr, CmdRec *r) {
             }
         }
         if (lines) {
-            TexBackend *l = outline_pass(cb, lines, out ? post_view(out) : src, ow, oh, b->format, mirror);
+            VkImageView sv = lines->aspect & VK_IMAGE_ASPECT_STENCIL_BIT ? vk_image_view(lines, VK_IMAGE_VIEW_TYPE_2D, lines->format, 0, 1, 0, 1, id, VK_IMAGE_ASPECT_STENCIL_BIT) : VK_NULL_HANDLE;
+            TexBackend *l = sv ? outline_pass(cb, lines, sv, out ? post_view(out) : src, ow, oh, b->format, mirror) : NULL;
             if (l) out = l, w = ow, h = oh;
         }
         if (filter) {  // (at the scene's size in the window, whatever it was rendered at, and after the upscaler)
@@ -13584,6 +13644,11 @@ static int cam_best_(uint32_t w, uint32_t h, bool per_eye) {
 static int cam_best(uint32_t w, uint32_t h) { return cam_best_(w, h, false); }
 static TexBackend *cam_depth(uint32_t w, uint32_t h) {  // that camera's depth image, or NULL
     int k = cam_best(w, h);
+    return k >= 0 ? vk_tex(fg.cand[k].depth, true) : NULL;
+}
+
+static TexBackend *cam_depth_eyes(uint32_t w, uint32_t h) {  // (multiview) the same, of both eyes' layers
+    int k = cam_best_(w, h, true);
     return k >= 0 ? vk_tex(fg.cand[k].depth, true) : NULL;
 }
 

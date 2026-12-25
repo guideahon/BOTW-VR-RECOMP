@@ -13,7 +13,7 @@ In English: [FEATURES.md](FEATURES.md).
   captura de la ventana del juego y el `savagewind.log` si podés.
 - **Origen**: BVR de BetterVR, Mod propio de este mod, SW de Savage Wind.
 
-Resumen: 205 features; implementadas 189, validadas por IA 180, validadas por humano 4, fallando en el visor 1.
+Resumen: 207 features; implementadas 191, validadas por IA 182, validadas por humano 4, fallando en el visor 1.
 
 ## V. Visor e imagen
 
@@ -38,6 +38,7 @@ Resumen: 205 features; implementadas 189, validadas por IA 180, validadas por hu
 | V17 | Upscaler Snapdragon GSR (una pasada, sin historia; test_vr_video.py) | Mod | ✅ | ✅ | ⬜ | Video avanzado > Upscaler: Snapdragon GSR y una escala de render menor: bordes nítidos, sin fantasmas |
 | V18 | Filas de rendimiento en la página VR (overlay de FPS, escala de render, upscaler, su modo o Dinámico, anti-aliasing) | Mod | ✅ | 🟡 | ⬜ | Opciones > VR: cambiarlas jugando con el overlay de FPS y ver cómo se mueven los fps |
 | V19 | Estéreo: la luz de antorchas y fuego en el mismo lugar en los dos ojos (el campo descentrado de cada ojo dado a las luces locales; SAVAGEWIND_VR_RAY_FIX=0: como el juego) | Mod | ✅ | ✅ | ⬜ | Kakariko de noche: los faroles iluminan el mismo lado en cada ojo |
+| V20 | Niebla volumétrica, Oclusión ambiental más fina, Debanding y Contornos en cada ojo, también en Multiview (test_vr_scene_post.py) | SW | ✅ | ✅ | ⬜ | Video avanzado y Accesibilidad > Contornos: prender cada uno jugando; igual en los dos ojos, sin parpadeo, y mirar los fps |
 
 ## P. Vista y cámara
 
@@ -152,6 +153,7 @@ Resumen: 205 features; implementadas 189, validadas por IA 180, validadas por hu
 | A07 | El tajo también hace el ataque de Link | Mod | ✅ | ✅ | ⬜ | Opciones > VR > Los tajos hacen el ataque de Link (apagado por defecto desde el 2026-11-27: su animación movía el cuerpo de Link bajo las manos, "cuatro brazos"): apagado, pega sin la animación |
 | A08 | Perfil de tajos fáciles | BVR | ✅ | ✅ | ⬜ | Opciones > VR > Tajos fáciles |
 | A09 | Armas a dos manos con las dos manos | BVR | ✅ | ✅ | ⬜ | Opciones > VR > Agarre a dos manos; mandoble afuera, grip izquierdo en el mango: la hoja apunta a la otra mano |
+| A11 | Ráfaga con el gesto: después de una esquiva perfecta un tajo la arranca y da cada golpe (test_vr_flurry.py) | BVR | ✅ | ✅ | ⬜ | Fijar a un enemigo y esquivar un golpe en el último momento: vibran las dos manos; dar un tajo: Link se lanza, y cada tajo es un golpe (Y también sirve) |
 | A10 | Prender fuego, cortar cuerdas con movimiento | BVR | ✅ | ⬜ | ⬜ | Antorcha al pasto; cortar una cuerda |
 
 ## R. Arco

@@ -304,6 +304,10 @@ conflictos conservaron ambos lados; lo que conviene saber:
   duración del arranque elegía qué ronda se medía (la antorcha daba -1, guardada). test_vr_swing_hits.py ahora mide una
   ronda que deja el arma en la mano; pasa con la versión fusionada y con el `main` anterior.
 
+**Mergeado el 2026-12-25** hasta **b418bd1** (FSR 4, menús rápidos con el mouse, líneas finas en TAA), misma rama. Un
+conflicto, la tabla generada de opciones de arranque. La imagen de su TAA liviano con las últimas 8 lumas: una por ojo (74 la
+del derecho, `POST_IMAGES` 75). Pruebas unitarias 77 de 77; @SUITE_ES@
+
 ## BetterVR
 
 Última revisión: 1.0.2 (07abe22, 2026-11-21). Lo portado y lo que falta está en
@@ -319,7 +323,7 @@ pueden no pasar en la build nativa):
   las lecturas de exposición de Savage Wind (29442f9): verificar que los dos ojos de VR usen una exposición.
 - Crash en Magnesis o Stasis cuando desaparece el objeto apuntado (también Savage Wind #1829).
 - El mundo que se mueve con la cabeza dentro de una Bestia Divina.
-- **Ráfaga de golpes al blandir la espada** (un gesto).
+- ~~**Ráfaga de golpes al blandir la espada** (un gesto)~~: hecho el 2026-12-25, implementación propia (A11).
 - Cascadas de sombras mezcladas, para que la línea entre ellas no se mueva al inclinar la cabeza.
 - La guía 3D (X) muestra los objetos en mano y un espacio de equipo mantenido; nueva mira del arco y un **contador de
   flechas 3D** junto a la mano del arco.

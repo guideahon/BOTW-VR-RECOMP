@@ -5,6 +5,26 @@
 What was done, how it was tested and what is left, newest first. Settings and tests: [../VR.md](../VR.md); reverse
 engineering: [re-notes.md](re-notes.md); the state of every feature: [FEATURES.md](FEATURES.md).
 
+## 2026-12-25 (Savage Wind b418bd1; a flurry rush by swinging; fog, occlusion, debanding and outlines in Multiview; five tests that failed by chance)
+
+- **Merged Savage Wind `test` to b418bd1** (FSR 4, quick menus with the mouse, thin lines in TAA). Its light TAA now
+  keeps the last 8 lumas of each pixel in one image: each eye has its own here (cases `taa-stereo`, `taa-multiview`).
+- **Flurry rush by swinging (A11)**: a perfect dodge asks for the attack button, once to start the rush and for each blow,
+  and a swing no longer presses it (A07), so the rush needed Y. While the dodge's slow motion lasts a swing presses it, and
+  both hands feel the window open. The state is the game's own (vr_skel.c `vr_player_flurry`). `SAVAGEWIND_VR_FLURRY_SWING=0`:
+  off. Case `flurry-swing`: a real Moblin locked on, the dodge's state written into the player (the enemy's blow cannot be
+  timed by a script); the game starts its rush and the next swing is its next blow. With the option off it fails, as it should.
+- **Volumetric fog, Finer ambient occlusion, Debanding and Outlines did nothing in Multiview (V20)**, the default: the menu
+  took them and only colour and sharpening ran on the two-layer scene. Each eye now gets them with its own depth and camera.
+  Screen filters stay on the monitor's window only.
+- **How it was measured** (case `scene-post-multiview`): the world moves far more between two shots than these effects
+  change it, so `SAVAGEWIND_VR_POST_EYES=1` gives them to the left eye alone and the right one, in the same place, is the
+  same frame without them. Fog 0.23 levels, occlusion 3.7, debanding 0.4, off 0.000; with both eyes on, 0.000 apart.
+  Left: with the eyes in one place this does not tell whose camera the right eye used; a headset's look.
+- **Speed with them off** (`bench.py`, Multiview, interleaved): 186.3 headset fps against 186.7 before (medians of 7 runs each).
+- **Tests that failed by chance**, fixed: the weather and the hour held (`colour-in-headset`, `body-walk`), rounds tried again
+  when the weapon was put away or no arrow flew (`attack-no-anim`, `gyro-aim`), `mod-code` runs its mod inside the suite.
+
 ## 2026-12-18 (Multiview's object motion vectors for TAA; B14 at 90 Hz; a frame of the game's camera after the map; Pico and Cosmos controllers; a gyroscope swinging the view; mods' code patches in VR; a talk on the screen from its start)
 
 - **Multiview had no motion vectors of its own objects**: with Options > VR > Performance off (TAA in the headset),

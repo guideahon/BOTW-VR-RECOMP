@@ -7,6 +7,28 @@ en [../VR.md](../VR.md) (variables, tests) y la ingeniería inversa en [re-notes
 probar con el visor puesto, en [CHECKLIST.es.md](CHECKLIST.es.md); el estado de cada feature, en
 [FEATURES.es.md](FEATURES.es.md).
 
+## 2026-12-25 (Savage Wind b418bd1; ráfaga con el gesto; niebla, oclusión, debanding y contornos en Multiview; cinco pruebas que fallaban por azar)
+
+- **Unido Savage Wind `test` hasta b418bd1** (FSR 4, menús rápidos con el mouse, líneas finas en TAA). Su TAA liviano
+  guarda ahora las últimas 8 lumas de cada píxel en una imagen: acá cada ojo tiene la suya (casos `taa-stereo`,
+  `taa-multiview`).
+- **Ráfaga con el gesto (A11)**: la esquiva perfecta pide el botón de ataque, una vez para arrancar la ráfaga y otra por
+  golpe, y un tajo ya no lo aprieta (A07): hacía falta Y. Mientras dura la cámara lenta de la esquiva un tajo lo aprieta, y
+  las dos manos vibran al abrirse la ventana. El estado es el del juego (vr_skel.c `vr_player_flurry`).
+  `SAVAGEWIND_VR_FLURRY_SWING=0`: apagado. Caso `flurry-swing`: un Moblin real fijado y el estado de la esquiva escrito en
+  el jugador (un script no puede sincronizar el golpe del enemigo); el juego arranca su ráfaga y el tajo siguiente es el
+  golpe siguiente. Con la opción apagada falla, como debe.
+- **Niebla volumétrica, Oclusión ambiental más fina, Debanding y Contornos no hacían nada en Multiview (V20)**, el modo por
+  defecto: el menú los aceptaba y en la escena de dos capas solo corrían el color y la nitidez. Ahora cada ojo los recibe
+  con su profundidad y su cámara. Los filtros de pantalla quedan solo en la ventana del monitor.
+- **Cómo se midió** (caso `scene-post-multiview`): entre dos tomas el mundo cambia mucho más que estos efectos, así que
+  `SAVAGEWIND_VR_POST_EYES=1` se los da solo al ojo izquierdo y el derecho, en el mismo lugar, es ese mismo cuadro sin
+  ellos. Niebla 0,23 niveles, oclusión 3,7, debanding 0,4, apagados 0,000; con los dos ojos, 0,000 de diferencia. Queda:
+  con los ojos en un mismo punto no se distingue de quién es la cámara que usó el derecho; verlo en un visor.
+- **Velocidad con todo apagado** (`bench.py`, Multiview, intercalado): 186,3 fps en el visor contra 186,7 antes (medianas de 7 corridas de cada una).
+- **Pruebas que fallaban por azar**, corregidas: clima y hora fijos (`colour-in-headset`, `body-walk`), rondas repetidas si
+  el arma quedó guardada o no salió flecha (`attack-no-anim`, `gyro-aim`), `mod-code` corre su mod dentro de la suite.
+
 ## 2026-12-18 (vectores de movimiento por objeto de Multiview para el TAA; B14 a 90 Hz; un cuadro de la cámara del juego después del mapa; controles Pico y Cosmos; un giroscopio que mecía la vista; parches de código de mods en VR; una charla en la pantalla desde que empieza)
 
 - **Multiview no tenía vectores de movimiento de sus objetos**: con Opciones > VR > Rendimiento apagado (TAA en el

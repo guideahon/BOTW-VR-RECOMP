@@ -537,6 +537,39 @@ bool vr_sync_eye_clip(float m[16]) {
     return true;
 }
 
+// (multiview, exec.c mv_scene_post) an eye's camera for the frame being translated: the inverse of its projection and of its
+// view-projection as the shaders take them (column-major), its place, near and far. False before the frame's projection
+// is known
+bool vr_sync_eye_camera(int eye, float inv_proj[16], float inv_vp[16], float pos[3], float *near_, float *far_) {
+    SyncFrame now;
+    bool hn = false;
+    pthread_mutex_lock(&frames_lock);
+    for (int k = 0; k < SYNC_FRAMES; k++)
+        if (frames[k].id == rp_id && rp_id && frames[k].pl_ok) now = frames[k], hn = true;
+    pthread_mutex_unlock(&frames_lock);
+    if (!hn) return false;
+    float v[12], p[16];
+    vr_sync_lookat_matrix(eye ? now.f1 : now.f0, v);
+    if (eye) {
+        float k0[4], k1[4];
+        memcpy(k0, rp.t0, 16), memcpy(k1, rp.t1, 16);
+        memcpy(rp.t0, now.t0, 16), memcpy(rp.t1, now.t1, 16), right_proj(now.pl, p);
+        memcpy(rp.t0, k0, 16), memcpy(rp.t1, k1, 16);
+    } else memcpy(p, now.pl, 64);
+    double v4[16] = {0}, pd[16], pv[16], pi[16], pvi[16];
+    for (int i = 0; i < 12; i++) v4[i] = v[i];
+    v4[15] = 1;
+    for (int i = 0; i < 16; i++) pd[i] = p[i];
+    mul44d(pd, v4, pv);
+    if (!inv44d(pd, pi) || !inv44d(pv, pvi)) return false;
+    for (int r = 0; r < 4; r++)
+        for (int c = 0; c < 4; c++) inv_proj[c * 4 + r] = (float)pi[r * 4 + c], inv_vp[c * 4 + r] = (float)pvi[r * 4 + c];
+    memcpy(pos, eye ? now.f1 : now.f0, 12);
+    float A = p[10], B = p[11];
+    *near_ = B / (A - 1), *far_ = B / (A + 1);
+    return true;
+}
+
 // (exec.c's SAVAGEWIND_VR_MV_DIFF) the loaded frame's views, projection and fields
 void vr_sync_write_camera(FILE *f) {
     pthread_mutex_lock(&frames_lock);

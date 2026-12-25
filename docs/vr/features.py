@@ -56,6 +56,8 @@ ROWS = [
      'Filas de rendimiento en la página VR (overlay de FPS, escala de render, upscaler, su modo o Dinámico, anti-aliasing)', 'Opciones > VR: cambiarlas jugando con el overlay de FPS y ver cómo se mueven los fps'),
     ('V19', 'Mod', 'Y', 'Y', '', "Stereo: torch and fire light at the same place in both eyes (each eye's off-centre field given to the local lights; SAVAGEWIND_VR_RAY_FIX=0: as the game has it)", 'Kakariko at night: the lanterns light the same side in each eye',
      'Estéreo: la luz de antorchas y fuego en el mismo lugar en los dos ojos (el campo descentrado de cada ojo dado a las luces locales; SAVAGEWIND_VR_RAY_FIX=0: como el juego)', 'Kakariko de noche: los faroles iluminan el mismo lado en cada ojo'),
+    ('V20', 'SW', 'Y', 'Y', '', "Volumetric fog, Finer ambient occlusion, Debanding and Outlines in each eye, in Multiview too (test_vr_scene_post.py)", 'Video > Advanced and Accessibility > Outlines: turn each on in play; the same in both eyes, no flicker, and watch the frame rate',
+     'Niebla volumétrica, Oclusión ambiental más fina, Debanding y Contornos en cada ojo, también en Multiview (test_vr_scene_post.py)', 'Video avanzado y Accesibilidad > Contornos: prender cada uno jugando; igual en los dos ojos, sin parpadeo, y mirar los fps'),
     # ---- P. View and camera
     ('P01', 'BVR', 'Y', 'Y', '', "First person: the eye in Link's head", 'Options > VR > View: First person',
      'Primera persona: el ojo en la cabeza de Link', 'Opciones > VR > Vista: Primera persona'),
@@ -239,6 +241,8 @@ ROWS = [
      'Perfil de tajos fáciles', 'Opciones > VR > Tajos fáciles'),
     ('A09', 'BVR', 'Y', 'Y', '', 'Two-handed weapons held with both hands', 'Options > VR > Two-handed grip; a claymore out, left grip on the hilt: the blade points at the other hand',
      'Armas a dos manos con las dos manos', 'Opciones > VR > Agarre a dos manos; mandoble afuera, grip izquierdo en el mango: la hoja apunta a la otra mano'),
+    ('A11', 'BVR', 'Y', 'Y', '', 'Flurry rush by swinging: after a perfect dodge a swing starts it and gives each blow (test_vr_flurry.py)', 'Lock on, dodge a blow at the last moment: both hands vibrate; swing the weapon: Link rushes, and each swing is a blow (Y works too)',
+     'Ráfaga con el gesto: después de una esquiva perfecta un tajo la arranca y da cada golpe (test_vr_flurry.py)', 'Fijar a un enemigo y esquivar un golpe en el último momento: vibran las dos manos; dar un tajo: Link se lanza, y cada tajo es un golpe (Y también sirve)'),
     ('A10', 'BVR', 'Y', 'N', '', 'Lighting fires, cutting ropes by motion', 'A torch to the grass; cut a rope',
      'Prender fuego, cortar cuerdas con movimiento', 'Antorcha al pasto; cortar una cuerda'),
     # ---- R. Bow

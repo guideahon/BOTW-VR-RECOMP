@@ -157,6 +157,11 @@ CASES = [
      [PY, 'tools/vr/test_vr_taa.py', '--save', '{save}', '--out', '{out}']),
     ('taa-multiview', False, 'taa-stereo in Multiview: its TAA per layer (2026-12-25)',
      [PY, 'tools/vr/test_vr_taa.py', '--save', '{save}', '--out', '{out}', '--mode', 'multiview']),
+    ('scene-post-multiview', False, 'Volumetric fog, Finer ambient occlusion, Debanding and Outlines were taken in Multiview '
+     'and did nothing (2026-12-25): each drawn, and alike in both eyes',
+     [PY, 'tools/vr/test_vr_scene_post.py', '--exe', '{exe}', '--save', '{save}', '--out', '{out}']),
+    ('flurry-swing', False, 'a perfect dodge\'s flurry rush needed Y: a swing starts it and gives its blows (2026-12-25)',
+     [PY, 'tools/vr/test_vr_flurry.py', '--exe', '{exe}', '--save', '{save}', '--out', '{out}']),
     ('eyes-mono', False, 'Mono: both eyes the same picture', [PY, 'tools/vr/bench/validate.py', '--exe', '{exe}', '--save',
                                                              '{save}', '--out', '{outdir}', '--case', 'eyes-mono', '--limit',
                                                              '0.05', '--min-fps', '{fps_mono}', '--env',

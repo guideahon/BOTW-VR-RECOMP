@@ -344,6 +344,10 @@ sides; the points worth knowing:
   length chose which round was measured (the Torch read -1, put away). test_vr_swing_hits.py now measures a round that
   leaves the weapon in the hand; it passes on the merged build and on `main` before it.
 
+**Merged 2026-12-25** to **b418bd1** (FSR 4, quick menus with the mouse, thin lines in TAA), same branch. One conflict, the
+generated launch options table. Its light TAA's image of the last 8 lumas: one per eye (74 the right eye's, `POST_IMAGES`
+75). Unit tests 77 of 77; @SUITE_EN@
+
 ## BetterVR
 
 Last reviewed: 1.0.2 (07abe22, 2026-11-21). What is ported and what is still missing is kept in
@@ -355,11 +359,12 @@ BETTERVR-GAP.md (not added yet: each needs a look at FEATURES.md and the headset
 native build):
 - **Particles and far fog face the player's position in the world**, not the head's rotation (every particle gets a new
   shader). Here: check whether the billboards turn with the head in the headset.
-- **Cel-shading differs between the eyes** because exposure is measured per eye: BetterVR shares one measure. Ties in
-  with Savage Wind's exposure reads (29442f9): check that VR's two eyes use one exposure.
+- ~~**Cel-shading differs between the eyes** because exposure is measured per eye~~: not in Multiview, the default (one game
+  frame a pair, each exposure target read back once for both eyes, `SAVAGEWIND_LOG_EXPOSURE=1`, 2026-12-25). Stereo not
+  settled: that log samples too few frames to tell its eyes apart.
 - Crash in Magnesis or Stasis when the aimed object goes away (also Savage Wind #1829).
 - The world moving with the head inside a Divine Beast.
-- **Flurry rush by swinging the sword** (a gesture).
+- ~~**Flurry rush by swinging the sword** (a gesture)~~: done 2026-12-25, our own implementation (A11).
 - Shadow cascades blended, so the line between them stays put when the head tilts.
 - The (X) 3D guide shows held items and a long-held equipment slot; a new bow crosshair and a **3D arrow counter** by the
   bow hand.

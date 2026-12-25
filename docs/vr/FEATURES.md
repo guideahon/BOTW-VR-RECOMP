@@ -13,7 +13,7 @@ En español: [FEATURES.es.md](FEATURES.es.md).
   the game window and `savagewind.log` if you can.
 - **Origin**: BVR from BetterVR, Mod this mod's own, SW Savage Wind's.
 
-Summary: 205 features; implemented 189, AI validated 180, human validated 4, failing in the headset 1.
+Summary: 207 features; implemented 191, AI validated 182, human validated 4, failing in the headset 1.
 
 ## V. Headset and picture
 
@@ -38,6 +38,7 @@ Summary: 205 features; implemented 189, AI validated 180, human validated 4, fai
 | V17 | Snapdragon GSR upscaler (single pass, no history; test_vr_video.py) | Mod | ✅ | ✅ | ⬜ | Video > Advanced > Upscaler: Snapdragon GSR, a smaller Render scale: sharp edges, no ghosting |
 | V18 | Performance rows on the VR page (FPS overlay, render scale, upscaler, its mode or Dynamic, anti-aliasing) | Mod | ✅ | 🟡 | ⬜ | Options > VR: change them in play with the FPS overlay on and watch the frame rate move |
 | V19 | Stereo: torch and fire light at the same place in both eyes (each eye's off-centre field given to the local lights; SAVAGEWIND_VR_RAY_FIX=0: as the game has it) | Mod | ✅ | ✅ | ⬜ | Kakariko at night: the lanterns light the same side in each eye |
+| V20 | Volumetric fog, Finer ambient occlusion, Debanding and Outlines in each eye, in Multiview too (test_vr_scene_post.py) | SW | ✅ | ✅ | ⬜ | Video > Advanced and Accessibility > Outlines: turn each on in play; the same in both eyes, no flicker, and watch the frame rate |
 
 ## P. View and camera
 
@@ -152,6 +153,7 @@ Summary: 205 features; implemented 189, AI validated 180, human validated 4, fai
 | A07 | A swing also plays Link's attack | Mod | ✅ | ✅ | ⬜ | Options > VR > Swings play Link's attack (off by default since 2026-11-27: its animation moved Link's body under the hands - "four arms"): off, it hits without the animation |
 | A08 | Easy swings profile | BVR | ✅ | ✅ | ⬜ | Options > VR > Easy swings |
 | A09 | Two-handed weapons held with both hands | BVR | ✅ | ✅ | ⬜ | Options > VR > Two-handed grip; a claymore out, left grip on the hilt: the blade points at the other hand |
+| A11 | Flurry rush by swinging: after a perfect dodge a swing starts it and gives each blow (test_vr_flurry.py) | BVR | ✅ | ✅ | ⬜ | Lock on, dodge a blow at the last moment: both hands vibrate; swing the weapon: Link rushes, and each swing is a blow (Y works too) |
 | A10 | Lighting fires, cutting ropes by motion | BVR | ✅ | ⬜ | ⬜ | A torch to the grass; cut a rope |
 
 ## R. Bow
