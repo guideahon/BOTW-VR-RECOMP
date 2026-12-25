@@ -152,6 +152,11 @@ CASES = [
     ('mv-vectors-one-eye', False, 'mv-vectors with the eyes in one place: the eyes\' vectors the same (the right eye\'s from '
      'the left\'s clip space, 2026-12-18)', [PY, 'tools/vr/test_vr_mv_vectors.py', '--exe', '{exe}', '--save', '{save}',
      '--out', '{out}', '--ipd', '0']),
+    ('taa-stereo', False, 'TAA with a history shared by the eyes: each blended into the other. Savage Wind b418bd1\'s light TAA '
+     'brought one more image kept between frames (the last 8 lumas) that both eyes wrote (2026-12-25)',
+     [PY, 'tools/vr/test_vr_taa.py', '--save', '{save}', '--out', '{out}']),
+    ('taa-multiview', False, 'taa-stereo in Multiview: its TAA per layer (2026-12-25)',
+     [PY, 'tools/vr/test_vr_taa.py', '--save', '{save}', '--out', '{out}', '--mode', 'multiview']),
     ('eyes-mono', False, 'Mono: both eyes the same picture', [PY, 'tools/vr/bench/validate.py', '--exe', '{exe}', '--save',
                                                              '{save}', '--out', '{outdir}', '--case', 'eyes-mono', '--limit',
                                                              '0.05', '--min-fps', '{fps_mono}', '--env',
