@@ -95,11 +95,14 @@ def main():
             p = int(str(rd(info + 0x60, 'u64')), 0)
         print('     player {:#x}'.format(p), flush=True)
         seen, pressed, rush, target, more = 0, 0, False, False, 0
-        for k in range(6):
+        for k in range(12):
             if vr().get('swing_sensor', -1) == -1:
                 r('draw')
             r('move right %s 0.6' % GUARD)
             go()
+            # (facing him: he is toward -z of where Link lands. Without it one hop in six to one in two locked on)
+            g.cmd('look', '180', '-5', ok=False)
+            time.sleep(1.5)
             locked = 0
             for _ in range(40):   # (turning until he is in view; he comes by himself too)
                 g.cmd('hold', 'zl', ok=False)

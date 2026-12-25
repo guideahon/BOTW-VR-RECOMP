@@ -96,7 +96,7 @@ CASES = [
     ('fire-light-stereo', True, 'the lights worked out for a centred field in the off-centre eyes: a torch lit things on '
      'one side in one eye and on the other in the other (2026-11-27; Lurelin at night 33% of the picture apart)',
      [PY, 'tools/vr/test_vr_eye_match.py', '--exe', '{exe}', '--save', '{save}', '--out', '{out}', '--mode', 'stereo',
-      '--place', 'Lurelin', '--hour', '21', '--yaws', '90', '180', '--limit', '4']),
+      '--place', 'Lurelin', '--hour', '21', '--yaws', '90', '180', '--limit', '4', '--edge', '0.2']),
     ('third-person-stereo', True, 'third person: the left eye a frame behind orbiting (25.9) and the head\'s turn put on '
      'twice (26.2\'s tester, 2026-11-26)', [PY, 'tools/vr/test_vr_third_person.py', '--exe', '{exe}', '--save', '{save}',
                                             '--out', '{out}', '--mode', 'stereo']),

@@ -50,17 +50,27 @@ def main():
     try:
         send(HEAD)
         time.sleep(4)
-        res['base'] = shot('base')
-        game.cmd('set', 'color_saturation', '-100', ok=False)
-        time.sleep(2)
-        res['grey'] = shot('grey')
-        game.cmd('set', 'color_saturation', '0', ok=False)
-        time.sleep(2)
-        res['base2'] = shot('base2')
-        print('set colour_vision', game.cmd('set', 'colour_vision', '3', ok=False),
-              game.cmd('set', 'colour_vision_strength', '100', ok=False))
-        time.sleep(2)
-        res['vision'] = shot('vision')
+        # (a cloud's shadow passing between two shots darkens the ground on its own, the weather held clear or not:
+        # 114 of 255 on 2026-12-25. The round is taken again until the two plain shots are alike)
+        for k in range(10):
+            res['base'] = shot('base')
+            game.cmd('set', 'color_saturation', '-100', ok=False)
+            time.sleep(2)
+            res['grey'] = shot('grey')
+            game.cmd('set', 'color_saturation', '0', ok=False)
+            time.sleep(2)
+            res['base2'] = shot('base2')
+            print('set colour_vision', game.cmd('set', 'colour_vision', '3', ok=False),
+                  game.cmd('set', 'colour_vision_strength', '100', ok=False))
+            time.sleep(2)
+            res['vision'] = shot('vision')
+            b, b2 = res['base'], res['base2']
+            moved = max(sum(abs(x - y) for x, y in zip(b[e][0], b2[e][0])) for e in (0, 1)) if b and b2 else 999
+            print('round %d: the plain shots %.1f apart' % (k, moved))
+            if moved < 5:
+                break
+            game.cmd('set', 'colour_vision', '0', ok=False)
+            time.sleep(8)
         game.cmd('set', 'colour_vision', '0', ok=False)
     finally:
         perf_routes.stop_game(game, proc, log)
