@@ -13,6 +13,8 @@
   <a href="docs/vr/README.es.md">Español</a>
 </p>
 
+<p align="center"><a href="https://recomplauncher.com/game/botw-vr-recomp"><picture><source media="(prefers-color-scheme: dark)" srcset="https://recomplauncher.com/assets/press/launcher/badge-light.svg"><img alt="Get it on RecompLauncher" src="https://recomplauncher.com/assets/press/launcher/badge-dark.svg" height="48"></picture></a></p>
+
 **BOTW VR Recomp** adds a PC-VR mode (OpenXR) to a native recompilation of *Breath of the Wild* (Nintendo Switch,
 version 1.9.0): stereo, 6DOF head tracking, first person (or third), the HUD floating ahead, Link's arms following
 your hands, [BetterVR](https://github.com/Crementif/BotW-BetterVR)'s gestures, motion combat, the bow aimed with your

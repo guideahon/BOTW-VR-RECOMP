@@ -345,6 +345,22 @@ extern "C" bool launcher_game_ready(const char *root) {
     return check_game_files(root).empty();
 }
 
+// RecompLauncher's prepare.done (recomplauncher.json): game-files.txt in the data root, which is RecompLauncher's data
+// folder for the game then ({data}, runtime/paths.h), beside extracted/. It says the game files are set up: removed
+// before a setup starts and written once it worked, so a setup cut short never looks finished, and Delete game files
+// removes it too. Only when RecompLauncher started this (RECOMPLAUNCHER_DATA set).
+static void mark_prepared(const std::string &root, bool ready) {
+    if (!plat_launcher_data()) return;
+    std::string f = std::string(rt_data_root()) + "/game-files.txt";
+    remove(f.c_str());
+    if (!ready) return;
+    bool abs = !root.empty() && (root[0] == '/' || (root.size() > 1 && root[1] == ':'));
+    if (FILE *o = fopen(f.c_str(), "w")) {  // (what set up, and where: for a person reading it)
+        fprintf(o, "%s\n%s\n", APP_VERSION, (abs ? root : std::string(rt_data_root()) + "/" + root).c_str());
+        fclose(o);
+    }
+}
+
 #ifdef __APPLE__
 // (runtime/main.c) macOS: Option held while the app opens asks for the configuration screen - what "Savage Wind
 // Configuration.exe" is on Windows and the desktop entry's action on Linux. The Mac way (as Photos or Steam ask for
@@ -1525,8 +1541,9 @@ done:
             snprintf(g_settings.game_files_dir, sizeof g_settings.game_files_dir, "%s", g_root == RT_GAME_DIR_DEFAULT ? "" : g_root.c_str());
             settings_save();
             // The old copy goes, only if it is Savage Wind's own: never a source checkout's extracted/, nor a folder
-            // the player chose to set up from (a portable extracted/ that is their only one, #590)
-            bool ours = old_root != RT_GAME_DIR_DEFAULT || post_update_shipped();
+            // the player chose to set up from (a portable extracted/ that is their only one, #590). In RecompLauncher's
+            // folder ({data}) extracted/ is always Savage Wind's own
+            bool ours = old_root != RT_GAME_DIR_DEFAULT || post_update_shipped() || plat_launcher_data();
             if (ours && (from_old || !path_inside(src, old_root))) {
                 bool ok = rt_remove_game_files(old_root.c_str());
                 fprintf(stderr, "[launcher] old copy of the game files in %s: %s\n", old_root.c_str(), ok ? "deleted" : "not deleted");
@@ -1588,7 +1605,9 @@ static bool choose_place(const std::string &parent) {
 // taken for a disk that went away; it stays chosen for a setup done now.
 static bool delete_game_files(void) {
     std::string was = g_root;
-    if (!rt_remove_game_files(g_root.c_str())) return false;
+    bool ok = rt_remove_game_files(g_root.c_str());
+    if (!check_game_files(g_root).empty()) mark_prepared(g_root, false);  // (so RecompLauncher sets the game up again)
+    if (!ok) return false;
     if (was == rt_game_dir() && was != RT_GAME_DIR_DEFAULT) {
         rt_set_game_dir("");
         g_settings.game_files_dir[0] = 0;
@@ -1759,6 +1778,7 @@ extern "C" int launcher_delete_cli(const char *root) {
     g_root = root;
     struct stat st;
     if (stat(root, &st) != 0) {
+        mark_prepared(root, false);
         fprintf(cli_out, "No game files to delete.\n");
         return 0;
     }
@@ -3161,13 +3181,39 @@ extern "C" void boot_splash_close(void) {
 }
 #endif
 
-// (runtime/main.c) --prepare --game <folder>: what Set up game files does on the start screen, without a window, for a
-// launcher that brings the player's copy. One "progress <0-1> <step>" line each time the step or the bar moves (the
+// (runtime/main.c) --prepare [--game <folder>]: what Set up game files does on the start screen, without a window, for
+// a launcher that brings the player's copy. One "progress <0-1> <step>" line each time the step or the bar moves (the
 // shader pipelines need a window and are left out: they compile when first drawn). 0: the game files are ready.
+// Without a folder it sets up from the game files copied before, as the start screen does for a new version, and when
+// they're ready for this version already it only says so. With a folder, when the game files copied before are complete
+// it does the same: a launcher runs this again for every new release, and romfs is too big to copy each time (a fresh
+// copy: Set up game files on the start screen). to (--to): the place for the game files; those copied before move there.
 extern "C" int launcher_prepare(const char *root, const char *src, const char *to) {
     g_root = root;
     if (to && !choose_place(to)) { fprintf(stderr, "[prepare] the game files can't go in %s\n", to); return 1; }
+    bool moves = to && g_dest != g_root;
+    if (*src && check_copied_files(g_root).empty()) {
+        fprintf(stderr, "[prepare] the game files are copied already: not copying %s again\n", src);
+        src = "";
+    }
     g_src = src;
+    if (!*src) {
+        std::string why = check_copied_files(g_root);
+        if (!why.empty()) {
+            mark_prepared(g_root, false);
+            fprintf(stderr, "[prepare] %s: --prepare needs --game <folder with exefs and romfs>\n", why.c_str());
+            printf("Your game files aren't set up yet (%s). Choose the folder with exefs and romfs.\n", why.c_str());
+            fflush(stdout);
+            return 1;
+        }
+        if (!moves && check_game_files(g_root).empty() && !post_update_pending(APP_VERSION)) {
+            mark_prepared(g_root, true);
+            printf("progress 1 %s\n", trv("Game files ready.").c_str());
+            fflush(stdout);
+            return 0;
+        }
+    }
+    mark_prepared(g_root, false);
     g_busy = true;
     if (post_update_pending(APP_VERSION)) post_update_reset_shaders(APP_VERSION);  // (as a plain start does)
     pthread_t t;
@@ -3194,11 +3240,12 @@ extern "C" int launcher_prepare(const char *root, const char *src, const char *t
     pthread_mutex_lock(&g_lock);
     bool failed = g_job_failed;
     pthread_mutex_unlock(&g_lock);
-    bool ok = !failed && check_game_files(g_root).empty();
+    bool ready = !failed && check_game_files(g_root).empty();
+    mark_prepared(g_root, ready);
 #if defined(_WIN32) || defined(__linux__)
-    plat_exit_status = ok ? 0 : 1;
+    plat_exit_status = ready ? 0 : 1;
 #endif
-    return ok ? 0 : 1;
+    return ready ? 0 : 1;
 }
 
 // mode (runtime/main.c): 0 setup - the game files page alone, the game starts once they're ready; 1 configuration.

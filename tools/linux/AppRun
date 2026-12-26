@@ -5,6 +5,8 @@ HERE=$(dirname "$(readlink -f "$0")")
 
 if [ -n "${SAVAGEWIND_DATA_ROOT:-}" ]; then
     data_root=$SAVAGEWIND_DATA_ROOT
+elif [ -n "${RECOMPLAUNCHER_DATA:-}" ]; then  # (RecompLauncher's {data}: runtime/paths.h)
+    data_root=$RECOMPLAUNCHER_DATA
 elif [ -d "$PWD/extracted" ]; then
     data_root=$PWD
 elif [ -n "${XDG_DATA_HOME:-}" ] && [ "${XDG_DATA_HOME#/}" != "$XDG_DATA_HOME" ]; then

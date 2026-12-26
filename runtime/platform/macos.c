@@ -53,11 +53,18 @@ static bool prepare_asked(void) {
     return false;
 }
 
+// RecompLauncher's data folder for the game: the data root when it is set (runtime/paths.h)
+const char *plat_launcher_data(void) {
+    const char *d = getenv("RECOMPLAUNCHER_DATA");
+    return d && *d ? d : NULL;
+}
+
 static void log_to_file(void) {
     char dir[900];
     const char *env = getenv("SAVAGEWIND_DATA_ROOT"), *home = getenv("HOME");
     struct stat st;
     if (env && *env) snprintf(dir, sizeof dir, "%s", env);
+    else if (plat_launcher_data()) snprintf(dir, sizeof dir, "%s", plat_launcher_data());
     else if (stat("extracted", &st) == 0 && S_ISDIR(st.st_mode)) return;  // dev mode: wherever stderr goes already
     else snprintf(dir, sizeof dir, "%s/Library/Application Support/local.savagewind", home && *home ? home : "/tmp");
     for (char *c = dir + 1; *c; c++)

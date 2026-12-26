@@ -27,7 +27,9 @@ or `splash.png` in the data folder below replaces the start screen's art.
 Everything the app writes lives in `~/.local/share/savagewind` (`$XDG_DATA_HOME/savagewind`): game files (`extracted/`),
 saves, settings (`savagewind.ini`), shader caches, imported fonts, and logs. `savagewind.log` records the runtime;
 `savagewind-launcher.log` records errors that happen before the runtime can open its own log, such as a missing shared
-library or a runtime that was not transferred. `SAVAGEWIND_DATA_ROOT=<dir>` uses another folder. See
+library or a runtime that was not transferred. `SAVAGEWIND_DATA_ROOT=<dir>` uses another folder. Started by
+RecompLauncher, all of it goes in RecompLauncher's own data folder for the game instead (`recompdata` in the game's
+folder there, which RecompLauncher passes as `RECOMPLAUNCHER_DATA`). See
 [Moving the data folder](data-folder.md) for copying existing data and setting up a launch wrapper, including on Steam
 Deck.
 

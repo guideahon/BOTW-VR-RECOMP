@@ -1,56 +1,44 @@
 {
   "$schema": "https://recomplauncher.com/schema/recomplauncher.json",
   "format": 1,
-  "name": "Savage Wind",
-  "repo": "Revivedx/SavageWindRecomp",
-  "game": {
-    "kind": "folder",
-    "label": "Your own extracted copy of The Legend of Zelda: Breath of the Wild, version 1.9.0: the folder with exefs and romfs (and the DLC folders aoc1 and aoc2, if you have them).",
-    "check": { "file": "exefs/main" }
-  },
+  "name": "BOTW VR Recomp",
+  "repo": "guideahon/BOTW-VR-RECOMP",
+  "inputs": [
+    {
+      "id": "game",
+      "label": "Your own extracted copy of The Legend of Zelda: Breath of the Wild, version 1.9.0: the folder with exefs and romfs (and the DLC folders aoc1 and aoc2, if you have them).",
+      "formats": [{ "type": "folder" }],
+      "check": { "file": "exefs/main" }
+    }
+  ],
   "start": {
-    "program": ["savagewind.exe", "Savage_Wind-x86_64.AppImage", "Savage Wind.app", "Savage Wind.app/Contents/MacOS/savagewind"],
-    "args": ["--game"]
+    "program": ["savagewind.exe", "BOTW-VR.AppImage"],
+    "args": ["--game"],
+    "opens": "game"
   },
   "prepare": {
-    "program": ["savagewind.exe", "Savage_Wind-x86_64.AppImage", "Savage Wind.app", "Savage Wind.app/Contents/MacOS/savagewind"],
-    "args": ["--prepare", "--game", "{game}"],
+    "program": ["savagewind.exe", "BOTW-VR.AppImage"],
+    "args": ["--prepare", "--game={input:game}"],
     "label": "Copying your game files and building the game code",
-    "timeout": 7200
+    "done": ["{data}/game-files.txt"],
+    "keeps_copy": true
   },
   "config": [
     {
       "id": "main",
       "format": "ini",
-      "file": [
-        { "path": "{install}/savagewind.ini", "if": "{install}/savagewind.exe" },
-        { "path": "{local}/local.savagewind/savagewind.ini", "if": "{install}/Savage Wind.app" },
-        { "path": "{local}/savagewind/savagewind.ini" }
-      ]
+      "file": [{ "path": "{data}/savagewind.ini" }]
     }
   ],
   "saves": [
-    "{install}/save",
-    "{install}/save-profiles",
-    "{install}/save_profile.txt",
-    "{local}/local.savagewind/save",
-    "{local}/local.savagewind/save-profiles",
-    "{local}/local.savagewind/save_profile.txt",
-    "{local}/savagewind/save",
-    "{local}/savagewind/save-profiles",
-    "{local}/savagewind/save_profile.txt"
+    "{data}/save",
+    "{data}/save-profiles",
+    "{data}/save_profile.txt"
   ],
   "folders": {
-    "saves": [
-      { "path": "{install}/save", "if": "{install}/savagewind.exe" },
-      { "path": "{local}/local.savagewind/save", "if": "{install}/Savage Wind.app" },
-      { "path": "{local}/savagewind/save" }
-    ],
-    "logs": [
-      { "path": "{install}", "if": "{install}/savagewind.exe" },
-      { "path": "{local}/local.savagewind", "if": "{install}/Savage Wind.app" },
-      { "path": "{local}/savagewind" }
-    ]
+    "game": [{ "path": "{data}/extracted" }],
+    "saves": [{ "path": "{data}/save" }],
+    "logs": [{ "path": "{data}" }]
   },
   "settings": [
     {
@@ -173,5 +161,17 @@
   "actions": [
     { "id": "saves", "label": "Saves", "help": "Your save slots and save profiles.", "open": "saves" },
     { "id": "logs", "label": "Logs", "help": "savagewind.log, which goes with a bug report.", "open": "logs" }
-  ]
+  ],
+  "system": {
+    "windows": { "version": "10", "graphics": { "vulkan": "1.3" } },
+    "linux": { "glibc": "2.35", "graphics": { "vulkan": "1.3" } },
+    "minimum": {
+      "os": "Windows 10 or later or Linux on x86-64",
+      "cpu": "A 4-thread CPU with SSE4.2 (AVX2 runs faster)",
+      "gpu": "A GPU with Vulkan 1.3",
+      "ram": "8 GB of RAM (16 GB with integrated graphics)",
+      "storage": "About 20 GB of free disk space"
+    },
+    "notes": "A PC-VR headset with an OpenXR runtime: Quest 2/3/Pro through Virtual Desktop (VDXR or SteamVR), Quest Link or Air Link, SteamVR headsets, WMR; on Linux, the system's OpenXR runtime (WiVRn, Monado)."
+  }
 }
