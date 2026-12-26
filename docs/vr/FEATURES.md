@@ -156,7 +156,7 @@ Summary: 209 features; implemented 193, AI validated 185, human validated 4, fai
 | A08 | Easy swings profile | BVR | ✅ | ✅ | ⬜ | Options > VR > Easy swings |
 | A09 | Two-handed weapons held with both hands | BVR | ✅ | ✅ | ⬜ | Options > VR > Two-handed grip; a claymore out, left grip on the hilt: the blade points at the other hand |
 | A11 | Flurry rush by swinging: after a perfect dodge a swing starts it and gives each blow (test_vr_flurry.py) | BVR | ✅ | ✅ | ⬜ | Lock on, dodge a blow at the last moment: both hands vibrate; swing the weapon: Link rushes, and each swing is a blow (Y works too) |
-| A10 | Lighting fires, cutting ropes by motion (test_vr_swing_element.py: the Flameblade burns the grass, and the three elemental blades spend their charge, swung as in the game's attack; magic rods cast where the player looks; a torch and ropes not yet driven by a test) | BVR | ✅ | 🟡 | ⬜ | A torch to the grass; cut a rope; the Flameblade, Frostblade and Thunderblade swung: a slash lets the element out, the way back does not; a magic rod swung casts where you look |
+| A10 | Lighting fires, cutting ropes by motion (test_vr_swing_element.py: the Flameblade burns the grass, and the three elemental blades spend their charge, swung as in the game's attack; magic rods cast where the player looks; test_vr_torch.py: a torch lit in a fire by the hand burns the grass; ropes not yet driven by a test) | BVR | ✅ | 🟡 | ⬜ | A torch to the grass; cut a rope; the Flameblade, Frostblade and Thunderblade swung: a slash lets the element out, the way back does not; a magic rod swung casts where you look |
 
 ## R. Bow
 

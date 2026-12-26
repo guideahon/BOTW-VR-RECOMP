@@ -9,7 +9,7 @@ was done day by day: [DEVLOG.md](DEVLOG.md). The upstreams and what is pending f
 
 **Numbers:** 209 features; 193 implemented, 185 validated by the automated tests (fake_xr, the hand simulator), 4
 validated in the headset, 1 failing in the headset (O18, Multiview). The regression suite
-(`tools/vr/regress.py`, [TESTING.md](TESTING.md)) has 74 cases (27 for 2026.12.10.2); all 74 pass (2026-12-26: 72 in the whole run, `bow-multishot` and `mod-code` run again once the bow test was mended).
+(`tools/vr/regress.py`, [TESTING.md](TESTING.md)) has 75 cases (27 for 2026.12.10.2); all 75 pass (2026-12-26: 72 of 74 in the whole run, `torch-fire` added after it, `bow-multishot` and `mod-code` run again once the bow test was mended).
 
 ## Where the code is
 
@@ -120,7 +120,7 @@ What is not built yet, by size. A row with an ID is in [FEATURES.md](FEATURES.md
 | O17 | ~~Synchronous stereo~~ | not needed: Multiview, the default, is one game frame a pair |
 | V15 | Depth for reprojection (on by default) | each eye's depth now in Stereo and Multiview (`test_vr_depth.py`, 2026-12-12); on by default needs a runtime that keeps the GPU (Virtual Desktop lost it): a headset test with SteamVR or Meta Link |
 | O07 | ~~Foveated rendering~~: **done 2026-12-12** (Options > VR, off by default) | left: a GPU-bound headset's verdict (Steam Frame: Turnip has the attachment rate on Adreno 7xx), whether Medium should be on by default there |
-| - | Automated checks for the rows with no AI check yet: A10 (a torch, ropes; the elemental blades are `swing-element`, the magic rods `swing-rod`), S01 (DLC), S13 (amiibo), S16 (Discord). Done since: B07, R05, I01-I03, I05, H09 and I07's talks (`talk`, 2026-12-18), E05 (`events`, 2026-12-18) | fake_xr scenarios like the regression cases: cook at a pot, buy at a shop, light grass with a torch |
+| - | Automated checks for the rows with no AI check yet: A10 (ropes: the map has 37, mooring rafts and hanging lamps; none seen at the seven places looked at in the 100% save, 2026-12-26, so another save or place is needed; the torch is `torch-fire`, the elemental blades are `swing-element`, the magic rods `swing-rod`), S01 (DLC), S13 (amiibo), S16 (Discord). Done since: B07, R05, I01-I03, I05, H09 and I07's talks (`talk`, 2026-12-18), E05 (`events`, 2026-12-18) | fake_xr scenarios like the regression cases: cook at a pot, buy at a shop |
 
 ### Large (game code to find: reverse engineering)
 

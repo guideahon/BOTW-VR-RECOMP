@@ -20,6 +20,9 @@ engineering: [re-notes.md](re-notes.md); the state of every feature: [FEATURES.m
   turned to the view, up and down as well (new site `magic_aim`: the game code is generated again).
   `SAVAGEWIND_VR_SWING_ROD=0`: a swing only hits. Case `swing-rod` (Fire Rod and Meteor Rod, the head 40 degrees aside);
   the other four rods pass too, run once. Not seen in a headset.
+- **A torch works by hand, now with a test** (`torch-fire`; the game did not change): its tip held in the fire under a
+  stable's pot lights it, it stays lit through a teleport, and swung in tall grass it burns it (32 to 41 % of the grass
+  ahead black, under 1 % before). `--off`, never near the fire, fails.
 - **The bow test looked at the wrong draw** (`bow-multishot` and `mod-code` failed in the whole run: the arc missing). Its
   hands follow a script by the clock, one round every 40 s; one had gone by before the game was ready and left the bow out,
   so the next round's gesture put it away. The arc was drawn (1500 pixels in the round before). The test now takes a round

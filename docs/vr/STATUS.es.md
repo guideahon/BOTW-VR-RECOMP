@@ -9,7 +9,7 @@ día: [DEVLOG.es.md](DEVLOG.es.md). Los upstreams y lo pendiente de ellos: [UPST
 
 **Números:** 209 features; 193 implementadas, 185 validadas por los tests automáticos (fake_xr, el simulador de
 manos), 4 validadas en el visor, 1 fallando en el visor (O18, Multiview). La suite de regresión
-(`tools/vr/regress.py`, [TESTING.es.md](TESTING.es.md)) tiene 74 casos (27 para 2026.12.10.2); pasan los 74 (2026-12-26: 72 en la corrida entera, `bow-multishot` y `mod-code` corridos de nuevo tras arreglar la prueba del arco).
+(`tools/vr/regress.py`, [TESTING.es.md](TESTING.es.md)) tiene 75 casos (27 para 2026.12.10.2); pasan los 75 (2026-12-26: 72 de 74 en la corrida entera, `torch-fire` agregado después, `bow-multishot` y `mod-code` corridos de nuevo tras arreglar la prueba del arco).
 
 ## Dónde está el código
 
@@ -124,7 +124,7 @@ también en [BETTERVR-GAP.es.md](BETTERVR-GAP.es.md).
 | O17 | ~~Estéreo sincrónico~~ | ya no hace falta: Multiview, el modo por defecto, es un cuadro del juego por par |
 | V15 | Profundidad para reproyección (encendida por defecto) | la profundidad de cada ojo ya va en Estéreo y Multiview (`test_vr_depth.py`, 2026-12-12); encenderla por defecto necesita un runtime que no pierda la GPU (Virtual Desktop la perdía): probar en el visor con SteamVR o Meta Link |
 | O07 | ~~Renderizado foveado~~: **hecho 2026-12-12** (Opciones > VR, apagado por defecto) | falta: el veredicto en un visor limitado por GPU (Steam Frame: Turnip tiene la tasa por adjunto en Adreno 7xx), si Medio debería venir encendido ahí |
-| - | Pruebas automáticas para las filas sin control de IA: A10 (una antorcha, sogas; las espadas elementales son `swing-element`, las varas mágicas `swing-rod`), S01 (DLC), S13 (amiibo), S16 (Discord). Hechas desde entonces: B07, R05, I01-I03, I05, H09 y las charlas de I07 (`talk`, 2026-12-18), E05 (`events`, 2026-12-18) | escenarios de fake_xr como los casos de regresión: cocinar en una olla, comprar en una tienda, prender pasto con una antorcha |
+| - | Pruebas automáticas para las filas sin control de IA: A10 (sogas: el mapa tiene 37, amarran balsas y cuelgan lámparas; no se vio ninguna en los siete lugares mirados con la partida al 100%, 2026-12-26, así que hace falta otra partida u otro lugar; la antorcha es `torch-fire`, las espadas elementales son `swing-element`, las varas mágicas `swing-rod`), S01 (DLC), S13 (amiibo), S16 (Discord). Hechas desde entonces: B07, R05, I01-I03, I05, H09 y las charlas de I07 (`talk`, 2026-12-18), E05 (`events`, 2026-12-18) | escenarios de fake_xr como los casos de regresión: cocinar en una olla, comprar en una tienda |
 
 ### Grande (código del juego por encontrar: ingeniería inversa)
 
