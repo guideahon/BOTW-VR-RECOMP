@@ -20,6 +20,10 @@ engineering: [re-notes.md](re-notes.md); the state of every feature: [FEATURES.m
   turned to the view, up and down as well (new site `magic_aim`: the game code is generated again).
   `SAVAGEWIND_VR_SWING_ROD=0`: a swing only hits. Case `swing-rod` (Fire Rod and Meteor Rod, the head 40 degrees aside);
   the other four rods pass too, run once. Not seen in a headset.
+- **The bow test looked at the wrong draw** (`bow-multishot` and `mod-code` failed in the whole run: the arc missing). Its
+  hands follow a script by the clock, one round every 40 s; one had gone by before the game was ready and left the bow out,
+  so the next round's gesture put it away. The arc was drawn (1500 pixels in the round before). The test now takes a round
+  with the bow out. The game did not change.
 - **The right stick could not aim the scope or the Camera rune.** Pushed up it was the jump (X), which put the scope away;
   sideways it was snap turning's. While either is up on the virtual screen the stick is its aim, and neither a jump nor a
   step of turning comes after it until the stick has come back.

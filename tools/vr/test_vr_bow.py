@@ -21,6 +21,7 @@ import test_vr_game as T  # noqa: E402
 
 GL = '/user/hand/left/input/squeeze/value'
 TR = '/user/hand/right/input/trigger/value'
+BOW = 2   # (vr_skel.c VR_SKEL_BOW)
 
 
 def script():
@@ -43,6 +44,20 @@ def script():
     return s
 
 
+def bow_round(game, now):
+    """Waits until 6.5 s into a round of the script() that has the bow out; its start. The same gesture puts a bow that is
+    out away: a round that went by before the game was ready left it out, and the next one, the one looked at, had none
+    (its arc was missing, 2026-12-26)."""
+    base = (now() // 40 + 1) * 40
+    for _ in range(3):
+        while now() < base + 6.5:
+            time.sleep(0.1)
+        if int(game.cmd('vr', ok=False, timeout=60).get('held_left') or 0) == BOW:
+            return base
+        base += 40
+    sys.exit('FAIL: the bow never came out over the shoulder')
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--save', required=True)
@@ -59,9 +74,9 @@ def main():
     game, proc, log = re_run.boot(a.save, a.out, env, script())
     try:
         now = lambda: game.cmd('vr', ok=False, timeout=60).get('frames', 0) / 90.0  # noqa: E731
-        base = (now() // 40 + 1) * 40   # the next round of the script
-        while now() < base + 6.5:
-            time.sleep(0.1)
+        base = bow_round(game, now)
+        aimed0, side0 = (game.cmd('vr', ok=False).get(n, 0) for n in ('arrows_aimed', 'side_arrows_aimed'))
+        arc0 = game.cmd('vr', ok=False).get('arc_frames', 0)
         t_before = time.time()      # the bow out, no arrow yet
         while now() < base + 8.5:
             time.sleep(0.1)
@@ -74,14 +89,14 @@ def main():
         while now() < base + 11.8:
             time.sleep(0.1)
         t_end = time.time()
-        arc_frames = game.cmd('vr', ok=False).get('arc_frames', 0)
+        arc_frames = game.cmd('vr', ok=False).get('arc_frames', 0) - arc0
         while now() < base + 12.6:
             time.sleep(0.1)
         t_shot = time.time()   # the trigger let go at 12: the arc gone
         while now() < base + 14:
             time.sleep(0.1)
         st = game.cmd('vr', ok=False)
-        aimed, side = st.get('arrows_aimed', 0), st.get('side_arrows_aimed', 0)
+        aimed, side = st.get('arrows_aimed', 0) - aimed0, st.get('side_arrows_aimed', 0) - side0
         t_after = time.time()
     finally:
         perf_routes.stop_game(game, proc, log)

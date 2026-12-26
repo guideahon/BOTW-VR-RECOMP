@@ -22,6 +22,10 @@ probar con el visor puesto, en [CHECKLIST.es.md](CHECKLIST.es.md); el estado de 
   El hechizo, también el del botón, se gira hacia la vista, arriba y abajo incluidos (sitio nuevo `magic_aim`: hay que
   regenerar el código del juego). `SAVAGEWIND_VR_SWING_ROD=0`: el gesto solo golpea. Caso `swing-rod` (vara de fuego y vara
   meteoro, la cabeza 40 grados al costado); las otras cuatro varas también pasan, corridas una vez. Sin ver en un visor.
+- **La prueba del arco miraba el tiro equivocado** (`bow-multishot` y `mod-code` fallaron en la corrida entera: faltaba el
+  arco de puntería). Sus manos siguen un guion por reloj, una vuelta cada 40 s; una ya había pasado antes de que el juego
+  estuviera listo y dejó el arco en la mano, así que el gesto de la vuelta siguiente lo guardó. La puntería se dibujaba (1500
+  píxeles en la vuelta anterior). Ahora la prueba toma una vuelta con el arco en la mano. El juego no cambió.
 - **El stick derecho no podía apuntar la mira ni la runa Cámara.** Hacia arriba era el salto (X), que cierra la mira; hacia
   los lados era el giro por pasos. Mientras una está abierta en la pantalla virtual el stick la apunta, y al cerrarla no hay
   salto ni paso de giro hasta que el stick vuelve al centro.

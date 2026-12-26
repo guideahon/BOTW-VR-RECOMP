@@ -9,7 +9,7 @@ día: [DEVLOG.es.md](DEVLOG.es.md). Los upstreams y lo pendiente de ellos: [UPST
 
 **Números:** 209 features; 193 implementadas, 185 validadas por los tests automáticos (fake_xr, el simulador de
 manos), 4 validadas en el visor, 1 fallando en el visor (O18, Multiview). La suite de regresión
-(`tools/vr/regress.py`, [TESTING.es.md](TESTING.es.md)) tiene 74 casos (27 para 2026.12.10.2); la suite entera 69 de 69 (2026-12-26, antes de los cinco más nuevos, que pasan por separado).
+(`tools/vr/regress.py`, [TESTING.es.md](TESTING.es.md)) tiene 74 casos (27 para 2026.12.10.2); pasan los 74 (2026-12-26: 72 en la corrida entera, `bow-multishot` y `mod-code` corridos de nuevo tras arreglar la prueba del arco).
 
 ## Dónde está el código
 
