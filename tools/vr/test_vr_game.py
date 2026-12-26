@@ -235,6 +235,11 @@ PHASE_S = 12.0
 
 
 def camera(game):
+    """The view drawn for the headset: x y z, yaw pitch. (`camera` read it from TAA's view, and gives the game's own orbit
+    camera since VR draws with SMAA by default: five tests failed unseen, 2026-12-26.)"""
+    v = game.cmd('vr', ok=False)
+    if 'drawn_yaw' in v:
+        return {k: v['drawn_' + k] for k in ('x', 'y', 'z', 'yaw', 'pitch')}
     d = game.cmd('camera', ok=False)
     return d if 'yaw' in d else None
 

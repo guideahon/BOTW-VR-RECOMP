@@ -9,6 +9,21 @@ probar con el visor puesto, en [CHECKLIST.es.md](CHECKLIST.es.md); el estado de 
 
 ## 2026-12-26 (las espadas elementales y las varas mágicas hacen su magia con el gesto; la mira y la runa Cámara se abren hacia donde mirás y se apuntan; escala de render sobre 100% en Multiview; capturas 15 veces más rápidas)
 
+- **El gesto de soltar no soltaba nada desde el 2026-12-10** (también en la versión publicada 2026.12.10.2): Savage Wind 0.7.2
+  pasó el soltar del menú rápido de Y a X, con Y para ordenar, y el gesto seguía apretando Y. Ahora aprieta X, y la
+  compilación falla si los dos se vuelven a separar. Lo encontró un test que no estaba en ninguna suite: caso `drop`.
+- **En Multiview un fuego casi no iluminaba el piso a su alrededor, y lo iluminado cambiaba al inclinar la cabeza**: cabeza
+  abajo, el interior de la olla de encima. La iluminación calcula el lugar de cada píxel con su profundidad y el centro de la
+  vista, que la función del juego que arma esas constantes (main+0x1238e6c) leía de su propia proyección: 0, cuando el campo
+  de los ojos está descentrado. Cada punto quedaba corrido 0,4 m a 3 m en fake_xr. Las dos lecturas ahora dan el centro del
+  campo (sitios `view_offset_ctx` y `view_offset_scene`: hay que regenerar el código del juego). Piso junto al fuego, rojo
+  menos azul: 49 -> 139 derecho; interior de la olla cabeza abajo: 160 -> 12. Reemplaza el arreglo del 2026-11-27, que
+  corregía el bloque al enlazarlo y solo en Estéreo (`SAVAGEWIND_VR_RAY_FIX`, eliminada). `SAVAGEWIND_VR_LIGHT_OFFSET=0`: como
+  antes. Casos `fire-ground` y `fire-ground-stereo`. Sin ver en un visor.
+- **Las llamas quedan verticales en el mundo con la cabeza inclinada 45 grados**: el arreglo de partículas de BetterVR 1.0.3 no
+  hace falta para el fuego. La niebla lejana no se revisó.
+- **Tests desactualizados**: 21 tests de VR no estaban en ninguna suite y 11 fallaban.
+  Diez estaban desactualizados; `drop` había encontrado una falla real. Ahora son casos.
 - **Los menús rápidos se abren sobre el mundo en 3D**, como BetterVR 1.0.3 (implementación propia). El juego no dibuja la
   escena con uno abierto, solo una copia plana y borrosa de la ventana, que hasta ahora iba a la pantalla virtual. Los ojos
   conservan sus últimas imágenes del mundo, nítidas, con profundidad y quietas en su lugar al girar la cabeza, y el menú solo

@@ -13,8 +13,8 @@ import sys
 import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import re_run  # noqa: E402
-import perf_routes  # noqa: E402
+import handsim  # noqa: E402
+import test_vr_game as T  # noqa: E402
 
 
 def main():
@@ -22,13 +22,8 @@ def main():
     ap.add_argument('--save', required=True)
     ap.add_argument('--out', default='build/vr/roomscale')
     a = ap.parse_args()
-    # one step right at T (roomscale on), back at T + 20 s, and a step right again at T + 30 s (roomscale turned off
-    # before); T well after the game is up
-    T = 160
-    script = ['0 head 0 1.7 0 0 0 0', '%d head 0 1.7 0 0 0 0' % T, '%.1f head 0.5 1.7 0 0 0 0' % (T + 0.5),
-              '%d head 0.5 1.7 0 0 0 0' % (T + 20), '%.1f head 0 1.7 0 0 0 0' % (T + 20.5),
-              '%d head 0 1.7 0 0 0 0' % (T + 30), '%.1f head 0.5 1.7 0 0 0 0' % (T + 30.5)]
-    game, proc, log = re_run.boot(a.save, a.out, {'FAKE_XR_CAPTURE_EVERY': '0'}, script)
+    sim = handsim.Sim(a.save, a.out, {})   # (live: the headset's clock runs faster than the real one here)
+    game = sim.game
     ok = True
 
     def check(cond, what):
@@ -36,20 +31,21 @@ def main():
         ok &= bool(cond)
         print(('  ok   ' if cond else '  FAIL ') + what)
 
-    def at(t):
-        while game.cmd('vr', ok=False).get('frames', 0) / 90.0 < t:
-            time.sleep(0.05)
-        p, c = game.cmd('pos', ok=False), game.cmd('camera', ok=False)
+    def at(wait):
+        time.sleep(wait)
+        p, c = game.cmd('pos', ok=False), T.camera(game)
         return (p['x'], p['z']), (c['x'], c['z'])
 
     def dist(u, v):
         return math.hypot(u[0] - v[0], u[1] - v[1])
 
     try:
-        link0, eye0 = at(T - 1)
+        sim.run('head 0 1.7 0 0 0 0')
+        link0, eye0 = at(3)
         f0 = game.cmd('vr', ok=False).get('roomscale_frames', 0)
-        link1, eye1 = at(T + 1)          # right after the step: the eye moved, Link not yet much
-        link2, eye2 = at(T + 6)          # settled
+        sim.run('head 0.5 1.7 0 0 0 0')
+        link1, eye1 = at(0)          # right after the step: the eye moved, Link not yet much
+        link2, eye2 = at(5)          # settled
         f1 = game.cmd('vr', ok=False).get('roomscale_frames', 0)
         print('Link moved {:.2f} m, the eye {:.2f} m (then {:.2f} m more while he caught up); eye to Link at the end '
               '{:.2f} m; roomscale on {} cameras'.format(dist(link0, link2), dist(eye0, eye1), dist(eye1, eye2),
@@ -58,13 +54,16 @@ def main():
         check(dist(eye1, eye2) < 0.15, 'the eye stayed where the head put it while he walked')
         check(dist(eye2, link2) < 0.25, 'the eye ended above Link again (its 0.18 m ahead of his centre)')
         check(f1 > f0, 'roomscale walked him')
+        sim.run('head 0 1.7 0 0 0 0')
+        time.sleep(4)
         game.cmd('set', 'vr_roomscale', '1', ok=False)
-        link3, eye3 = at(T + 29)
-        link4, eye4 = at(T + 34)
+        link3, eye3 = at(1)
+        sim.run('head 0.5 1.7 0 0 0 0')
+        link4, eye4 = at(4)
         print('roomscale off: Link moved {:.2f} m, the eye {:.2f} m'.format(dist(link3, link4), dist(eye3, eye4)))
         check(dist(link3, link4) < 0.1 and dist(eye3, eye4) > 0.35, 'roomscale off: the eye moves alone')
     finally:
-        perf_routes.stop_game(game, proc, log)
+        sim.stop()
     print('PASS' if ok else 'FAIL')
     sys.exit(0 if ok else 1)
 

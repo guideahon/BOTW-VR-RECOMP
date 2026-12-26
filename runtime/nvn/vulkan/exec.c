@@ -7799,11 +7799,6 @@ static bool fxaa_patch(uint64_t addr, uint64_t size, VkDescriptorBufferInfo *out
     return true;
 }
 
-#ifdef SW_VR
-static uint64_t vr_rays_fixed;   // (cbuf_info: the lights' view rays given the eye's centre; the `vr` command)
-uint64_t vk_vr_rays_fixed(void) { return vr_rays_fixed; }
-#endif
-
 // Ahead of a draw's preparation (cpuopts bit 64): the copy-table slot of every constant buffer the stage reads, asked for
 // at once. Each was read cold, one after the other, when its buffer's turn came (guest_copy: 0.36 ms a frame of the
 // queue thread, almost all of it on that first read), and the ranges are known as soon as the draw is: the stage's
@@ -7971,37 +7966,6 @@ bool vk_exec_cbuf_vr(int stage, ShaderInfo *si, int k, Range r, uint64_t size, V
             mvc[ms].mask = mask, mvc[ms].chunk = active, mvc[ms].d = dd;
             if (!hud_src) gcopy_last_mask = mask, cbuf_vr_masked = true;   // (opt set_reuse: exec_desc.c cbuf_info)
             { *out = dd; return true; }
-        }
-    }
-    {   // Stereo: the local lights' view ray (2026-11-27: "the light lights things from the left in one eye and from the
-        // right in the other"). The lights (a torch's, a lamp's: vertex shader 72cb759a00 on 1.9.0, one draw a light)
-        // make each pixel's view ray from the camera's field: cb3 +0xd0 (tan x, -tan y, centre x, centre y), the ray
-        // ndc * tan - centre. The game leaves the centre 0 - its projections are centred - but each eye's is off-centre
-        // (vr_camera.c), so the light was worked out for the wrong place on the screen: shifted one way in the left eye
-        // and the other in the right (Kakariko at night: the torch's light on the rock to its right in one eye, on the
-        // wall to its left in the other; with symmetric fields both eyes 0.03% apart). The block, told by content (the
-        // eye's own half-size there, the centre 0), gets the eye's centre. SAVAGEWIND_VR_RAY_FIX=0: as the game has it;
-        // SAVAGEWIND_VR_RAY_SIGN="<x> <y>": the signs (a check: "1 1" put the light
-        // further off, 5.2% between the eyes; "-1 1" matched the eyes but not the symmetric picture)
-        static int on = -1;
-        static float sx = -1, sy = -1;   // (the ray's centre is minus the field's: measured, against symmetric fields)
-        if (on < 0) {
-            const char *e = getenv("SAVAGEWIND_VR_RAY_FIX"), *g = getenv("SAVAGEWIND_VR_RAY_SIGN");
-            on = !(e && *e == '0');
-            if (g) sscanf(g, "%f %f", &sx, &sy);
-        }
-        extern bool vr_eye_field(float *, float *, float *, float *);
-        float cx, cy, tx, ty;
-        if (on && stage == 0 && k == 3 && size >= 0xe0 && size <= 0x1000 && vr_eye_field(&cx, &cy, &tx, &ty) &&
-            (cx != 0 || cy != 0)) {
-            const float *g = (const float *)(uintptr_t)r.addr;
-            if (fabsf(g[52] - tx) < 1e-3f * tx && fabsf(g[53] + ty) < 1e-3f * ty && g[54] == 0 && g[55] == 0) {
-                float tmp[0x1000 / 4];
-                memcpy(tmp, g, size);
-                tmp[54] = sx * cx, tmp[55] = sy * cy;
-                vr_rays_fixed++;
-                { *out = ubo_span(vk_transient_copy(tmp, size, 256), size); return true; }
-            }
         }
     }
     if (sync_right && sync_cam_buf(r.addr, size)) {   // (synchronous stereo's right pass: the right eye's camera in the

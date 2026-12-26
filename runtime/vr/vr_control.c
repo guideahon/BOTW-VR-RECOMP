@@ -125,7 +125,6 @@ static void cmd_vr(int argc, char **argv, ControlReply *r) {
     control_field_int(r, "stereo_pairs", (int64_t)vr_stereo_pairs());
     { extern uint64_t vr_pair_hands_kept(void); control_field_int(r, "pair_hands_kept", (int64_t)vr_pair_hands_kept()); }
     { extern uint64_t vr_blended_cameras(void); control_field_int(r, "blended_cameras", (int64_t)vr_blended_cameras()); }
-    { extern uint64_t vk_vr_rays_fixed(void); control_field_int(r, "rays_fixed", (int64_t)vk_vr_rays_fixed()); }
     { extern uint64_t vr_pair_poses_kept(void); control_field_int(r, "pair_poses_kept", (int64_t)vr_pair_poses_kept()); }
     { extern uint64_t vr_body_other_left(void); control_field_int(r, "body_other_left", (int64_t)vr_body_other_left()); }
     control_field_int(r, "pair_anchors", (int64_t)vr_pair_anchors());
@@ -186,6 +185,12 @@ static void cmd_vr(int argc, char **argv, ControlReply *r) {
     control_field_int(r, "swing_hits", (int64_t)vr_swing_hits());
     { extern uint64_t vr_kept_turns(void); control_field_int(r, "kept_turns", (int64_t)vr_kept_turns()); }
     { extern float vr_view_yaw(void); control_field_num(r, "view_yaw", vr_view_yaw() * 57.29578f); }
+    {
+        extern bool vr_drawn_view(double o[5]);
+        static const char *const name[5] = {"drawn_x", "drawn_y", "drawn_z", "drawn_yaw", "drawn_pitch"};
+        double o[5];
+        if (vr_drawn_view(o)) for (int i = 0; i < 5; i++) control_field_num(r, name[i], o[i]);
+    }
     { extern uint32_t vr_swings_ignored(void); control_field_int(r, "swings_ignored", (int64_t)vr_swings_ignored()); }
     { extern uint32_t vr_swing_attacks(void); control_field_int(r, "swing_attacks", (int64_t)vr_swing_attacks()); }
     { extern uint32_t vr_flurry_swings(void); control_field_int(r, "flurry_swings", (int64_t)vr_flurry_swings()); }

@@ -22,7 +22,7 @@ REAL = 1.20
 def eye_above_feet(game):
     vals = []
     for _ in range(5):
-        cam = game.cmd('camera', ok=False)
+        cam = T.camera(game) or {}
         pos = game.cmd('pos', ok=False)
         if 'y' in pos and 'eye.y' in cam:
             vals.append(cam['eye.y'] - pos['y'])
@@ -54,7 +54,7 @@ def main():
 
     try:
         T.ready(targs, game, proc)
-        print('    camera reply:', game.cmd('camera', ok=False))
+        print('    camera reply:', T.camera(game))
         seated = eye_above_feet(game)
         s_used = T.vr_state(game).get('eye_height')
         print(game.cmd('set', 'vr_play_position', '1', ok=False))

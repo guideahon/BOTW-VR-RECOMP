@@ -180,10 +180,10 @@ int main(void) {
     CHECK(b == 0);                         // no grab at the waist, nothing before the hold
     b = run(&d, in, 0.4, 0.8);
     CHECK(b & BIT(VRB_RIGHT));             // the weapons' quick menu (right hand)
-    CHECK(!(b & BIT(VRB_Y)));
+    CHECK(!(b & BIT(VR_G_DROP_BUTTON)));
     b = run(&d, in, 0.8, 1.6);
     CHECK(b & BIT(VRB_RIGHT));
-    CHECK(b & BIT(VRB_Y));                 // the selector's drop
+    CHECK(b & BIT(VR_G_DROP_BUTTON));                 // the selector's drop
     b = run(&d, in, 1.95, 2.5);
     CHECK(b == 0);                         // done: the menu let go, once a press though the grip stays down
     CHECK_EQ_INT(d.held, VR_HELD_NONE);
@@ -194,7 +194,7 @@ int main(void) {
     in.grip[0] = true;
     b = run(&d, in, 2.7, 4.3);
     CHECK(b & BIT(VRB_LEFT));
-    CHECK(b & BIT(VRB_Y));
+    CHECK(b & BIT(VR_G_DROP_BUTTON));
     CHECK(!(b & BIT(VRB_A)));
     in.grip[0] = false;
     run(&d, in, 4.3, 4.8);                 // (the drop ends at 1.4 s, the grip let go or not)
@@ -217,7 +217,7 @@ int main(void) {
     CHECK(b & BIT(VRB_RIGHT));
     CHECK(!(b & BIT(VRB_LEFT)));
     b = run(&db, in, 0.8, 1.6);
-    CHECK(b & BIT(VRB_Y));
+    CHECK(b & BIT(VR_G_DROP_BUTTON));
     CHECK(!(b & BIT(VRB_LEFT)));
     in.grip[0] = false;
     run(&db, in, 1.6, 2.1);
@@ -226,7 +226,7 @@ int main(void) {
     in.hand_held[0] = VR_HAND_EMPTY;
     in.grip[0] = true;
     b = run(&db, in, 2.1, 3.9);
-    CHECK(!(b & (BIT(VRB_LEFT) | BIT(VRB_RIGHT) | BIT(VRB_Y))));
+    CHECK(!(b & (BIT(VRB_LEFT) | BIT(VRB_RIGHT) | BIT(VR_G_DROP_BUTTON))));
 
     VR_TEST("drop: the Sheikah Slate is not droppable");
     vr_gesture_state dr = {0};
@@ -235,7 +235,7 @@ int main(void) {
     in.hand[0] = RWAIST;
     in.grip[0] = true;
     b = run(&dr, in, 0, 2.0);
-    CHECK(!(b & (BIT(VRB_LEFT) | BIT(VRB_RIGHT) | BIT(VRB_Y) | BIT(VRB_A))));
+    CHECK(!(b & (BIT(VRB_LEFT) | BIT(VRB_RIGHT) | BIT(VR_G_DROP_BUTTON) | BIT(VRB_A))));
     CHECK_EQ_INT(dr.held, VR_HELD_RUNE);
 
     VR_TEST("drop: disabled option leaves the quick selector closed");
@@ -246,7 +246,7 @@ int main(void) {
     in.hand_held[1] = VR_HAND_MELEE;
     in.grip[1] = true;
     b = run(&off, in, 0, 2.0);
-    CHECK(!(b & (BIT(VRB_LEFT) | BIT(VRB_RIGHT) | BIT(VRB_Y) | BIT(VRB_A))));
+    CHECK(!(b & (BIT(VRB_LEFT) | BIT(VRB_RIGHT) | BIT(VR_G_DROP_BUTTON) | BIT(VRB_A))));
 
     VR_TEST("a grip that takes hold of the weapon with both hands does not grab");
     vr_gesture_state n = {0};

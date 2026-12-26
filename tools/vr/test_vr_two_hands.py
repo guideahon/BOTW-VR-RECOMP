@@ -10,6 +10,7 @@ hand within a few degrees after it moved, and a grip far from the sword does not
 import argparse
 import os
 import re
+import subprocess
 import sys
 import time
 
@@ -73,8 +74,12 @@ def main():
     ap.add_argument('--save', required=True)
     ap.add_argument('--out', default='build/vr/two_hands')
     a = ap.parse_args()
+    # (a weapon of the kind in hand: the 100% save's own is the Master Sword, which cannot be dropped and is one-handed)
+    save = os.path.abspath(a.out) + '_save'
+    subprocess.run([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'save_equip.py'), a.save, save,
+                    'Weapon_Lsword_001'], check=True)
     # 1. where the sword's line is: the trace's blade direction (game space) with the left hand at a known place
-    text, _ = run(a.save, a.out + '_look', None, [('look', 10)])
+    text, _ = run(save, a.out + '_look', None, [('look', 10)])
     held = re.findall(r'right hand holds (Weapon_\S+) \(1\)', text)
     lines = re.findall(r'blade (\S+) (\S+) (\S+) from (\S+) (\S+) (\S+) \(tracking\)', text)
     if not held or not lines:
@@ -87,7 +92,7 @@ def main():
     # 2. the left hand 0.4 m along the line, on the side ahead of the player (the one it can reach)
     cands = [(ox + 0.4 * sg * bx, oy + 0.4 * sg * by, oz + 0.4 * sg * bz) for sg in (1, -1)]
     on = min(cands, key=lambda c: c[2])
-    text, marks = run(a.save, a.out, on, [('far', 9.8), ('took', 12.5), ('moved', 15.2)])
+    text, marks = run(save, a.out, on, [('far', 9.8), ('took', 12.5), ('moved', 15.2)])
     far, took, moved = marks['far'], marks['took'], marks['moved']
     ang = [float(x) for x in re.findall(r'model blade (\S+) deg from the other hand', text[took[0]:moved[0]])]
     print('left at {:.2f} {:.2f} {:.2f} | a grip far from it held: {} | took hold: {} | turned on {} weapon updates | '

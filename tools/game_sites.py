@@ -203,6 +203,10 @@ SITES = [
     # perspective projections' matrix (tools/patches.py _persp_matrix): the load of tan(fovy / 2) and the aspect ratio
     Site('persp_matrix', 'code', 'bd409800 1e2c1003 52b7f008 2d558801 1e202800 2d569404', 3),
     Site('persp_matrix_offset', 'code', 'bd409800 1e2c1003 52b7f008 2d558801 1e202800 2d569404', 5),
+    # the lighting passes' view constants (tools/patches.py _view_offset): the loads of the world projection's offset
+    Site('view_offset_ctx', 'code', 'f94033e8 bd40bfe1 1e210800 2d568d02 f9400e88 1e232863 91018108 1e222842', 3),
+    Site('view_offset_scene', 'code', '1e290900 1e214101 910023e3 aa1403e0 52800082 52800024 52800025 2d0107e0 '
+         '2d568d02 1e232863 1e222842', 8),
     # frustum projections' matrix (tools/patches.py _frustum_matrix): its four loads of left / right and top / bottom
     Site('frustum_lr0', 'code', '2d550001 52b7f008 bd409802 b900043f 1e213800 1e2e1001 1e222842 1e201820', 0),
     Site('frustum_lr1', 'code', '2d550001 52b7f008 bd409802 b900043f 1e213800 1e2e1001 1e222842 1e201820', 10),
@@ -1301,6 +1305,8 @@ KNOWN = {
         'fx_shader_step': 0x7000050b88,
         'persp_matrix': 0x7000eb4a50,
         'persp_matrix_offset': 0x7000eb4a58,
+        'view_offset_ctx': 0x700123901c,
+        'view_offset_scene': 0x70012392e0,
         'persp_unproject_y': 0x7000eb4b28,
         'proj_update': 0x7000eb4474,
         'frustum_lr0': 0x7000eb4f24,

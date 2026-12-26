@@ -1288,6 +1288,19 @@ float vr_climb_eye(void) { return c.climb_eye; }
 // last camera - first person only
 uint64_t vr_kept_turns(void) { return c.kept_turns; }
 float vr_view_yaw(void) { return c.view_yaw; }
+// (the `vr` command) the camera last given to the game for the headset (stereo: the last eye's): x y z, yaw and pitch in
+// degrees as `camera` has them. `camera` itself reads the game's own orbit camera without TAA, which VR draws without
+bool vr_drawn_view(double o[5]) {
+    if (!c.out_ok) return false;
+    double d[3] = {c.out[3] - c.out[0], c.out[4] - c.out[1], c.out[5] - c.out[2]};
+    double len = sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]);
+    if (len < 1e-6) return false;
+    for (int i = 0; i < 3; i++) o[i] = c.out[i];
+    double up = d[1] / len;
+    o[3] = atan2(d[0], d[2]) * 57.29577951308232;
+    o[4] = asin(up < -1 ? -1 : up > 1 ? 1 : up) * 57.29577951308232;
+    return true;
+}
 
 bool vr_view_heading(float *yaw) {
     pthread_mutex_lock(&lock);
@@ -1508,18 +1521,6 @@ bool vr_job_skip_doubled(void) {
     static _Atomic uint64_t n;
     if (n++ == 0) LOG("[vr] stereo: actors' job-push skips doubled (two game frames a moment)\n");
     return true;
-}
-
-// exec.c (the game's thread, translating the frame's commands): the field of the eye being drawn, in tangents - its
-// centre (cx, cy: the off-centre eye's) and half-size (tx, ty). false out of stereo play's world view, and in synchronous
-// stereo / multiview (one game frame for both eyes)
-bool vr_eye_field(float *cx, float *cy, float *tx, float *ty) {
-    if (!vr_world_view() || !stereo_on() || vr_sync_mode()) return false;
-    pthread_mutex_lock(&lock);
-    bool ok = c.cur.world && c.tan_x > 0 && c.tan_y > 0;
-    if (ok) *cx = c.off_x, *cy = c.off_y, *tx = c.tan_x, *ty = c.tan_y;
-    pthread_mutex_unlock(&lock);
-    return ok;
 }
 
 // mvec.c (TAA, the game's thread at the frame's composite): the offset vr_persp_offset gives the frame being drawn

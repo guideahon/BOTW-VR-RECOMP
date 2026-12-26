@@ -69,6 +69,11 @@ def main():
     check(walked is not None and walked > 2, 'I05: the stick walks the horse (%s m)' % walked)
     check(spur is not None and spur > 3, 'I05: spurred, the horse goes on (%s m; faster or not depends on the ground and the horse: 37 against 29 in one run, 20.6 against 24 in another, 6-7 against 4.5 in two more)' % spur)
     check(brake is not None and brake < 1, 'I05: the brake stops it')
+    turns = dict((m[0], (abs(float(m[1])), abs(float(m[2])))) for m in
+                 re.findall(r'view (\w+) turned (\S+) then (\S+) flags [0-9a-f]*1[0-9a-f]{5}\b', h))
+    for how in ('standing', 'walking'):
+        t = turns.get(how)
+        check(t and min(t) > 15, 'I05: the right stick turns the view on the horse, %s (%s degrees, then %s)' % ((how,) + (t or ('-', '-'))))
     w = run('play_water.py', a.save)
     swam = num(w, r'swam ([\d.]+) m')
     sflags = re.findall(r'swam [\d.]+ m, flags ([0-9a-f]+)', w)
