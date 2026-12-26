@@ -156,7 +156,7 @@ Resumen: 209 features; implementadas 193, validadas por IA 185, validadas por hu
 | A08 | Perfil de tajos fáciles | BVR | ✅ | ✅ | ⬜ | Opciones > VR > Tajos fáciles |
 | A09 | Armas a dos manos con las dos manos | BVR | ✅ | ✅ | ⬜ | Opciones > VR > Agarre a dos manos; mandoble afuera, grip izquierdo en el mango: la hoja apunta a la otra mano |
 | A11 | Ráfaga con el gesto: después de una esquiva perfecta un tajo la arranca y da cada golpe (test_vr_flurry.py) | BVR | ✅ | ✅ | ⬜ | Fijar a un enemigo y esquivar un golpe en el último momento: vibran las dos manos; dar un tajo: Link se lanza, y cada tajo es un golpe (Y también sirve) |
-| A10 | Prender fuego, cortar cuerdas con movimiento (test_vr_swing_element.py: la espada de fuego quema el pasto, y las tres espadas elementales gastan su carga, con el gesto igual que con el ataque del juego; las varas mágicas lanzan hacia donde se mira; la antorcha y las cuerdas todavía sin test) | BVR | ✅ | 🟡 | ⬜ | Antorcha al pasto; cortar una cuerda; las espadas de fuego, hielo y rayo: un tajo suelta el elemento, la vuelta no; una vara mágica agitada lanza hacia donde mirás |
+| A10 | Prender fuego, cortar cuerdas con movimiento (test_vr_swing_element.py: la espada de fuego quema el pasto, y las tres espadas elementales gastan su carga, con el gesto igual que con el ataque del juego; las varas mágicas lanzan hacia donde se mira; test_vr_torch.py: una antorcha encendida en un fuego con la mano quema el pasto; las cuerdas todavía sin test) | BVR | ✅ | 🟡 | ⬜ | Antorcha al pasto; cortar una cuerda; las espadas de fuego, hielo y rayo: un tajo suelta el elemento, la vuelta no; una vara mágica agitada lanza hacia donde mirás |
 
 ## R. Arco
 

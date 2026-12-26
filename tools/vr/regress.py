@@ -197,6 +197,8 @@ CASES = [
      'Link faces: off to a side with the head turned, 2026-12-26)',
      [PY, 'tools/vr/test_vr_swing_element.py', '--exe', '{exe}', '--save', '{save}', '--out', '{out}', '--items',
       'Weapon_Sword_060', 'Weapon_Sword_048']),
+    ('torch-fire', True, 'a torch held in a fire by the hand lights, and lights the grass it is swung at (A10; no bug yet)',
+     [PY, 'tools/vr/test_vr_torch.py', '--exe', '{exe}', '--save', '{save}', '--out', '{out}']),
     ('scope-look', True, 'the scope opens where the player looks (it opened the way the game\'s camera points), and the right '
      'stick aims it: up jumped, which put it away, and sideways was snap turning\'s (2026-12-26)',
      [PY, 'tools/vr/test_vr_scope_look.py', '--exe', '{exe}', '--save', '{save}', '--out', '{out}']),
