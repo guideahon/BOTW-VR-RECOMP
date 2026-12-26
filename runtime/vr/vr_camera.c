@@ -109,6 +109,7 @@ static struct {
     bool pair_anchor_lp_ok;
     double anchor_lp[3];   // Link's position that camera was made from (first person)
     bool anchor_lp_ok;
+    uint64_t blended;          // cameras handed back halfway between the game's and ours (the `vr` command)
     uint64_t pair_anchors;     // right frames drawn with their left frame's anchor (the `vr` command)
     float anchor_turn_yaw;     // the game heading (with the turns) c.anchor was made with
     bool anchor_yaw_ok, anchor_fp_was;
@@ -613,6 +614,27 @@ static bool same_view(const float *a, const float *b) {
     return (da[0] * db[0] + da[1] * db[1] + da[2] * db[2]) / (la * lb) > 0.999999f;
 }
 
+// a blend of the game's camera and one of ours: for the first frames back from a menu the game hands back such a one
+// (95% ours, then 99.8%: its own easing from the one to the other), neither of the two. Eye and at point both on the way
+// from `game` to `out`, nearer to ours; a camera of the game's own pulled in toward Link keeps its at point on him, which
+// ours has a metre ahead of his eyes
+static bool blended_view(const float *f, const float *game, const float *out) {
+    float d2 = 0, dot = 0;
+    for (int i = 0; i < 3; i++) {
+        float d = game[i] - out[i];
+        d2 += d * d, dot += (f[i] - out[i]) * d;
+    }
+    if (d2 < 0.25f) return false;   // (the two half a metre apart at least: else nothing to tell them by)
+    float t = dot / d2;
+    if (t < -0.01f || t > 0.5f) return false;
+    float re = 0, ra = 0;
+    for (int i = 0; i < 3; i++) {
+        float e = f[i] - (out[i] + t * (game[i] - out[i])), a = f[3 + i] - (out[3 + i] + t * (game[3 + i] - out[3 + i]));
+        re += e * e, ra += a * a;
+    }
+    return re < 0.03f * 0.03f && ra < 0.1f * 0.1f;
+}
+
 static bool near9(const float *a, const float *b) {
     for (int i = 0; i < 9; i++)
         if (fabsf(a[i] - b[i]) > 1e-4f) return false;
@@ -631,6 +653,13 @@ void vr_camera_lookat(float *f) {
     // inventory's item description, the hearts, a chest's item box: small and off to a side, 2026-11-24), and it also
     // set the game's view (c.game) between the world camera's own updates
     if (f[0] == 0 && f[1] == 0 && f[3] == 0 && f[4] == 0 && f[5] == 0) return;
+    // Nor is the camera of Link's figure in the inventory (0.2, 1.2, 4.75 looking at 0, 0.95, 0), set once more as the
+    // menu closes: taken as the game's own it turned the view. An at point on the origin's axis is the world's only with
+    // Link there (a shrine's maps are about the origin)
+    if (f[3] == 0 && f[5] == 0) {
+        double lp[3];
+        if (control_cell_get(&control_cell_player_pos, lp) && lp[0] * lp[0] + lp[2] * lp[2] > 30.0 * 30.0) return;
+    }
     last_cam = (uint64_t)(uintptr_t)f - 0x38;
     { extern void vr_sync_note_camera(const float *); vr_sync_note_camera(f); }   // (vr_sync.c: the census)
     if (!vr_world_view()) {
@@ -649,7 +678,16 @@ void vr_camera_lookat(float *f) {
     // place from Link and showed less)
     bool ours = c.out_ok && same_view(f, c.out);
     for (int i = 0; !ours && i < c.outs_n; i++) ours = same_view(f, c.outs[i]);
+    {   // SAVAGEWIND_VR_BLENDED=0: taken as the game's own, as before (the view swung round for a frame or two on
+        // closing a menu, by the head's turn and by the turns kept from the view: 178 degrees in map-close-stereo)
+        static int on = -1;
+        if (on < 0) on = !(getenv("SAVAGEWIND_VR_BLENDED") && *getenv("SAVAGEWIND_VR_BLENDED") == '0');
+        for (int i = 0; on && !ours && c.out_ok && i < c.outs_n; i++)
+            if ((ours = blended_view(f, c.game, c.outs[i]))) c.blended++;
+    }
     if (!ours) memcpy(c.game, f, sizeof c.game);
+    float handed[6];   // (as the game gave it: SAVAGEWIND_VR_LOG_CAMERA)
+    memcpy(handed, f, sizeof handed);
     XrView v[2];
     if (!locate(v)) {
         pthread_mutex_unlock(&lock);
@@ -1037,9 +1075,9 @@ void vr_camera_lookat(float *f) {
     if (log_every > 0 && c.updates % (uint64_t)log_every == 0) {
         vr_vec3 od = vr_v3(f[3] - f[0], f[4] - f[1], f[5] - f[2]);
         LOG("[vr-cam] eye %d head %.2f %.2f %.2f heading %.1f | game eye %.1f %.1f %.1f yaw %.1f | view yaw %.1f pitch "
-            "%.1f eye %.2f %.2f %.2f\n", eye, head.p.x, head.p.y, head.p.z, vr_quat_heading(head.q) * 57.29578f, geye.x,
-            geye.y, geye.z, yaw * 57.29578f, vr_game_yaw_of(od) * 57.29578f, vr_game_pitch_of(od) * 57.29578f, f[0],
-            f[1], f[2]);
+            "%.1f eye %.2f %.2f %.2f | handed %s %.4f %.4f %.4f to %.4f %.4f %.4f\n", eye, head.p.x, head.p.y,
+            head.p.z, vr_quat_heading(head.q) * 57.29578f, geye.x, geye.y, geye.z, yaw * 57.29578f, vr_game_yaw_of(od) * 57.29578f, vr_game_pitch_of(od) * 57.29578f, f[0],
+            f[1], f[2], ours ? "ours" : "game", handed[0], handed[1], handed[2], handed[3], handed[4], handed[5]);
     }
     pthread_mutex_unlock(&lock);
 }
@@ -1218,6 +1256,7 @@ int vr_translating_eye(void) {
 uint64_t vr_camera_updates(void) { return c.updates; }
 uint64_t vr_stereo_pairs(void) { return c.pair.pairs; }
 uint64_t vr_pair_anchors(void) { return c.pair_anchors; }
+uint64_t vr_blended_cameras(void) { return c.blended; }
 void vr_anchor_checks(uint64_t *frames, uint64_t *mismatch) { *frames = c.anchor_frames, *mismatch = c.anchor_mismatch; }
 uint64_t vr_skel_first_frames(void) { return c.skel_first_frames; }
 

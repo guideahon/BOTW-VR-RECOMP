@@ -162,8 +162,8 @@ def main():
                 t0 = time.monotonic()
                 while time.monotonic() - t0 < 10 and game.cmd('vr', ok=False, timeout=30).get('world_view') is False:
                     time.sleep(0.02)
-                shot('after_' + btn, 0.6, 4)
-                tags += ['after_%s_%d' % (btn, i) for i in range(4)]
+                shot('after_' + btn, 0.6, 5)
+                tags += ['after_%s_%d' % (btn, i) for i in range(5)]
                 send('stick {} 0 0'.format(R)); time.sleep(1.5)
         alive = proc.poll() is None
     finally:
@@ -199,6 +199,10 @@ def main():
     bad = [] if alive else ['the game stopped']
     for tag, c in caps.items():
         if c is None:
+            # (the headset's frame can be one behind world_view: the first shot is then the closing menu's flat layer.
+            # That one only, and with the picture there: 2026-12-25)
+            if re.fullmatch(r'after_\w+_0', tag) and re.search(r'^capture %s_layer0_quad ' % tag, fl, re.M):
+                continue
             bad.append('%s: no capture' % tag)
         elif c['dx']:
             bad.append('%s: the eyes %d samples apart' % (tag, c['dx']))

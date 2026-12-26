@@ -8,6 +8,7 @@
 #include <string.h>
 #include <stdio.h>
 extern "C" {
+#include "../gamefs.h"
 #include "../rt.h"
 #include "../mods.h"
 #include "../services/archive.h"
@@ -225,21 +226,19 @@ static unsigned char *font_archive(size_t *size) {
     if (!g_romfs_dir) return nullptr;
     char path[1200];
     const char *overlay = getenv("SAVAGEWIND_ROMFS_OVERLAY");
-    FILE *file = nullptr;
+    size_t length = 0;
+    uint8_t *packed = nullptr;
     if (overlay && *overlay) {
         snprintf(path, sizeof path, "%s/Font/Font_EU.sbfarc", overlay);
-        file = fopen(path, "rb");
+        packed = gf_load(path, 16 * 1024 * 1024, &length);
     }
-    if (!file) {
+    if (!packed) {
         snprintf(path, sizeof path, "%s/Font/Font_EU.sbfarc", g_romfs_dir);
-        file = fopen(path, "rb");
+        packed = gf_load(path, 16 * 1024 * 1024, &length);
     }
-    if (!file) return nullptr;
-    fseek(file, 0, SEEK_END); long length = ftell(file); rewind(file);
-    if (length <= 0 || length > 16 * 1024 * 1024) { fclose(file); return nullptr; }
-    std::vector<unsigned char> packed(length);
-    bool read = fread(packed.data(), 1, length, file) == (size_t)length; fclose(file);
-    return read ? yaz0_unpack(packed.data(), packed.size(), size) : nullptr;
+    unsigned char *arc = packed ? yaz0_unpack(packed, length, size) : nullptr;
+    free(packed);
+    return arc;
 }
 
 static std::vector<Cell> g_game_cells;  // (game_fonts_add's glyphs, until game_fonts_fill)
@@ -272,28 +271,53 @@ void game_fonts_fill(ImFontAtlas *atlas) {
     g_game_cells.clear();
 }
 
+// What quick_hint_icons_redraw needs of the last load: the icons' font, their scale and their places in the atlas
+static struct { std::vector<unsigned char> font; std::vector<unsigned> chars; std::vector<int> rects; int scale; ImFontAtlas *atlas; } g_icons;
+
+// Making every font again for five icons froze the game for ~150 ms on a Steam Deck, at each change between its controls
+// and its trackpad or gyroscope used as a mouse (#1744).
+bool quick_hint_icons_redraw(ImFontAtlas *atlas) {
+    if (g_icons.atlas != atlas || g_icons.rects.empty() || !atlas->TexPixelsAlpha8) return false;
+    ImFontAtlas scratch;  // (append places glyphs in an atlas: only their pixels are used)
+    std::vector<Cell> cells;
+    if (!append(&scratch, g_icons.font.data(), g_icons.font.size(), g_icons.chars, cells, true, g_icons.scale) ||
+        cells.size() != g_icons.rects.size()) return false;
+    for (size_t i = 0; i < cells.size(); i++) {
+        const ImFontAtlasCustomRect *r = atlas->GetCustomRectByIndex(g_icons.rects[i]);
+        if (cells[i].pixels.size() != (size_t)r->Width * r->Height) return false;
+    }
+    for (size_t i = 0; i < cells.size(); i++) {
+        const ImFontAtlasCustomRect *r = atlas->GetCustomRectByIndex(g_icons.rects[i]);
+        for (unsigned y = 0; y < r->Height; y++)
+            for (unsigned x = 0; x < r->Width; x++) {
+                size_t at = (size_t)(r->Y + y) * atlas->TexWidth + r->X + x;
+                unsigned char a = cells[i].pixels[(size_t)y * r->Width + x];
+                atlas->TexPixelsAlpha8[at] = a;
+                if (atlas->TexPixelsRGBA32) atlas->TexPixelsRGBA32[at] = IM_COL32(255, 255, 255, a);
+            }
+    }
+    return true;
+}
+
 bool quick_hint_fonts_ready(void) {
     return !g_sharp.sheets.empty() && g_sharp.seen != text_redraw_generation() && g_sharp.draw();
 }
 
 void quick_hint_fonts_load(ImFontAtlas *atlas, ImFont **text, ImFont **buttons, int scale, const char *cache_dir) {
     *text = *buttons = nullptr;
+    g_icons.rects.clear();
     if (!g_romfs_dir) return;
     char path[1200];
-    FILE *file = nullptr;
-    if (mods_find_file("", "Font/Font_EU.sbfarc", path, sizeof path, nullptr, 0)) {
-        file = fopen(path, "rb");
-    }
-    if (!file) {
+    size_t length = 0;
+    uint8_t *data = nullptr;
+    if (mods_find_file("", "Font/Font_EU.sbfarc", path, sizeof path, nullptr, 0)) data = gf_load(path, 16 * 1024 * 1024, &length);
+    if (!data) {
         snprintf(path, sizeof path, "%s/Font/Font_EU.sbfarc", g_romfs_dir);
-        file = fopen(path, "rb");
+        data = gf_load(path, 16 * 1024 * 1024, &length);
     }
-    if (!file) return;
-    fseek(file, 0, SEEK_END); long length = ftell(file); rewind(file);
-    if (length <= 0 || length > 16 * 1024 * 1024) { fclose(file); return; }
-    std::vector<unsigned char> packed(length);
-    bool read = fread(packed.data(), 1, length, file) == (size_t)length; fclose(file);
-    if (!read) return;
+    if (!data) return;
+    std::vector<unsigned char> packed(data, data + length);
+    free(data);
     size_t size;
     unsigned char *archive = yaz0_unpack(packed.data(), packed.size(), &size);
     if (!archive) return;
@@ -301,7 +325,7 @@ void quick_hint_fonts_load(ImFontAtlas *atlas, ImFont **text, ImFont **buttons, 
     for (unsigned c = 32; c < 127; c++) chars.push_back(c);
     // (and Cheats > Collectible hints on the map's labels, with the tower regions' names in the game's language)
     std::vector<const char *> labels = {tr("Sort"), tr("Drop"), tr("Back"), tr("Replace"), tr("Korok seeds"), tr("Shrines"),
-                                         tr("Korok seed"), tr("Shrine"), tr("Hints")};
+                                         tr("Korok seed"), tr("Shrine"), tr("Hints"), tr("Places"), tr("On / Off")};
     for (int i = 0; i < COLLECT_REGIONS; i++)
         if (const char *name = collectibles_region_name(i)) labels.push_back(name);
     for (const char *label : labels) {
@@ -314,12 +338,18 @@ void quick_hint_fonts_load(ImFontAtlas *atlas, ImFont **text, ImFont **buttons, 
     }
     std::vector<unsigned> icons;
     for (unsigned c = 0xe040; c <= 0xe043; c++) icons.push_back(c);
+    icons.push_back(0xe060);  // (D-pad Up: Cheats > More light beacons)
     icons.push_back(0xe061);  // (D-pad Down: Cheats > Collectible hints on the map's prompt)
     std::vector<Cell> cells;
     for (int i = 0; i < 2; i++) {
         uint32_t base, lo, hi;
-        if (sarc_find(archive, size, i ? "External_00.bffnt" : "Normal_00.bffnt", &base, &lo, &hi) >= 0)
-            *(i ? buttons : text) = append(atlas, archive + base + lo, hi - lo, i ? icons : chars, cells, i != 0, scale, cache_dir);
+        if (sarc_find(archive, size, i ? "External_00.bffnt" : "Normal_00.bffnt", &base, &lo, &hi) < 0) continue;
+        size_t first = cells.size();
+        *(i ? buttons : text) = append(atlas, archive + base + lo, hi - lo, i ? icons : chars, cells, i != 0, scale, cache_dir);
+        if (!i) continue;
+        g_icons.font.assign(archive + base + lo, archive + base + hi);
+        g_icons.chars = icons, g_icons.scale = scale, g_icons.atlas = atlas;
+        for (size_t c = first; c < cells.size(); c++) g_icons.rects.push_back(cells[c].rect);
     }
     free(archive);
     if (cells.empty()) return;

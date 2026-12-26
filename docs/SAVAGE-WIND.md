@@ -416,8 +416,9 @@ Pendiente:
      asignaciones del mando no son las de fábrica. Formas trazadas con SDF; rótulos en Fira Sans (OFL, ya incluida).
      Ajuste `button_icons` (Controles > Iconos de botones: Automático, Teclado, Xbox, PlayStation, Nintendo);
      Automático sigue al último dispositivo usado (tecla, botón o giro del ratón, o botón / stick del mando) y la
-     hoja se vuelve a subir al cambiar (`glyphs_generation`). `SAVAGEWIND_GLYPH_DUMP=1` guarda cada hoja subida en
-     `build/glyph_sheet_<n>.pgm`.
+     hoja se vuelve a subir al cambiar (`glyphs_generation`); Teclado o un mando elegido se quedan siempre, se use lo
+     que se use (el trackpad del Steam Deck llega como ratón, #1770). `SAVAGEWIND_GLYPH_DUMP=1` guarda cada hoja
+     subida en `build/glyph_sheet_<n>.pgm`.
      Pendiente (2026-10-22, visto por el usuario jugando con teclado y ratón): el aviso de acción del HUD (el rombo
      de cuatro botones con "A Take" al recoger un objeto) sigue mostrando los botones de Switch. Ese rombo no sale de
      `External_00.bffnt`: lo más probable es que sea una imagen del layout del HUD (bflim), que `glyphs.c` no cubre.
@@ -478,9 +479,12 @@ Pendiente:
          caché), la build del traductor de shaders y una suma del contenido: si algo no coincide, o el fichero está
          dañado o cortado, la caché empieza vacía y se reescribe. El formato anterior (los datos del driver solos) se
          acepta una vez si la cabecera del driver coincide. Se guarda al salir y, mientras se juega, desde un hilo
-         propio unos segundos después de que dejen de salir pipelines nuevos (como mucho cada 30 s; como poco cada
-         2 min si hay nuevos), en un fichero temporal que sustituye al anterior de una vez: un cierre forzado pierde
-         poco. Qué pipelines son nuevos lo dice el feedback de creación del driver (acierto de caché o no).
+         propio: con 200 pipelines nuevos o más, unos segundos después de que dejen de salir (como mucho cada 30 s; cada
+         2 min si no paran); con menos, a los 10 min del guardado anterior. Cada vez se escribe entera (13 MB en NVIDIA,
+         160 MB en una Intel Iris Xe: allí salía cada 30 s por un pipeline nuevo). Se escribe en un fichero temporal que
+         sustituye al anterior de una vez: un cierre forzado pierde poco. El temporal que deja un cierre a mitad se
+         borra en otro arranque, pasados 10 min. Qué pipelines son nuevos lo dice el feedback de creación del driver
+         (acierto de caché o no).
        - `cache/vk_pipelines.list`: cada pipeline que se construye queda apuntado (las traducciones de sus etapas, por
          su nombre en `cache/xlate/`, y el estado fijo de su clave), sin repetidos y con una suma por registro: los
          dañados se descartan al leer y el fichero se reescribe. Misma cabecera salvo el driver: un driver nuevo vacía
@@ -777,7 +781,11 @@ Pendiente:
        cincuentava parte de lo que se dio de más o de menos frente al tiempo real, y como mucho un 3 % distinto del
        paso anterior: el juego lee algunos deltas con un frame de retraso y un paso que salta entre frames separa la
        cámara de Link (en la segunda prueba de juego, visto de lado, Link parecía retroceder en su sitio cuando el
-       paso alternaba entre el periodo exacto y el medido). Así el tiempo del juego sigue al real. Un paso es 1/20 s como mucho (razón 1,5, la más larga de la consola): un tirón se
+       paso alternaba entre el periodo exacto y el medido). Con un ritmo duradero bajo ~43 FPS (intervalo 2 o 3) cada
+       frame cuenta doble en la media y en lo que se debe, para que los dos tarden lo mismo en segundos que a 60: a 30
+       necesitaban más de un segundo, y un límite de 30 que perdía frames iba lento y luego rápido durante segundos
+       (#1764); allí un tirón tampoco entra en la media más allá de 1,5 veces ella. Así el tiempo del juego sigue al real.
+       Un paso es 1/20 s como mucho (razón 1,5, la más larga de la consola): un tirón se
        recupera después, pero si se deben más de 0,25 s el juego se ralentiza, como en la consola, en vez de dar pasos
        que rompen la física. Con intervalo fijo pedido por el juego (cargas de escenario), 1 como mucho. El intervalo
        entero (las ramas de 60 del juego con 1) sigue la media de unos 20 frames con histéresis: 1 por encima de
@@ -801,6 +809,15 @@ Pendiente:
        por la razón del frame (`rt_arrow_gravity`, 1 a 30 FPS, sin la cámara lenta, como en la consola). Prueba:
        `SAVAGEWIND_LOG_ARROW=1` y `SAVAGEWIND_SCRIPT_CLOCK=1` disparando con ZR a 30, 60 y 120: la velocidad en el
        tiempo es la misma.
+     - El comienzo de esa caída (#425): la flecha vuela recta y rápida (con el Arco de la Guardia Real 8 m por frame
+       de consola) la distancia de su arco y luego cae de golpe a 1,5 m por frame. El juego mira una vez por
+       actualización si ya pasó esa distancia (1.9.0 0x70005efe10) y la caída empieza en la siguiente, así que con
+       pasos más cortos empezaba varios metros antes que en la consola y la flecha llegaba más corta y más baja. El
+       parche `arrow_falls` deja la respuesta a `rt_arrow_falls` (`framepace.c`): cuenta los frames de consola del
+       vuelo y solo mira la distancia cuando se completa uno: la que la flecha llevaría a 30 FPS. La primera
+       actualización de la caída suma además lo que hace igual la bajada tras n frames, n(n + 1)/2 x la gravedad. A 30
+       FPS o menos queda la prueba del juego; `SAVAGEWIND_ARROW_FALL=0` la deja siempre. Las flechas enemigas usan la
+       misma función.
      - Decaimiento del planeador (experimental, activo por defecto; `SAVAGEWIND_GLIDE_DECAY=0` lo desactiva): la
        actualización del planeador que comprueba el stick aplica su parámetro `OverSpeedDec` a la velocidad en `+0x181c`
        y `+0x1824` una vez por actualización del juego, sin paso de tiempo. Hay **cuatro** sites simétricos (1.9.0): dos
@@ -831,6 +848,9 @@ Pendiente:
        0,56 m a ~90 FPS. Prueba (corridas ocultas en Kakariko, `SAVAGEWIND_TEST_WARP=1834.4,221.9,959.0`, coger el
        cuco con A y saltar con X, altura de Link en PlayerInfo +0x8c): 0,634 m a 30, 0,640 a 60, 0,639 a ~85-120;
        el salto normal sigue en 0,68.
+       Desde la 0.5.0, por encima de ~75 FPS se da 1 por paso (las puertas de Magnesis de Oman Au). A 80 y 90 FPS eso
+       soltaba las cadenas del santuario Dako Tah de sus postes al cargar (#1864): en los interiores
+       (`game_place_interior`) el juego guarda su propia cuenta, 2, entre ~75 y ~110 FPS.
      - Bruma (Vídeo > Opciones avanzadas > Bruma, `haze` en el ini, `services/fs.c` `haze_patch`): la neblina del exterior de BOTW es su
        dispersión atmosférica, por clima en `Pack/TitleBG.pack` `WorldMgr/normal.bwinfo` (AAMP, 20 climas en el objeto
        raíz): `CalcMie` y `CalcRayleigh` (lo blanco y lo azul del aire: más bajos, más claro; a 0,6x el cielo se oscurece
@@ -1697,10 +1717,9 @@ integrada Intel cuya memoria compartida no llega a 6144 MiB (no cabe el heap ent
 desactiva en las demás (#596, #619 y #695: las Intel con memoria de sobra fallaban en el código del juego con el
 heap sparse); el cambio se aplica al reiniciar. `SAVAGEWIND_VK_SPARSE_HEAP=1` fuerza
 la activación y cualquier otro valor explícito la desactiva. En GPUs compatibles, conserva el espacio de direcciones
-completo del heap y crea un buffer Vulkan sparse virtual de hasta 3328 MiB. Las páginas confirmadas del heap se
-exponen por ventanas de 1 MiB (alineación sparse de 64 KiB), mediante importación de la memoria host ya existente y
-enlaces sparse; no se copian las páginas a un pool de VRAM separado. En una Intel UHD, la memoria de GPU es memoria
-del sistema compartida. El tamaño virtual del buffer y los bytes enlazados no significan que exista esa cantidad de
+completo del heap y crea un buffer Vulkan sparse virtual de hasta 3328 MiB. Las partes del heap que la GPU usa en su
+sitio se copian a memoria de la GPU, de 64 en 64 KiB (`g_vk.heap_mirror`, más abajo). En una Intel UHD, la memoria de GPU
+es memoria del sistema compartida. El tamaño virtual del buffer y los bytes enlazados no significan que exista esa cantidad de
 VRAM dedicada ni que el contador de memoria compartida de Windows aumente en la misma cantidad.
 
 En un inicio directo del juego en Windows, Vulkan inicializa la ventana y selecciona la GPU antes del arranque del
@@ -1709,11 +1728,38 @@ sus páginas se confirmen al usarse; sin esa selección temprana, el modo `auto`
 saber que la GPU era Intel integrada. Desde la pantalla de inicio, la ventana y Vulkan ya se inicializan antes de
 iniciar el juego.
 
-Las ventanas enlazadas quedan enlazadas hasta limpiar el backend: no hay política de desalojo ni recarga de páginas
-en este mecanismo. Solo se omite la validación de rango del sistema operativo cuando la tabla confirma que todas las
-ventanas del rango están enlazadas; los rangos no confirmados siguen el camino de compromiso y validación normal.
-Esta ruta evita repetir consultas caras de memoria sin cambiar el tamaño del heap ni asumir que cualquier rango es
-seguro.
+Antes cada ventana de 2 MiB se importaba durante el juego, y en Windows una importación (`VK_EXT_external_memory_host`)
+**pierde lo que otro hilo escriba en el primer byte de una página en ese momento**: se queda con el valor anterior. En una
+RTX 3060, con un hilo llenando 2 MiB de 0xFF mientras se importan, 1094 de 2000 importaciones dejaron algún 0xFFFFFF00, y
+ninguna sin importar ni con la memoria ya importada. Un -1 así dañado en una tabla de la malla de navegación es el índice
+-256, y el juego fallaba al cargar la zona siguiente (#1405, #1644). `SAVAGEWIND_VK_HEAP_MIRROR=0` vuelve a importarlas.
+
+Una ventana se importaba la primera vez que la GPU la necesita, y así se copia ahora: vértices e índices leídos en su sitio, constantes que
+escribió un shader y los buffers de almacenamiento de los shaders con memoria global (los punteros de las tablas de c0).
+Se enlaza antes del envío de esa lista. Hasta la 0.7.1 se importaba todo lo que el juego hubiera tocado (texturas,
+archivos y sonido incluidos) y no se soltaba nunca: 2106 MiB de los 3937 que una Iris Xe con 8 GB de RAM comparte con
+Windows, y al cuarto de hora Windows retiraba la GPU (#1644). Con la memoria de vídeo por encima del 85 % del presupuesto
+se sueltan primero las ventanas sin usar en 600 frames (`vk_gmem_sparse_trim`), antes que ninguna textura, y se vuelven a
+importar al usarse. Si una importación falla, los vértices, índices y constantes de esa lista se copian.
+
+El heap entero, en los demás PC con Windows, se importa en `SetHeapSize` (`backend_heap_committed`), con la memoria
+confirmada y antes de que el juego tenga su dirección: nadie puede estar escribiendo en él, y la importación no pierde
+nada: en Windows, una importación pierde lo que otro hilo escribe en el primer byte de una página en ese momento
+(1094 de 2000 importaciones en un programa de prueba, RTX 3060). Hasta la 0.7.1 era en el primer dibujo, con los hilos del juego ya en marcha. Si falla, se intenta otra
+vez en el primer dibujo, como antes.
+
+Con una gráfica propia en un PC cuya memoria compartida no da para el heap entero (8 GB de RAM: 3947 MiB), importarlo
+fija 3120 MiB de RAM: en una RTX 4050 el controlador se bloqueaba 10 y 20 s en el primer envío que lo usaba y perdía la
+GPU, y el juego no arrancaba (#1697). Ahí lo que la GPU usa del heap se **copia** (`g_vk.heap_mirror`). Se decide al
+elegir la GPU, por lo que Windows concede en ese momento y no por su nombre (`heap_mirror_pick`, device.c: menos del heap
+más 512 MiB de memoria compartida, y al menos 3072 MiB de vídeo); el log lo dice en la línea `[vk] the game's heap`. El
+buffer sparse es el mismo, con memoria de la GPU detrás en partes de 64 KiB, solo las que se leen, y antes de cada envío
+`vk_gmem_mirror_copy` copia las páginas que la CPU escribió desde el anterior (`GetWriteWatch`). Lo que guardan los
+shaders va a la copia, así que de las líneas de 64 bytes que escribieron en los últimos 8 frames se copia solo lo que la
+CPU cambió, y vuelve a la memoria del juego cuando la GPU acaba (`gmem_back_apply`, palabra a palabra y solo donde la CPU
+no haya escrito): el código de partículas del juego lee esas posiciones (las ordena con ellas, por ejemplo). Lo que nadie
+lee en 1800 frames se suelta. `SAVAGEWIND_VK_HEAP_MIRROR=0/1` lo quita o lo fuerza, y `SAVAGEWIND_SHARED_BUDGET_MB=<n>`
+finge un PC con menos memoria compartida (pruebas).
 
 La prioridad Vulkan de memoria es independiente del heap sparse y está desactivada por defecto. Para probar la
 política de prioridad del driver en imágenes y en el heap denso importado, iniciar con
@@ -1899,8 +1945,7 @@ extra path `/run/opengl-driver/lib`, tried before those two. It calls `NVSDK_NGX
 `libnvidia-ngx-dlss.so.310.9.16`: the executable's folder when it is writable, otherwise the data folder. `wchar_t`
 paths are 32-bit. The parameter vtable is Itanium declaration order, including the two D3D pointer slots; one
 set-then-get round trip checks it, and a failure tries the same order without those slots, once. The download is the
-system's `curl`, with the same size and SHA-256 check. aarch64 is unchanged (no download). Frame generation's Linux
-library is not downloaded.
+system's `curl`, with the same size and SHA-256 check. aarch64 is unchanged (no download).
 
 ## FSR 3 upscaling: held back for now
 
@@ -1957,14 +2002,21 @@ memory are 64-byte aligned (they were 4: clang's aligned SSE stores faulted).
   in the wind, water, particles) gets the vector of a still object at its place, and the interpolation's optical flow
   has to find the rest. Link gets his own: the camera orbits him, so on screen he stays where he is while the camera's
   vectors took him along with the world behind him, and players saw a smear around him whenever the camera turned
-  sideways onto him (not from behind). His position (uking::act::PlayerInfo +0x88, read with the camera's buffer)
-  gives a box around him, his feet + 0.1 to 1.9 m and 0.7 m to each side, projected to the screen and to a depth
-  range; the pixels inside both (him, and a strip of ground at his feet) take the motion of his centre on screen
-  between the two frames. His limbs and what he holds are still the optical flow's. `SAVAGEWIND_FG_MV_DEBUG=1` paints
-  the box (red) and the pixels taken as him (yellow) into the motion vectors (dump them with
-  `SAVAGEWIND_FG_INPUTS_AT=<n>`); `SAVAGEWIND_FG_NO_LINK=1` leaves him out. That is the default again.
-  `SAVAGEWIND_FG_OBJECT_VECTORS=1` makes the per-object motion vectors too (`mvec.c`, from PR #194: every scene draw
-  matched with the previous frame's and run again on its inputs, jitter taken out), and frame generation takes them
+  sideways onto him (not from behind). His position (uking::act::PlayerInfo +0x88, taken when the game submits the
+  frame's command list, `objects.c` `nvn_exec_link`: read while the list was translated, it was mostly the next
+  frame's, as the game moves him once the render thread has presented, and the box moved by 0 or two steps, Link
+  stepping forward and back in the generated frames) gives a box around him in the world, his feet + 0.1 to 1.9 m and 0.7 m to
+  each side; a point of the scene inside it moved by his step between the two frames, and is seen by each frame's camera
+  from where it was. Riding, the box is 4.6 m along the way he goes, 1.6 m across and reaches the ground, with the horse
+  or the Master Cycle Zero in it. (Until 0.7.3 the pixels of a box on the screen all took the motion of his middle: with
+  the cycle pointing at the camera and the camera turning, its two ends move apart on the screen, and they left a ghost;
+  the ground beside it went with him too.) His limbs and what he holds are still the optical flow's. The matrices are
+  the camera's without the sub-pixel offset TAA and the temporal upscalers give it (`cam_view_proj`).
+  `SAVAGEWIND_FG_MV_DEBUG=1` paints the pixels taken as him into the motion
+  vectors (dump them with `SAVAGEWIND_FG_INPUTS_AT=<n>`); `SAVAGEWIND_FG_NO_LINK=1` leaves him out. That is the
+  default again. `SAVAGEWIND_FG_OBJECT_VECTORS=1` makes the per-object motion vectors too (`mvec.c`, from PR #194:
+  every scene draw matched with the previous frame's and run again on its inputs, jitter taken out), and frame
+  generation takes them
   when they are this frame's and at the depth's size (their .xy are clip-space NDC differences: FSR's motion vector
   scale (-w / 2, h / 2), as for the FSR 3 upscaler). Link running, enemies and animals then interpolate without the
   double image, but on grass and trees some draws match the wrong draw of the previous frame and get motion they
@@ -1975,8 +2027,9 @@ memory are 64-byte aligned (they were 4: clang's aligned SSE stores faulted).
 - The HUD-less image: BOTW composites the scene into a linear 10-bit image of the final size (A2B10G10R10), draws the
   HUD into that, then copies it sRGB-encoded into the 8-bit image it presents. The composite's target is copied right
   after the composite (`scene_composite`, the draw `scene_post` also uses), before the next draw, the HUD's first,
-  with a blit into an sRGB image: that encodes as the game's copy does, and read through a UNORM view it matches the
-  presented image bit for bit where there is no HUD. The SDK tells the HUD apart by comparing the two, so the HUD, the
+  with a draw into an sRGB image: that encodes as the game's copy does, and read through a UNORM view it matches the
+  presented image bit for bit where there is no HUD (a blit did on NVIDIA; on a Radeon RX 9070 it rounds another way, as
+  totk-pc-recomp found). The SDK tells the HUD apart by comparing the two, so the HUD, the
   minimap and Savage Wind's overlay stay sharp in the generated frames (a raw copy of the 10-bit bits made everything
   look like HUD, and the "generated" frames were the game's next ones).
 - A cut (a jump of over 10 m, or the view turned over ~35 degrees in a frame), a frame without all of the above, or
@@ -1999,6 +2052,13 @@ The first two versions spaced the presents by the CPU's clock (half the measured
 on the user's G-SYNC display both frames of a pair showed together, then a long gap, and the picture ghosted while the
 camera moved with VSync On, Fast or Adaptive (with Off, tearing hid it). The display's own times
 (`SAVAGEWIND_PRESENT_CSV`, VK_KHR_present_wait) showed it: intervals of 7-15 ms, not whole refreshes (G-SYNC on).
+
+**With a frame rate limit** (0.7.3). The GPU stands idle for most of each frame then, and the present plan only had the
+ends of submissions to choose from: at 60 (30 drawn) the generated frame was up for 26 ms and the game's for 7. A moment
+with nothing for the GPU to do is now as good as an end, so the game's frame goes at half the interval. The present
+thread waits for it on a high-resolution timer (`fg_wait_go`): a condition's timed wait has the system timer's 15.6 ms
+when the window is not in view. Same scene (RTX 3060, 1280x720, hidden window): 7.2 and 26.1 ms before, 16.4 and 16.9
+ms after (standard deviation of all 9.7 and 0.5); with no limit both 4.1-4.2 ms and 119 fps, as before.
 
 **Frame rate.** Video > Frame rate counts the presented frames: with frame generation the game is paced at half of it
 (`framepace_period_ns`, `g_fg_active`): 120 shows 60 drawn + 60 generated, 60 shows 30 + 30, no limit draws as fast
@@ -2082,7 +2142,8 @@ when switching to DLSS. The device gets what NGX asks for frame generation besid
 (`VK_KHR_buffer_device_address` in place of the EXT one, and bufferDeviceAddress).
 
 **No SDK.** As for Super Resolution (NVIDIA DLSS above): nothing of NVIDIA's SDK is compiled in, linked or shipped.
-The setup downloads NVIDIA's `nvngx_dlssg.dll` with `nvngx_dlss.dll` (same release, size and SHA-256 checked).
+The setup downloads NVIDIA's `nvngx_dlssg.dll` with `nvngx_dlss.dll` (same release, size and SHA-256 checked); on Linux x86-64,
+`libnvidia-ngx-dlssg.so.310.9.16` with `libnvidia-ngx-dlss.so.310.9.16`.
 
 **The camera.** Besides the vectors, NGX takes the camera's matrices (clip to the previous frame's clip and back, view
 to clip and back), row-major for a row vector times the matrix (D3D's way, as Streamline's), and its position, axes,

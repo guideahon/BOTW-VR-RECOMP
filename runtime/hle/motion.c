@@ -71,6 +71,9 @@
 #define VALVE_VENDOR 0x28de
 #define NINTENDO_VENDOR 0x057e  // (Pro Controller, Joy-Con: SDL's Switch driver starts them itself)
 #define DECK_PRODUCT 0x1205              // (the Steam Deck's own controls; deck_imu owns their sensors)
+// The 2026 Steam Controller, "Triton" (SDL's usb_ids.h): 0x1302 wired, 0x1303 Bluetooth, 0x1304 the Puck receiver,
+// 0x1305 the Nereid receiver. SDL's Triton driver is the only way to read its IMU, so it is the one Valve device
+// revealed from Steam's hide list (motion_before_sdl_init).
 #define PAD_POLL_REARM_NS 1200000000ull  // (poll: re-arm the sensors after this long with no new sample)
 #define ACCEL_MIN_SQ 0.01                // (accelerometer sanity, squared magnitude in G)
 #define ACCEL_MAX_SQ 100000.0
@@ -187,9 +190,13 @@ static struct {
 // unsteady while the same pad wired, or TotK Recomp timing it by the PC's clock, was fine. Over each second of
 // readings the sensor's time is compared with the PC's: off by more than a quarter, the readings are timed by the
 // PC's clock instead (its time over the count: one even period each), until a second agrees again.
+// Both clocks are summed over the same readings: those with a usable sensor time. A hole in the stream (a DualSense
+// over a weak Bluetooth link lost its reports for 0.1 to 0.25 s at a time) has no usable sensor time, and its PC time
+// counted all the same: the clock looked 0.69 times the PC's, the readings were timed by the PC's clock, and every
+// one of them made up a share of the holes, so the aim turned too far.
 static struct {
     uint64_t host0, last;  // the window's first reading and the last one (PC's clock, ns)
-    double dev;            // the sensor's time between the window's readings (s)
+    double dev, host_ok;   // the sensor's time and the PC's between the window's readings, those with a usable one (s)
     int n, bad;            // readings since host0; those without a usable sensor time
     bool host;             // timed by the PC's clock now
     double period;         // ... one reading's time (s)
@@ -276,14 +283,32 @@ bool motion_has_sensors(void) {
     return sensors;
 }
 
+// The controller is being turned now: a gyroscope whose last ~0.2 s is not "held still" as the bias learning takes it
+// (spread under 0.02 rad/s and within 0.05 rad/s, ~3 degrees a second, of the bias). False without sensors.
+bool motion_turning(void) {
+    pthread_mutex_lock(&g_lock);
+    bool turning = false;
+    if (g.sensors) {
+        double off2 = 0;
+        for (int i = 0; i < 3; i++) off2 += (g.mean[i] - g.bias[i]) * (g.mean[i] - g.bias[i]);
+        turning = g.gyro_sd >= 0.02 || off2 >= 0.05 * 0.05;
+    }
+    pthread_mutex_unlock(&g_lock);
+    return turning;
+}
+
 // ---- the controllers Steam Input hides
 // Steam Input hands the game its virtual gamepad, without sensors, and asks SDL (SDL_GAMECONTROLLER_IGNORE_DEVICES) to
 // leave the controllers behind it alone, so the game never saw their gyroscopes (#136, #812). They are opened anyway,
 // for their sensors only: their buttons never reach the game (motion_pad_sensor_only), Steam's virtual pad keeps
 // those. Valve's own stay hidden: SDL's Steam Controller and Deck drivers reset the controller's settings, which Steam
-// is using (the Deck's sensors are read from its HID node instead). Nintendo's too: SDL's Switch driver starts a Pro
-// Controller or a Joy-Con with its own commands, and about 20 s later Steam's reads of it failed, Steam closed it and
-// opened it again, and its virtual pad no longer reached the game at all (#136). SAVAGEWIND_STEAM_SENSORS=0: leave
+// is using (the Deck's sensors are read from its HID node instead). The 2026 Steam Controller (Triton, 0x1302-0x1305)
+// is the exception: SDL's Triton driver is the only way to read its IMU (it turns lizard mode off and asks for the raw
+// gyro and accelerometer), and it coexists with Steam reading the same controller - totk-pc-recomp reads the motion of
+// a revealed Triton this way while Steam's virtual pad keeps the buttons - so it is revealed like the others and gives
+// its sensors only. Nintendo's too: SDL's Switch driver starts a Pro Controller or a Joy-Con with its own commands,
+// and about 20 s later Steam's reads of it failed, Steam closed it and opened it again, and its virtual pad no longer
+// reached the game at all (#136). SAVAGEWIND_STEAM_SENSORS=0: leave
 // them all hidden.
 static struct { uint16_t vendor, product; } hidden[16];
 static int nhidden;
@@ -307,7 +332,9 @@ void motion_before_sdl_init(void) {
             ok = end != q && (*end == ',' || *end == ' ' || !*end);
         }
         if (ok && vendor <= 0xffff && product <= 0xffff) {
-            if (vendor == VALVE_VENDOR || vendor == NINTENDO_VENDOR) {
+            bool triton = vendor == VALVE_VENDOR && (product == 0x1302 || product == 0x1303 ||
+                                                     product == 0x1304 || product == 0x1305);
+            if ((vendor == VALVE_VENDOR || vendor == NINTENDO_VENDOR) && !triton) {
                 int n = snprintf(keep + kept, sizeof keep - kept, "%s0x%04lx/0x%04lx", kept ? "," : "", vendor, product);
                 if (n > 0 && (size_t)n < sizeof keep - kept) kept += n;
             } else if (nhidden < (int)(sizeof hidden / sizeof *hidden)) {
@@ -325,6 +352,10 @@ void motion_before_sdl_init(void) {
 
 bool motion_pad_sensor_only(SDL_Gamepad *p) {
     if (!p || !nhidden) return false;
+    // (Steam Input's own virtual pad is never one of the hidden controllers: its buttons are the game's. It can
+    // carry the same vendor and product as the controller it stands for (#1406), and a revealed Triton's ids are
+    // the ones Steam's virtual pad shows for it, so match the handle-less pad only)
+    if (SDL_GetGamepadSteamHandle(p)) return false;
     uint16_t vendor = SDL_GetGamepadVendor(p), product = SDL_GetGamepadProduct(p);
     for (int i = 0; i < nhidden; i++)
         if (hidden[i].vendor == vendor && hidden[i].product == product) return true;
@@ -455,6 +486,9 @@ void motion_pads(SDL_Gamepad *in_use, SDL_Gamepad *const *pads, int n) {
     snprintf(backend.pad_name, sizeof backend.pad_name, "%s", on && SDL_GetGamepadName(want) ? SDL_GetGamepadName(want) : "");
     backend.acc_time = backend.gyro_time = backend.acc_ts = backend.gyro_ts = 0;
     backend.sample_time = backend.rearm_time = backend.settle_ns = backend.event_gyro_time = backend.event_accel_time = 0, backend.rearm_count = 0;
+    // (its sensors have just been turned on: no re-arm before they could have sent anything. It was re-armed on the
+    // next window loop turn, a second calibration read from the controller as it connected)
+    if (on) backend.rearm_time = plat_now_ns() + PAD_POLL_REARM_NS;
     memset(backend.polled_gyro, 0, sizeof backend.polled_gyro); memset(backend.polled_accel, 0, sizeof backend.polled_accel);
     memset(backend.acc, 0, sizeof backend.acc);  // (no stale gravity from the previous controller)
     if (backend.source == SRC_PAD) select_motion(SRC_NONE);
@@ -660,17 +694,20 @@ static void sensor_accel(const double acc_in[3]) {
 // disagrees with the PC's (ck), one even period of the PC's. host: when it came, by the PC's clock (ns).
 static double clock_dt(double dt, bool dev_ok, uint64_t host) {
     if (!ck.host0 || host < ck.last || host - ck.last > 250000000ull) {  // (the first reading, or after a gap: a new window)
-        ck.host0 = ck.last = host, ck.dev = 0, ck.n = ck.bad = 0;
+        ck.host0 = ck.last = host, ck.dev = ck.host_ok = 0, ck.n = ck.bad = 0;
         return ck.host && dev_ok ? ck.period : dt;
     }
+    double since = (double)(host - ck.last) / 1e9;
     ck.last = host;
     ck.n++;
-    if (dev_ok) ck.dev += dt;
+    if (dev_ok) ck.dev += dt, ck.host_ok += since;
     else ck.bad++;
     double span = (double)(host - ck.host0) / 1e9;
     if (span >= 1 && ck.n >= 30) {
-        if (ck.bad * 10 < ck.n) {  // (a clock that stands still or jumps: those readings are timed already)
-            double ratio = ck.dev / span;
+        // (a clock that stands still or jumps: those readings are timed already. Most of the second in holes: too
+        // little to tell)
+        if (ck.bad * 10 < ck.n && ck.host_ok >= span / 2) {
+            double ratio = ck.dev / ck.host_ok, period = ck.host_ok / (ck.n - ck.bad);
             bool off = ratio < 0.8 || ratio > 1.25;
             if (off != ck.host && hs.notes < 64) {
                 hs.notes++;
@@ -678,12 +715,12 @@ static double clock_dt(double dt, bool dev_ok, uint64_t host) {
                           "(%.1f ms each)\n"
                         : "[motion] the controller's sensor clock agrees with the PC's again (%.2f times): readings timed by "
                           "it (%.1f ms each)\n",
-                    ratio, span / ck.n * 1e3);
+                    ratio, period * 1e3);
             }
             ck.host = off;
-            ck.period = span / ck.n;
+            ck.period = period;
         }
-        ck.host0 = host, ck.dev = 0, ck.n = ck.bad = 0;
+        ck.host0 = host, ck.dev = ck.host_ok = 0, ck.n = ck.bad = 0;
     }
     return ck.host && dev_ok ? ck.period : dt;
 }
@@ -719,10 +756,13 @@ void motion_sensor_event(const SDL_Event *e) {
         }
         backend.acc_time = now, backend.acc_ts = now, backend.event_accel_time = now;
         memcpy(backend.acc, d, sizeof backend.acc);
+        memcpy(backend.polled_accel, d, sizeof backend.polled_accel);  // (what SDL holds now: poll_pad_sensors)
     } else {
         if (backend.gyro_time && fresh_ts == backend.gyro_ts) { pthread_mutex_unlock(&g_lock); return; }
         backend.gyro_time = now, backend.gyro_ts = fresh_ts, backend.event_gyro_time = now;
+        memcpy(backend.polled_gyro, d, sizeof backend.polled_gyro);
     }
+    backend.rearm_count = 0;  // (a reading: the re-arms count again from here)
     if (native_first(now) && g_settings.motion_source != MOTION_SOURCE_DSU && g_settings.motion_source != MOTION_SOURCE_OFF) {
         bool changed = backend.source != SRC_PAD;
         select_motion(SRC_PAD);
@@ -925,24 +965,31 @@ static void poll_pad_sensors(uint64_t now) {
     bool want_accel = !backend.event_accel_time || now - backend.event_accel_time > DSU_TIMEOUT_NS;
     if (!want_gyro && !want_accel) return;
 
+    // SDL keeps a sensor's last reading: new only when it differs from the last one taken, by an event
+    // (motion_sensor_event) or here. (Against the last one polled, a controller whose reports stopped for half a
+    // second - a DualSense on a weak Bluetooth link - gave its last event's reading as a new one: the source came
+    // back at once on a stale reading, went again half a second later, and the motion started over twice each time.)
     float gyro[3], accel[3];
     bool new_gyro = want_gyro && SDL_GetGamepadSensorData(pad, SDL_SENSOR_GYRO, gyro, 3) &&
                     memcmp(gyro, backend.polled_gyro, sizeof gyro) &&
                     isfinite(gyro[0]) && isfinite(gyro[1]) && isfinite(gyro[2]);
-    bool new_accel = want_accel && SDL_GetGamepadSensorData(pad, SDL_SENSOR_ACCEL, accel, 3) &&
-                     memcmp(accel, backend.polled_accel, sizeof accel);
+    bool got_accel = want_accel && SDL_GetGamepadSensorData(pad, SDL_SENSOR_ACCEL, accel, 3);
+    bool new_accel = got_accel && memcmp(accel, backend.polled_accel, sizeof accel);
     if (new_accel) {
         double an = (double)accel[0]*accel[0] + (double)accel[1]*accel[1] + (double)accel[2]*accel[2];
         new_accel = isfinite(accel[0]) && isfinite(accel[1]) && isfinite(accel[2]) && an >= ACCEL_MIN_SQ && an <= ACCEL_MAX_SQ;
     }
     if (new_gyro) memcpy(backend.polled_gyro, gyro, sizeof gyro);
-    if (want_accel) memcpy(backend.polled_accel, accel, sizeof accel);  // (cache the read, so a rejected sample is not retried)
+    if (got_accel) memcpy(backend.polled_accel, accel, sizeof accel);  // (cache the read, so a rejected sample is not retried)
 
     if (!new_gyro && !new_accel) {
-        // (nothing new: re-arm a pad we own, bounded, only once it has been silent past the stall window)
+        // (nothing new: re-arm a pad we own, bounded, only once it has been silent past the stall window - since its
+        // last reading by either way, or since its sensors were turned on: motion_pads)
         bool ours = backend.pad_why == PAD_IN_USE && !input_pad_sensor_only(pad);
-        if (ours && backend.rearm_count < 3 && now >= backend.rearm_time &&
-            (!backend.sample_time || now - backend.sample_time > PAD_POLL_REARM_NS)) {
+        uint64_t last = backend.sample_time;
+        if (backend.event_gyro_time > last) last = backend.event_gyro_time;
+        if (backend.event_accel_time > last) last = backend.event_accel_time;
+        if (ours && backend.rearm_count < 3 && now >= backend.rearm_time && now > last + PAD_POLL_REARM_NS) {
             uint32_t pad_id = backend.pad_id;
             pthread_mutex_unlock(&g_lock);  // (the toggles are device I/O over USB/Bluetooth: don't hold the lock across them)
             SDL_SetGamepadSensorEnabled(pad, SDL_SENSOR_GYRO, false);
@@ -1124,10 +1171,17 @@ static struct {
     double yaw, pitch, roll;     // the newest sample's orientation as the game gets it
     Quat sensor_q, output_q;     // physical pose last consumed, and delivered pose (no Euler singularity)
     Mat m;                       // ... as a matrix
+    Mat before;                  // ... and the sample before it
     double angle[3];             // turns, summed
     uint64_t last_ns;            // last update (the mouse tilt's levelling, scripted turning)
     double sc_yaw, sc_pitch;     // scripted turning so far
     uint64_t logged;
+    // What the game reads (deliver): the samples above as they come, or one a frame between the last two of them
+    SixAxisState out[NSAMPLES];  // the 16 newest (out_head: the newest)
+    int out_head;
+    int64_t out_number, seen;    // the number given to the newest; the last of the samples above taken in
+    uint64_t read_ns, between_until;
+    Mat out_m;
 } s;
 RT_ON_RESET(motion_reboot_reset) {
     pthread_mutex_lock(&g_lock);
@@ -1227,9 +1281,10 @@ void motion_virtual_end(void) {
     g.sc_pitch = g.sc_roll = g.sc_pitch_speed = g.sc_yaw_speed = 0;
     g.recenter = false;
     if (s.src == 0) {
-        int64_t sampling = s.sampling;
+        int64_t sampling = s.sampling, number = s.out_number;
         memset(&s, 0, sizeof s);
         s.sampling = sampling;
+        s.out_number = number;
     }
     pthread_mutex_unlock(&g_lock);
 }
@@ -1318,7 +1373,9 @@ static void fill(SixAxisState *st, Mat m, const double gyro[3], const double lin
 // Physical motion is an incremental rotation in controller axes. Euler yaw/roll become
 // ambiguous at vertical, and clamping Euler pitch makes an overhead controller stop
 // responding. Keep the full pose; sensitivity/inversion was already applied at sensor rate.
-static void sensor_samples(int kind, uint64_t n, Quat pose) {
+// Its speed is over the time that passed (dt, seconds), not the n samples': at 120 fps a frame's 8.3 ms make one or two
+// samples of 5 ms, and a turn moved the aim 11% further than at 60.
+static void sensor_samples(int kind, uint64_t n, double dt, Quat pose) {
     Quat current = qnorm(pose);
     double v[3] = {0};
     if (kind != s.src) {
@@ -1342,11 +1399,12 @@ static void sensor_samples(int kind, uint64_t n, Quat pose) {
     double h = a / (2 * n), k = a > 1e-12 ? sin(h) / a : 1.0 / (2 * n);
     Quat step = {cos(h), v[0] * k, v[1] * k, v[2] * k};
     double gyro[3];
-    for (int i = 0; i < 3; i++) gyro[i] = v[i] / (n * (SAMPLE_NS / 1e9) * 2 * PI);
+    for (int i = 0; i < 3; i++) gyro[i] = v[i] / (dt * 2 * PI);
     for (uint64_t j = 0; j < n; j++) {
         s.output_q = qnorm(qmul(s.output_q, step));
+        memcpy(s.before, s.m, sizeof s.before);
         quat_mat(s.output_q, s.m);
-        for (int i = 0; i < 3; i++) s.angle[i] += gyro[i] * (SAMPLE_NS / 1e9);
+        for (int i = 0; i < 3; i++) s.angle[i] += v[i] / (n * 2 * PI);
         s.head = (s.head + 1) % NSAMPLES;
         SixAxisState *st = &s.ring[s.head];
         st->sampling_number = ++s.sampling;
@@ -1380,6 +1438,7 @@ static void update(uint64_t now) {
             fill(&s.ring[i], s.m, zero, zero);
         }
         s.head = NSAMPLES - 1;
+        memcpy(s.before, s.m, sizeof s.before);
         s.t = now;
         s.init = true;
         return;
@@ -1409,7 +1468,7 @@ static void update(uint64_t now) {
                                                                 : "nothing yet: no accelerometer reading (lying still)");
     }
     if (kind) {
-        sensor_samples(kind, n, kind & 1 ? g.aim_q : g.q);
+        sensor_samples(kind, n, dt, kind & 1 ? g.aim_q : g.q);
         goto motion_log;
     }
     double yaw = virtual_yaw(), pitch = virtual_pitch(), roll = virtual_roll();
@@ -1423,7 +1482,11 @@ static void update(uint64_t now) {
     const double *lin = zero;
     for (uint64_t j = 1; j <= n; j++) {  // (in between: the way there in equal steps)
         Mat m;
-        pc_gyro_follow(virtual_now, virtual_target, SAMPLE_NS / 1e9);
+        // (the first sample took the whole turn and the newest, whose speed the game's aim reads, stood still: at 60
+        // fps and below the mouse with the tilt key held did not move the aim)
+        double next[3];
+        for (int i = 0; i < 3; i++) next[i] = virtual_now[i] + (virtual_target[i] - virtual_now[i]) / (double)(n - j + 1);
+        pc_gyro_follow(virtual_now, next, SAMPLE_NS / 1e9);
         euler_mat(virtual_now[0], virtual_now[1], virtual_now[2], m);
         // the turn from the last sample: R_last^T R_now as a rotation vector, per second, in turns
         Mat d;
@@ -1437,6 +1500,7 @@ static void update(uint64_t now) {
             gyro[i] = v[i] * a / (SAMPLE_NS / 1e9) / (2 * PI);
             s.angle[i] += gyro[i] * (SAMPLE_NS / 1e9);
         }
+        memcpy(s.before, s.m, sizeof s.before);
         memcpy(s.m, m, sizeof m);
         s.head = (s.head + 1) % NSAMPLES;
         SixAxisState *st = &s.ring[s.head];
@@ -1459,6 +1523,68 @@ motion_log:
             hs.max_gap / 1e6, hs.host_ns ? (double)(SDL_GetTicksNS() - hs.host_ns) / 1e6 : -1.0, hs.reads);
         hs.gyro = hs.accel = hs.fused = hs.stalled = hs.jumped = hs.repeated = hs.reads = 0, hs.max_gap = 0;
     }
+}
+
+// The turn from pose a to pose b, in the controller's axes (a rotation vector, radians)
+static void pose_turn(Mat a, Mat b, double v[3]) {
+    Mat d;
+    for (int r = 0; r < 3; r++)
+        for (int c = 0; c < 3; c++) d[r][c] = a[0][r] * b[0][c] + a[1][r] * b[1][c] + a[2][r] * b[2][c];
+    v[0] = (d[2][1] - d[1][2]) / 2, v[1] = (d[0][2] - d[2][0]) / 2, v[2] = (d[1][0] - d[0][1]) / 2;
+    double sn = sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]), cs = (d[0][0] + d[1][1] + d[2][2] - 1) / 2;
+    double k = sn > 1e-12 ? atan2(sn, cs) / sn : 1;
+    for (int i = 0; i < 3; i++) v[i] *= k;
+}
+
+// The samples made by now, for the game to read. It reads once a frame and was made for 30 of them a second, so every
+// read of a Switch finds new samples. Above 200 fps some reads found none, and the game took that as the controller
+// standing still and started its aim over: at 300 fps a turn moved the aim a tenth of what it does at 60 (#1506, #1856:
+// "slow in shrines", where the frame rate was higher). So once a read finds nothing new, and for a second after the
+// last one that did, each frame gets one sample of its own: the pose 5 ms ago, between the last two samples, and the
+// turn since the frame before. SAVAGEWIND_NO_MOTION_BETWEEN=1: the 200 Hz samples only.
+static void deliver(uint64_t now) {
+    static int off = -1;
+    if (off < 0) off = getenv("SAVAGEWIND_NO_MOTION_BETWEEN") != NULL;
+    int64_t fresh = s.sampling - s.seen;
+    if (!s.read_ns) memcpy(s.out_m, s.m, sizeof s.out_m);
+    else if (!fresh && (off || now - s.read_ns < 1000000)) return;  // (another handle, read in the same frame)
+    if (!fresh) s.between_until = now + 1000000000ull;
+    s.seen = s.sampling;
+    if (now >= s.between_until) {
+        if (fresh > NSAMPLES) fresh = NSAMPLES;
+        for (int64_t i = fresh - 1; i >= 0; i--) {
+            s.out_head = (s.out_head + 1) % NSAMPLES;
+            s.out[s.out_head] = s.ring[(s.head - i + NSAMPLES) % NSAMPLES];
+            s.out[s.out_head].sampling_number = ++s.out_number;
+        }
+        memcpy(s.out_m, s.m, sizeof s.out_m);
+    } else {
+        double part = now > s.t ? (double)(now - s.t) / SAMPLE_NS : 0, dt = (double)(now - s.read_ns) / 1e9;
+        double v[3], gyro[3], angle[3];
+        pose_turn(s.before, s.m, v);
+        double full = sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]);
+        if (part > 1) part = 1;
+        Mat step, m;
+        quat_mat(rotation_step(v, full > 0 ? part : 0), step);
+        for (int r = 0; r < 3; r++)
+            for (int c = 0; c < 3; c++)
+                m[r][c] = s.before[r][0] * step[0][c] + s.before[r][1] * step[1][c] + s.before[r][2] * step[2][c];
+        double turn[3];
+        pose_turn(s.out_m, m, turn);
+        memcpy(angle, s.angle, sizeof angle);
+        for (int i = 0; i < 3; i++) {
+            gyro[i] = turn[i] / (dt * 2 * PI);
+            s.angle[i] -= v[i] * (1 - part) / (2 * PI);
+        }
+        s.out_head = (s.out_head + 1) % NSAMPLES;
+        SixAxisState *st = &s.out[s.out_head];
+        fill(st, m, gyro, s.src ? g.lin : (const double[3]){0});
+        st->delta_time = (int64_t)(now - s.read_ns);
+        st->sampling_number = ++s.out_number;
+        memcpy(s.angle, angle, sizeof angle);
+        memcpy(s.out_m, m, sizeof s.out_m);
+    }
+    s.read_ns = now;
 }
 
 // ---- nn::hid
@@ -1498,13 +1624,15 @@ HLE_FUNC("_ZN2nn3hid22GetSixAxisSensorStatesEPNS0_18SixAxisSensorStateEiRKNS0_19
     if (count > NSAMPLES) count = NSAMPLES;
     pthread_mutex_lock(&g_lock);
     hs.reads++;
-    update(plat_now_ns());
+    uint64_t now = plat_now_ns();
+    update(now);
+    deliver(now);
     for (int i = 0; i < count; i++) {
         if ((h >> 8 & 0xff) == 0) {
-            out[i] = s.ring[(s.head - i + NSAMPLES) % NSAMPLES];
+            out[i] = s.out[(s.out_head - i + NSAMPLES) % NSAMPLES];
         } else {
             memset(&out[i], 0, sizeof out[i]);
-            out[i].sampling_number = s.sampling - i;
+            out[i].sampling_number = s.out_number - i;
         }
     }
     pthread_mutex_unlock(&g_lock);

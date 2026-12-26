@@ -83,7 +83,8 @@ def main():
            'FAKE_XR_LIVE': live, 'FAKE_XR_CAPTURE_EVERY': '0', 'SAVAGEWIND_VR_ROOMSCALE': '0',
            # (the hour held at noon: 2 runs in 14 walked into the evening's shade, the grass's differences under --level,
            #  0.6% on every capture, a pass that measured nothing)
-           'SAVAGEWIND_TEST_TIME': '12'}
+           # (and the weather clear: under dark clouds all was 0.4% and Link's walk 21.9%, 2026-12-24)
+           'SAVAGEWIND_TEST_TIME': '12', 'SAVAGEWIND_TEST_WEATHER': 'clear'}
     for kv in a.env:
         k, v = kv.split('=', 1)
         env[k] = v

@@ -13,6 +13,7 @@
 #include "../prof.h"
 #include "../benchopt.h"
 #include "../perfmon.h"
+#include "../perfcount.h"
 #include "nvn.h"
 #include "save_preview.h"
 #include "output_scale.h"  // (dynamic_res_tick: Video > Advanced > Dynamic resolution)
@@ -176,7 +177,7 @@ bool nvn_timeline(void) {
 // At most QUEUE_AHEAD presents wait in the queue (SAVAGEWIND_QUEUE_AHEAD, default 1): a guest further ahead waits.
 // SAVAGEWIND_ASYNC_EXEC=0: everything runs on the calling thread (as before).
 enum { QOP_EXEC, QOP_FENCE, QOP_PRESENT, QOP_TEXTURE_FINALIZE, QOP_SYNC_FREE };
-typedef struct { int op; uint64_t a; void *p; uint64_t frame; } QOp;  // (frame: the game's frame for NVIDIA Reflex, 0: none)
+typedef struct { int op; uint64_t a; void *p; uint64_t frame; float link[3]; bool has_link; } QOp;  // (frame: the game's frame for NVIDIA Reflex, 0: none; link: exec_link)
 // The game's frame being made (NVIDIA Reflex: nvnQueuePresentTexture, backend_frame_start): its command lists and its
 // present carry its id through the queue; 0 while Reflex and its reports are off
 static _Atomic uint64_t g_lat_frame;
@@ -191,16 +192,7 @@ static _Atomic bool q_stopping;
 static _Atomic bool q_exited;
 static _Atomic bool q_started;   // queue_start made the thread: nvn_queue_stop must not wait for one that never was
 
-static bool async_exec(void) {
-    static int on = -1;
-    if (on < 0) {
-        const char *e = getenv("SAVAGEWIND_ASYNC_EXEC");
-        on = !e || atoi(e) != 0;
-        if (getenv("SAVAGEWIND_QUEUE_AHEAD")) g_q_ahead = atoi(getenv("SAVAGEWIND_QUEUE_AHEAD")) > 0 ? atoi(getenv("SAVAGEWIND_QUEUE_AHEAD")) : 1;
-        LOG("[nvn] command lists run %s\n", on ? "on the submission thread" : "on the submitting thread");
-    }
-    return on;
-}
+static bool queue_started(void) { return atomic_load_explicit(&q_started, memory_order_acquire); }
 
 // SAVAGEWIND_FRAME_LOG=2: an "[fsplit]" line per present with when each step of the frame happened, in ms before the
 // present ends: the main thread's VFR update and its GPU wait (nvnSyncWait), the submit, the list's translation, the
@@ -219,6 +211,26 @@ static void frame_split_log(void) {
     #undef FS
 }
 
+// Link's position (uking::act::PlayerInfo +0x88) when the game submitted the command list being run, for the Link box
+// of frame generation's and DLSS's camera motion vectors (vulkan/exec.c fg_draw), which goes with the camera the list
+// draws with. The game moves him in its next frame's update once the render thread has presented, while the queue may
+// still be translating this frame: read there, it was the next frame's in 105 of 119 frames of a run at ~40 drawn fps
+// (frame generation on, Link running), against this frame's camera. The box then moved by 0 or two frames' steps
+// instead of one, and Link stepped forward and back in the generated frames. The render thread's submit comes after
+// the frame's update and before the next one (never moved in between in 6,517 frames).
+static float exec_link_pos[3];  // (the thread running the lists: the queue's, or the submitting one)
+static bool exec_has_link;
+static bool link_now(float *pos) {
+    uint64_t pinfo = g_site.player_info ? *(volatile uint64_t *)(uintptr_t)g_site.player_info : 0;
+    if (!pinfo) return false;
+    for (int i = 0; i < 3; i++) pos[i] = *(volatile float *)(uintptr_t)(pinfo + 0x88 + 4 * i);
+    return true;
+}
+bool nvn_exec_link(float pos[3]) {
+    if (exec_has_link) memcpy(pos, exec_link_pos, sizeof exec_link_pos);
+    return exec_has_link;
+}
+
 static void qop_run(const QOp *o) {
     static uint64_t submit_frame;  // (the frame whose command lists the queue runs)
     switch (o->op) {
@@ -228,6 +240,8 @@ static void qop_run(const QOp *o) {
             submit_frame = o->frame;
             backend_frame_submit(o->frame);  // (0: Reflex turned off, its submissions carry no id again)
         }
+        exec_has_link = o->has_link;
+        memcpy(exec_link_pos, o->link, sizeof exec_link_pos);
         if (frame_split()) g_fs_x0 = plat_now_ns();
         backend_execute(o->a);
         if (frame_split()) g_fs_x1 = plat_now_ns();
@@ -323,18 +337,35 @@ static bool q_reached(uint64_t k) { return g_q_done >= k; }
 static bool q_room(uint64_t present) { return g_q_put - g_q_done < QCAP && (!present || g_q_presents < g_q_ahead); }
 
 static void queue_start(void) {
-    pthread_t t;
-    if (pthread_create(&t, NULL, queue_thread, NULL)) return;  // (exit) q_started stays false, so nothing waits for it
-    atomic_store_explicit(&q_started, true, memory_order_release);
+    const char *e = getenv("SAVAGEWIND_ASYNC_EXEC");
+    if (!e || atoi(e) != 0) {
+        const char *ahead = getenv("SAVAGEWIND_QUEUE_AHEAD"); int n = ahead ? atoi(ahead) : 0;
+        if (n > 0) g_q_ahead = n;
+
+        pthread_t t;
+        int err = pthread_create(&t, NULL, queue_thread, NULL);
+        if (!err) atomic_store_explicit(&q_started, true, memory_order_release);
+        else LOG("[nvn] could not start the submission thread (error %d)\n", err);
+    }
+    LOG("[nvn] command lists run %s\n", queue_started() ? "on the submission thread" : "on the submitting thread");
 }
-static uint64_t queue_put(int op, uint64_t a, void *p) {
+
+// Decide before choosing the path for the first operation. No worker means the same path as ASYNC_EXEC=0.
+static bool async_exec(void) {
     static pthread_once_t once = PTHREAD_ONCE_INIT;
     pthread_once(&once, queue_start);
+    return queue_started();
+}
+
+static uint64_t queue_put(int op, uint64_t a, void *p) {
     // (exit) nothing would run it after nvn_queue_stop; 0 = nothing to wait for
     if (atomic_load_explicit(&q_stopping, memory_order_acquire)) return 0;
+    float link[3] = {0, 0, 0};
+    bool has_link = op == QOP_EXEC && link_now(link);  // (exec_link: now, on the game's thread)
     pthread_mutex_lock(&g_q_lock);
     queue_block(q_room, op == QOP_PRESENT);
-    g_q[g_q_put % QCAP] = (QOp){op, a, p, atomic_load_explicit(&g_lat_frame, memory_order_relaxed)};
+    g_q[g_q_put % QCAP] = (QOp){op, a, p, atomic_load_explicit(&g_lat_frame, memory_order_relaxed), {link[0], link[1], link[2]},
+                                has_link};
     uint64_t k = ++g_q_put;
     if (op == QOP_PRESENT) g_q_presents++;
     pthread_cond_signal(&g_q_work);
@@ -351,7 +382,7 @@ static void queue_wait(uint64_t k) {
     queue_block(q_reached, k);
     pthread_mutex_unlock(&g_q_lock);
 }
-void nvn_queue_idle(void) { if (async_exec()) queue_wait(~0ull); }  // (runtime/main.c reboot: guest threads stopped)
+void nvn_queue_idle(void) { if (queue_started()) queue_wait(~0ull); }  // (runtime/main.c reboot: guest threads stopped)
 
 static void q_cond_timedwait(pthread_cond_t *cv, uint64_t ns) {  // (g_q_lock held)
     struct timespec ts;
@@ -364,7 +395,7 @@ static void q_cond_timedwait(pthread_cond_t *cv, uint64_t ns) {  // (g_q_lock he
 
 // (exit) stop the queue thread; nothing of the game's is submitted after. Bounded wait (never joined); a running list/present finishes.
 void nvn_queue_stop(void) {
-    if (!async_exec() || !atomic_load_explicit(&q_started, memory_order_acquire)) return;  // SAVAGEWIND_ASYNC_EXEC=0, or no submit ever ran
+    if (!queue_started()) return;  // SAVAGEWIND_ASYNC_EXEC=0, or no submit ever ran
     if (atomic_load_explicit(&q_exited, memory_order_acquire)) return;
     atomic_store_explicit(&q_stopping, true, memory_order_release);
     pthread_mutex_lock(&g_q_lock);
@@ -390,6 +421,7 @@ NVN(nvnQueueSubmitCommands) {
         for (int i = 0; i < n; i++) queue_put(QOP_EXEC, handles[i], NULL);
         return;
     }
+    exec_has_link = link_now(exec_link_pos);
     if (host_work()) kernel_host_work_begin();
     for (int i = 0; i < n; i++) backend_execute(handles[i]);
     if (host_work()) kernel_host_work_end();
@@ -398,7 +430,7 @@ NVN(nvnQueueSubmitCommands) {
 NVN(nvnQueueFlush) { (void)c; }
 NVN(nvnQueueFinish) {
     (void)c;
-    if (async_exec()) queue_wait(~0ull);
+    if (queue_started()) queue_wait(~0ull);
     if (host_work()) kernel_host_work_begin();
     renderer_sync();
     if (host_work()) kernel_host_work_end();
@@ -454,7 +486,7 @@ NVN(nvnSyncWait) {  // NVN_SYNC_WAIT_RESULT_ALREADY_SIGNALED
        (unsigned long long)vk_completed_seq(), (unsigned long long)c->x[30]);
     // the queue first: up to the fence that sets it (a fence inside a command list: everything submitted so far)
     if (frame_split() && s->ticket) g_fs_sync0 = plat_now_ns();
-    if (async_exec()) queue_wait(flush || whole || s->in_list ? ~0ull : s->ticket);
+    if (queue_started()) queue_wait(flush || whole || s->in_list ? ~0ull : s->ticket);
     if (host_work()) kernel_host_work_begin();
     if (flush) renderer_flush();
     else if (whole) renderer_sync();
@@ -1446,6 +1478,7 @@ uint64_t g_pace_sleep_ns;  // (VK_PROF hitch lines) time present_pace slept
 // the delay Reflex takes away. The grid stays for the game's clock while the presents keep within a period of it.
 static void present_pace(int interval) {
     SW_ZONE("present pace");
+    kernel_frame_thread();
     static int cap = -1;
     static uint64_t last;
     if (cap < 0) cap = getenv("SAVAGEWIND_FPS_CAP") ? atoi(getenv("SAVAGEWIND_FPS_CAP")) : 60;
@@ -1461,6 +1494,7 @@ static void present_pace(int interval) {
     if (last && now < target && !reflex) kernel_sleep_until_ns(target);
     uint64_t t1 = plat_now_ns();
     g_pace_sleep_ns += t1 - now;
+    perfcount_add(PC_PACE_NS, t1 - now);
     now = t1;
     // (steady cadence; after a long frame, start again; with Reflex also after one a whole period early)
     last = last && now < target + period && (!reflex || now + period > target) ? target : now;

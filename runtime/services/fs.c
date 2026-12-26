@@ -32,11 +32,13 @@
 #include "../nvn/glyphs.h"
 #include "../nvn/hw_illust.h"
 #include "../nvn/text_upscale.h"
+#include "../gamefs.h"
 #include "../romfs_image.h"
 #include "../settings.h"
 #include "../shrine_sensor.h"
 #include "../music_volume.h"
 #include "archive.h"
+#include "armor_look.h"
 #include "fs_layout.h"
 #include "save_convert.h"
 #include "save_history_play.h"
@@ -89,6 +91,8 @@ typedef struct {
     uint8_t *voice_banks;    // the text language's voice banks with the chosen voices' lengths (bars_hybrid)
     uint8_t **voice_packs;   // Pack/TitleBG_*.pack with the chosen voices' NV_Custom_NoActor.bars / StaticVoicePack.ssarc
     int nvoice_packs;
+    uint8_t **look_packs;    // Actor/Pack/Armor_*.sbactorpack with another armor's look (armor_look_patch)
+    int nlook_packs;
     uint8_t *font_arcs[8];   // Font/Font_*.sbfarc with the HUD letters' cells as wide as the letters (font_widths_patch)
 } RomImage;
 #define AOC_MAX 8
@@ -116,6 +120,8 @@ RT_ON_RESET(fs_reset) {
         free(m->tips_pack);
         for (int p = 0; p < m->nvoice_packs; p++) free(m->voice_packs[p]);
         free(m->voice_packs);
+        for (int p = 0; p < m->nlook_packs; p++) free(m->look_packs[p]);
+        free(m->look_packs);
         for (int f = 0; f < 8; f++) free(m->font_arcs[f]);
         romfs_image_close(m->img);
         *m = (RomImage){0};
@@ -935,7 +941,9 @@ static void inventory_layout_from_overlay(const char *host) {
 // its alignment) and the pack is served from memory; the archive's ResourceSizeTable entry grows with it.
 // SAVAGEWIND_NO_HUD_LETTERS=1: the game's letters.
 
-#define HUD_ICON_SCALE 1.5f
+// (the size each dim icon is drawn at, from the letter's: at 1.5 the wide keys, Space and Shift, reached into the lit
+// button's circle, #1799)
+#define HUD_ICON_SCALE 1.25f
 
 // One layout (FLYT, little-endian, a single font), patched into out (room for n + 64 bytes); returns its size or 0
 static size_t hud_letters_flyt(const uint8_t *b, size_t n, uint8_t *out, int which, const int pos[4], int *panes) {
@@ -1632,18 +1640,24 @@ static void font_widths_patch(const uint8_t *fmeta, uint64_t foff, uint64_t fsz)
             font_pack_note(host);
     }
     if (getenv("SAVAGEWIND_NO_HUD_LETTERS")) return;
-    int done = 0, nf = 0;
+    int done = 0, nf = 0, mods = 0;
     for (int k = 0; k < R->rom_nfiles && nf < 8; k++) {
         const char *p = R->rom_files[k].path;
         size_t pl = strlen(p);
         if (strncmp(p, "Font/Font_", 10) || pl < 7 || strcmp(p + pl - 7, ".sbfarc")) continue;
         char host[1200];
-        if (mods_find_file(R->ov_sub, p, host, sizeof host, NULL, 0)) continue;  // (a mod's own font: left as it is)
-        size_t zn = R->rom_files[k].size, an = 0, outn = 0;
-        if (zn < 16 || zn > (64u << 20)) continue;
+        // (a mod's own font, a translation's: its copy gets the widths. Left as it was, the dim B and Y were drawn from
+        // those cells' own places, off centre and over the A, #1799)
+        bool mod = mods_find_file(R->ov_sub, p, host, sizeof host, NULL, 0);
+        FILE *hf = mod ? fopen(host, "rb") : NULL;
+        long hn = hf && !fseek(hf, 0, SEEK_END) ? ftell(hf) : -1;
+        size_t zn = mod ? (hn > 0 ? (size_t)hn : 0) : R->rom_files[k].size, an = 0, outn = 0;
+        if (zn < 16 || zn > (64u << 20)) { if (hf) fclose(hf); continue; }
         uint8_t *z = malloc(zn), *arc = NULL, *out = NULL;
-        if (z && romfs_image_pread(R->img, z, zn, R->rom_files[k].off) == (ssize_t)zn && !memcmp(z, "Yaz0", 4))
-            arc = yaz0_unpack(z, zn, &an);
+        bool got = z && (mod ? !fseek(hf, 0, SEEK_SET) && fread(z, 1, zn, hf) == zn
+                             : romfs_image_pread(R->img, z, zn, R->rom_files[k].off) == (ssize_t)zn);
+        if (hf) fclose(hf);
+        if (got && !memcmp(z, "Yaz0", 4)) arc = yaz0_unpack(z, zn, &an);
         uint32_t doff, s, e;
         bool changed = false;
         if (arc && sarc_find(arc, an, "External_00.bffnt", &doff, &s, &e) >= 0 && e > s && doff + e <= an) {
@@ -1676,11 +1690,11 @@ static void font_widths_patch(const uint8_t *fmeta, uint64_t foff, uint64_t fsz)
             if (R->ov_n == R->ov_cap) { R->ov_cap = R->ov_cap ? R->ov_cap * 2 : 256; R->ov = realloc(R->ov, sizeof *R->ov * R->ov_cap); }
             R->ov[R->ov_n++] = (Overlay){R->ov_end, size, NULL, -1, out};
             R->ov_end = (R->ov_end + size + 0xF) & ~0xFull;
-            done++;
+            done++, mods += mod;
         }
         free(z), free(arc);
     }
-    if (nf || done) LOG("[fs] HUD letters: %d font archive(s) with the letters' widths\n", done);
+    if (nf || done) LOG("[fs] HUD letters: %d font archive(s) with the letters' widths (%d of them a mod's)\n", done, mods);
 }
 
 // (Savage Wind+) Video > Haze: the air's haze. BOTW's outdoor haze is its atmospheric scattering, set per climate in
@@ -2349,6 +2363,107 @@ static void vr_tips_patch(const uint8_t *fmeta, uint64_t foff, uint64_t fsz) {
 }
 #endif
 
+// ---- Gameplay > Armor look: every piece of armor for the head (chest, legs) is served with the look of the chosen one
+// (armor_look.c), so whatever Link puts on looks like it
+// An armor's pack, unpacked: the mod's that replaces it, or the game's
+static uint8_t *armor_pack(const char *path, int k, size_t *n) {
+    char host[1200];
+    size_t zn = 0;
+    uint8_t *z = NULL;
+    if (mods_find_file(R->ov_sub, path, host, sizeof host, NULL, 0)) {
+        FILE *f = fopen(host, "rb");
+        if (!f) return NULL;
+        fseek(f, 0, SEEK_END);
+        long size = ftell(f);
+        rewind(f);
+        zn = size > 0 ? (size_t)size : 0;
+        if ((z = malloc(zn ? zn : 1)) && fread(z, 1, zn, f) != zn) free(z), z = NULL;
+        fclose(f);
+    } else {
+        zn = R->rom_files[k].size;
+        if ((z = malloc(zn ? zn : 1)) && romfs_image_pread(R->img, z, zn, R->rom_files[k].off) != (ssize_t)zn) free(z), z = NULL;
+    }
+    uint8_t *d = z ? yaz0_unpack(z, zn, n) : NULL;
+    free(z);
+    return d;
+}
+
+// A file served from memory (z, zn bytes, freed with the image)
+static bool armor_serve(int k, uint8_t *z, size_t zn, const uint8_t *fmeta, uint64_t foff, uint64_t fsz) {
+    uint8_t **packs = z ? realloc(R->look_packs, sizeof *packs * (size_t)(R->nlook_packs + 1)) : NULL;
+    if (packs) R->look_packs = packs;
+    if (!packs) { free(z); return false; }
+    R->look_packs[R->nlook_packs++] = z;
+    meta_copy(fmeta, foff, fsz);
+    uint64_t rel = R->ov_end - R->rom_data_off, size = zn;
+    memcpy(R->ov_meta + R->rom_files[k].meta + 8, &rel, 8);
+    memcpy(R->ov_meta + R->rom_files[k].meta + 0x10, &size, 8);
+    if (R->ov_n == R->ov_cap) { R->ov_cap = R->ov_cap ? R->ov_cap * 2 : 256; R->ov = realloc(R->ov, sizeof *R->ov * R->ov_cap); }
+    R->ov[R->ov_n++] = (Overlay){R->ov_end, size, NULL, -1, z};
+    R->ov_end = (R->ov_end + size + 0xF) & ~0xFull;
+    return true;
+}
+static uint8_t *armor_pack_again(int k, const uint8_t *d, size_t n, size_t *zn) {
+    uint8_t head[16] = {0};
+    return d && romfs_image_pread(R->img, head, 16, R->rom_files[k].off) == 16 ? yaz0_pack(d, n, head, zn) : NULL;
+}
+
+static void armor_look_patch(const uint8_t *fmeta, uint64_t foff, uint64_t fsz) {
+    static const char info_path[] = "Actor/ActorInfo.product.sbyml";
+    const struct { const char *look, *part; } slots[] = {
+        {g_settings.look_head, "_Head"}, {g_settings.look_upper, "_Upper"}, {g_settings.look_lower, "_Lower"}};
+    if (!slots[0].look[0] && !slots[1].look[0] && !slots[2].look[0]) return;
+    int ik = 0;
+    while (ik < R->rom_nfiles && strcmp(R->rom_files[ik].path, info_path)) ik++;
+    size_t in = 0, zn = 0;
+    uint8_t *info = ik < R->rom_nfiles ? armor_pack(info_path, ik, &in) : NULL;
+    if (!info) { LOG("[fs] armor look: no ActorInfo, every armor as worn\n"); return; }
+    for (int s = 0; s < 3; s++) {
+        const char *look = slots[s].look;
+        if (!look[0]) continue;
+        char path[160];
+        snprintf(path, sizeof path, "Actor/Pack/%s.sbactorpack", look);
+        int lk = 0, done = 0, failed = 0;
+        while (lk < R->rom_nfiles && strcmp(R->rom_files[lk].path, path)) lk++;
+        size_t ln = 0, bytes = 0;
+        uint8_t *lp = lk < R->rom_nfiles ? armor_pack(path, lk, &ln) : NULL;
+        if (!lp || !strstr(look, slots[s].part) || !armor_look_info(info, in, slots[s].part, look)) {
+            LOG("[fs] armor look: %s is not in the game files as expected, armor there as worn\n", look);
+            free(lp);
+            continue;
+        }
+        for (int i = 0; i < R->rom_nfiles; i++) {
+            const char *p = R->rom_files[i].path;
+            char real[64];
+            if (i == lk || strncmp(p, "Actor/Pack/Armor_", 17) || p[17] < '0' || p[17] > '9') continue;
+            snprintf(real, sizeof real, "%.*s", (int)strcspn(p + 11, "."), p + 11);
+            if (!strstr(real, slots[s].part)) continue;
+            size_t rn = 0, n = 0;
+            uint32_t link = 0, param = 0;
+            uint8_t *rp = armor_pack(p, i, &rn);
+            uint8_t *d = rp ? armor_look_pack(real, rp, rn, look, lp, ln, &n, &link, &param) : NULL;
+            uint8_t *z = armor_pack_again(i, d, n, &zn);
+            free(rp), free(d);
+            if (!armor_serve(i, z, zn, fmeta, foff, fsz)) { failed++; continue; }
+            // their room in the ResourceSizeTable (rstb_patch): the pack, and the two files in it that are the armor's own
+            char name[3][160];
+            snprintf(name[0], sizeof name[0], "%s", p);
+            snprintf(name[1], sizeof name[1], "Actor/ActorLink/%s.bxml", real);
+            snprintf(name[2], sizeof name[2], "Actor/GeneralParamList/%s.bgparamlist", real);
+            const uint64_t grow[3] = {n > rn ? n - rn : 0, link, param};
+            R->grown = realloc(R->grown, sizeof *R->grown * (R->ngrown + 3));
+            for (int g = 0; g < 3; g++)
+                if (grow[g]) R->grown[R->ngrown++] = (GrownFile){strdup(name[g]), grow[g]};
+            done++, bytes += zn;
+        }
+        free(lp);
+        LOG("[fs] armor look: %d packs look like %s (%zu KB)%s\n", done, look, bytes >> 10, failed ? ", some left as they are" : "");
+    }
+    uint8_t *z = armor_pack_again(ik, info, in, &zn);
+    free(info);
+    if (!armor_serve(ik, z, zn, fmeta, foff, fsz)) LOG("[fs] armor look: ActorInfo could not be packed\n");
+}
+
 static void rom_index(void) {
     uint64_t h[10];
     if (romfs_image_pread(R->img, h, sizeof h, 0) != (ssize_t)sizeof h) return;
@@ -2438,6 +2553,7 @@ static void rom_index(void) {
 #ifdef SW_VR
     vr_tips_patch(fmeta, foff, fsz);
 #endif
+    if (R == &images[0]) armor_look_patch(fmeta, foff, fsz);
     text_sheets_scan();
     menu_tex_scan();
     if (R == &images[0] && !atomic_load_explicit(&inventory_clip_layout_valid, memory_order_acquire))
@@ -2580,7 +2696,7 @@ static void music_note_read(RomImage *m, uint64_t off) {
         else if (off >= m->rom_files[mid].off + m->rom_files[mid].size) lo = mid + 1;
         else f = &m->rom_files[mid];
     }
-    if (!f || !music_path(f->path)) return;
+    if (!f || (!music_path(f->path) && !voice_path(f->path) && !scene_path(f->path))) return;
     static pthread_mutex_t lock = PTHREAD_MUTEX_INITIALIZER;
     static const RomFile *done[2048];
     static int ndone;
@@ -2612,6 +2728,22 @@ int fs_recent_files(const char **out, int max) {
 // Path of the game's RomFS file containing image offset `off` (NULL if none).
 const char *romfs_file_at(uint64_t off) { return image_file_at(&images[0], off); }
 
+// SAVAGEWIND_LOG_READS=<ms>: each read of the game's files that took that long or longer, with when it ended (0: every one)
+static void log_read(const RomImage *m, uint64_t off, uint64_t size, uint64_t start) {
+    static double from = -2;
+    if (from == -2) {
+        const char *e = getenv("SAVAGEWIND_LOG_READS");
+        from = e ? atof(e) : -1;
+    }
+    if (from < 0) return;
+    uint64_t end = plat_now_ns();
+    double ms = (end - start) / 1e6;
+    if (ms < from) return;
+    const char *path = image_file_at(m, off);
+    LOG("[fs] read t=%.3f %.2f ms %llu bytes at %llx%s %s\n", end / 1e9, ms, (unsigned long long)size,
+        (unsigned long long)off, m == &images[0] ? "" : " aoc", path ? path : "(tables)");
+}
+
 // ------------------------------------------------------------------ IStorage (raw RomFS image)
 typedef struct { RomImage *img; uint64_t size; } Storage;
 
@@ -2629,6 +2761,11 @@ static void storage(Service *s, IpcReq *req, IpcResp *resp) {
         // stopped every game thread of that core, the main one too, and with it the frame (#1580)
         kernel_host_work_begin();
         uint64_t ft0 = plat_now_ns();
+#ifdef _WIN32
+        // (the heap's pages commit as they are touched: a mod's file, or any from one romfs.bin, read into pages nothing had
+        // touched yet failed and the game got zeros)
+        if (plat_guest_sparse_heap_enabled()) plat_commit(b->addr, size);
+#endif
         guest_os_write_begin(b->addr, size);  // (opt tex_track: pread into read-only pages fails)
         ssize_t n = romfs_read(m, (uint8_t *)(uintptr_t)b->addr, size, off);
         guest_os_write_end();
@@ -2636,6 +2773,7 @@ static void storage(Service *s, IpcReq *req, IpcResp *resp) {
         if (n > 0) perfcount_add(PC_FILE_BYTES, (uint64_t)n);
         if (n < 0) LOG("[fs] storage read failed at %llx: %s\n", off, strerror(errno));
         if (n > 0) music_note_read(m, off);
+        log_read(m, off, size, ft0);
         kernel_host_work_end();
         if (m != &images[0]) {  // (add-on content: its shrines and Divine Beasts)
             const char *path = image_file_at(m, off);
@@ -2743,8 +2881,7 @@ bool fs_aoc_present(int index) {
     if (!aoc_usable()) return false;
     char dir[1100];
     aoc_dir(index, dir, sizeof dir);
-    struct stat sb;
-    return stat(dir, &sb) == 0 && S_ISDIR(sb.st_mode);
+    return gf_is_dir(dir);
 }
 
 static Service *open_aoc_storage(int index) {
@@ -2929,7 +3066,7 @@ void fs_manual_history_start(bool have_save_lock) {
     atomic_store(&g_save_history_dirty, false);
     if (g_save_history_session) capture_manual_saves();
 }
-typedef struct { int fd; char path[1100]; uint8_t *patched; uint64_t patched_size; bool written, save_written; } HostFile;  // (written: since its last Flush)
+typedef struct { int fd; char path[1100]; uint8_t *patched; uint64_t patched_size; bool written, save_written, album_written; } HostFile;  // (written: since its last Flush)
 
 // The game wrote a file of a save (game_data.sav, or caption.sav next to it: Master Mode's mark): the achievements
 // read the save now, as played - before the game may load it back (after Ganon's end it does at once)
@@ -3043,6 +3180,10 @@ static void file_close(Service *s) {
     s->state = NULL;
     if (f->fd >= 0) close(f->fd);
     if (f->save_written) save_written(f->path);
+    if (f->album_written) {
+        extern void photo_album_export(const char *save_path);
+        photo_album_export(f->path);
+    }
     free(f->patched);
     free(f);
 }
@@ -3198,6 +3339,22 @@ static int rm_rf(const char *p, bool keep_root) {
     return keep_root ? 0 : rmdir(p);
 }
 
+// Gameplay > Default compendium pictures: the player's picture of a Hyrule Compendium entry (pict_book/<entry>.jpg in the
+// save) is read as the one the game sells for that entry (UI/PictureBook/<entry>.jpg, a mod's first). The save keeps the
+// player's own, back with the option off. NULL: not one of those, or no such picture.
+static uint8_t *compendium_picture(const char *path, uint64_t *size) {
+    if (!g_settings.compendium_default_pictures || !is_save_path(path)) return NULL;
+    const char *at = strstr(path, "/pict_book/");
+    size_t len = strlen(path), n = 0;
+    if (!at || len < 4 || strcmp(path + len - 4, ".jpg")) return NULL;
+    char rel[256], host[1200];
+    if (snprintf(rel, sizeof rel, "UI/PictureBook/%s", at + 11) >= (int)sizeof rel || strchr(at + 11, '/')) return NULL;
+    if (!mods_find_file("", rel, host, sizeof host, NULL, 0)) snprintf(host, sizeof host, "%s/%s", g_romfs_dir ? g_romfs_dir : "", rel);
+    uint8_t *data = gf_load(host, 4u << 20, &n);
+    *size = n;
+    return data;
+}
+
 static void filesystem_op(Service *s, IpcReq *req, IpcResp *resp) {
     HostFs *fs = s->state;
     char p[2048], p2[2048];
@@ -3253,7 +3410,14 @@ static void filesystem_op(Service *s, IpcReq *req, IpcResp *resp) {
         while ((r = rename(p, p2)) && fs_retry(&tries, "rename", p)) {}
         if (r) resp->result = errno_result();
         else if (strlen(p2) >= 13 && !strcmp(p2 + strlen(p2) - 13, "game_data.sav")) ach_set_active(p2);  // (saved via a temp file)
-        if (!r) save_written(p2);
+        if (!r) {
+            save_written(p2);
+            if (is_save_path(p2) && (strstr(p2, "/album/") || strstr(p2, "\\album\\")) && strlen(p2) >= 4 &&
+                !strcmp(p2 + strlen(p2) - 4, ".jpg")) {
+                extern void photo_album_export(const char *save_path);
+                photo_album_export(p2);
+            }
+        }
         break;
     case 7: {  // GetEntryType
         struct stat sb;
@@ -3273,6 +3437,8 @@ static void filesystem_op(Service *s, IpcReq *req, IpcResp *resp) {
         size_t pl = strlen(p);
         f->save_written = (mode & 2) && ((pl >= 13 && !strcmp(p + pl - 13, "game_data.sav")) ||
                                          (pl >= 11 && !strcmp(p + pl - 11, "caption.sav")));
+        f->album_written = (mode & 2) && is_save_path(p) && (strstr(p, "/album/") || strstr(p, "\\album\\")) &&
+                           pl >= 4 && !strcmp(p + pl - 4, ".jpg");
         if (pl >= 13 && !strcmp(p + pl - 13, "game_data.sav")) {  // the playthrough being played (achievements)
             ach_set_active(p);
             if (!(mode & 2)) ach_game_loaded(p);  // (opened to read: loaded; to write, it's being saved over)
@@ -3280,6 +3446,7 @@ static void filesystem_op(Service *s, IpcReq *req, IpcResp *resp) {
         }
         if (fs->save_history && !(mode & 2))
             f->patched = history_play_file(p + strlen(fs->root), &f->patched_size);
+        if (!f->patched && !(mode & 2)) f->patched = compendium_picture(p, &f->patched_size);
         if (!f->patched && pl >= 13 && !strcmp(p + pl - 13, "game_data.sav") && test_warp_active()) {
             struct stat sb;
             if (!fstat(fd, &sb) && sb.st_size > 0 && (f->patched = malloc((size_t)sb.st_size)) &&

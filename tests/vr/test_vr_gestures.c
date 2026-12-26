@@ -118,6 +118,27 @@ int main(void) {
     run(&s, in, 1.12, 1.3);
     CHECK(s.haptic[0] == 0);
 
+    VR_TEST("the bow put away brings back the weapon it was taken out over (Y), and only then");
+    for (int k = 0; k < 3; k++) {   // 0: over the weapon; 1: with empty hands; 2: over the weapon, turned off
+        vr_gesture_state w = {0};
+        vr_gesture_in wi = base(0);
+        wi.weapon_back = k != 2;
+        w.held = k == 1 ? VR_HELD_NONE : VR_HELD_MELEE;
+        run(&w, wi, 0, 0.2);
+        wi.hand[0] = LSHOULDER, wi.grip[0] = true;
+        uint64_t wb = run(&w, wi, 0.2, 0.3);
+        wi.grip[0] = false;
+        wb |= run(&w, wi, 0.3, 0.6);
+        CHECK((wb & BIT(VRB_ZR)) && !(wb & BIT(VRB_Y)));
+        CHECK_EQ_INT(w.held, VR_HELD_BOW);
+        wi.grip[0] = true;
+        wb = run(&w, wi, 0.6, 0.7);
+        wi.grip[0] = false;
+        wb |= run(&w, wi, 0.7, 1.0);
+        CHECK((k == 0) == !!(wb & BIT(VRB_Y)) && (k != 0) == !!(wb & BIT(VRB_B)));
+        CHECK_EQ_INT(w.held, k == 0 ? VR_HELD_MELEE : VR_HELD_NONE);
+    }
+
     VR_TEST("quick menus: held over a slot, open while held, the choice taken out on letting go");
     vr_gesture_state q = {0};
     in = base(0);

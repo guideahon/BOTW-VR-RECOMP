@@ -24,7 +24,7 @@ void fsr_api_probe(VkDevice dev, VkPhysicalDevice phys);
 bool fsr_api_has(int major);
 // ...and has not failed yet this run (fsr_api_dispatch gives up on a version after its first failure)
 bool fsr_api_usable(int major);
-// Records that version's upscale into d->cb (its context made, and made again, for the sizes given); false when it
+// Records that version's upscale into d->cb (a context made for each of the two sizes in use); false when it
 // failed (the scene goes on without it, and that version is not tried again this run)
 bool fsr_api_dispatch(const Fsr3Dispatch *d, int major);
 void fsr_api_destroy(void);

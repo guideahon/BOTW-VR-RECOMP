@@ -1,4 +1,4 @@
-// Frame rate (Video > Frame rate): Off (no limit), 30, 60 (the default), 72, 80, 90, 120, 144, 165, 240 or 360 frames per second, and the game's
+// Frame rate (Video > Frame rate): Off (no limit), 30, 40, 60 (the default), 72, 80, 90, 120, 144, 165, 240 or 360 frames per second, and the game's
 // clock the same at every one of them. Shared by the macOS, Linux and Windows builds.
 //
 // How BOTW 1.8.2 keeps time (main module, runtime addresses):
@@ -43,10 +43,12 @@
 //                                  all four stick-gated sites: fsub (+0x181c / +0x1824) and their fadd mirrors;
 //                                  default: scale all four by the frame ratio (experimental, confirmed in game)
 #include <math.h>
+#include <pthread.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
+#include "../game_place.h"
 #include "../game_sites.h"
 #include "../hle.h"
 #include "../kernel.h"
@@ -140,7 +142,10 @@ static bool event_at_30(void) {
     uint64_t evt = *(uint64_t *)(uintptr_t)g_site.event_mgr;
     uint64_t ev = evt ? *(uint64_t *)(uintptr_t)(evt + 0x1d2b8) : 0;
     const char *name = event_name();
-    bool hold = false;
+    // With Skip fast travel animation, starting Demo005_0 at high frame rates prolongs the load (#1812).
+    // Use the console pace only until the loading screen appears. The load itself and arrival run at the chosen rate.
+    bool departing = g_settings.skip_travel_anim && !strcmp(name, "Demo005_0") && !framepace_loading_ui();
+    bool hold = departing;
     for (size_t i = 0; i < sizeof events_at_30 / sizeof *events_at_30; i++)
         if (!strcmp(name, events_at_30[i].name) && link_near(events_at_30[i].x, events_at_30[i].z, events_at_30[i].r))
             hold = true;
@@ -152,7 +157,8 @@ static bool event_at_30(void) {
     if (also && *also && !strcmp(name, also)) hold = true;
     if (ev != last && *name) {
         last = ev;
-        LOG("[event] %s%s\n", name, hold ? ": at 30 fps (its waits count frames)" : "");
+        LOG("[event] %s%s\n", name, departing ? ": at 30 fps until the loading screen" :
+                                    hold ? ": at 30 fps (its waits count frames)" : "");
     }
     return hold;
 }
@@ -470,6 +476,95 @@ uint32_t rt_day_cycle_step(uint32_t bits) {
     return step.u;
 }
 
+// An arrow's flight (tools/patches.py _arrow_falls, #425): straight and fast for its bow's distance, then, all at once, a
+// fall at a fraction of the speed. The game looks once per update whether the arrow is past that distance, and the fall
+// starts one update later. On the console an update is up to 7 m of flight: from a Royal Guard's Bow (30 m) the fall
+// starts at 40.6 m. At 60 fps it started at 37 m or less, at 120 at 33.5, so arrows dropped early and landed short. Here
+// the updates of the straight part count console frames, and only those that complete one look at the distance. It is the
+// one the arrow would have flown at 30 fps, in whole frames at one speed each (it slows down as it flies), so the fall
+// starts where it does there. An update of 1/30 s or longer keeps the game's own test.
+// The fall's speed grows once per update, before the arrow moves, so shorter updates also fell less: the first one adds
+// what makes the drop after n console frames the console's, n(n + 1)/2 x the gravity.
+// SAVAGEWIND_ARROW_FALL=0: the game's own.
+#define ARROW_RANGE 0x68   // -> float: the bow's distance (10 or less: the fall starts at once)
+#define ARROW_START 0x11c  // x, y, z: where it was shot
+#define ARROW_ACTOR 8
+#define ARROW_SPEED 0xb4  // metres per console frame
+#define ACTOR_POS 0x3a4  // x; y and z 0x10 apart (the matrix's last column)
+typedef struct {
+    uint64_t arrow;   // (0: free)
+    uint64_t seen;    // the game's frame of its last update
+    float start[3];
+    float pos[3], t;  // where it was at its last update, and the console frames flown
+    float step;       // that update's length, and the speed it gave: the arrow moved with them after the update
+    float speed;
+    float pos30[3];   // where it would be at 30 fps, at the last console frame completed
+    float fall_at;    // when the fall starts (< 0: not known yet)
+    int first;        // the fall's first update is to come
+} ArrowFlight;
+static ArrowFlight g_arrows[64];
+static pthread_mutex_t g_arrows_lock = PTHREAD_MUTEX_INITIALIZER;
+
+// 1: the fall starts with the next update, 0: not yet, -1: the game's own test
+int rt_arrow_falls(uint64_t arrow) {
+    static int on = -1;
+    if (on < 0) on = env_int("SAVAGEWIND_ARROW_FALL", 1) != 0;
+    float r = g_frame_ratio;
+    if (!on || !(r > 0.01f) || r > 0.999f) return -1;
+    uint64_t actor = VF(uint64_t, arrow, ARROW_ACTOR);
+    float range = *(float *)(uintptr_t)VF(uint64_t, arrow, ARROW_RANGE), start[3], pos[3];
+    float speed = VF(float, arrow, ARROW_SPEED);
+    for (int i = 0; i < 3; i++)
+        start[i] = VF(float, arrow, ARROW_START + 4 * i), pos[i] = VF(float, actor, ACTOR_POS + 0x10 * i);
+    uint64_t now = framepace_game_frame();
+    pthread_mutex_lock(&g_arrows_lock);
+    ArrowFlight *f = NULL, *old = &g_arrows[0];
+    for (int i = 0; i < 64 && !f; i++) {
+        if (g_arrows[i].arrow == arrow) f = &g_arrows[i];
+        else if (g_arrows[i].seen < old->seen) old = &g_arrows[i];
+    }
+    bool looks = true;
+    if (!f || now - f->seen > 2 || memcmp(f->start, start, sizeof start)) {  // (a new flight)
+        if (!f) f = old;
+        *f = (ArrowFlight){.arrow = arrow, .fall_at = -1};
+        memcpy(f->start, start, sizeof start);
+        memcpy(f->pos30, pos, sizeof pos);
+    } else {
+        float t0 = f->t;
+        f->t += f->step;
+        looks = floorf(f->t + 0.01f) > floorf(t0 + 0.01f);
+        if (looks) {
+            // The speed of this console frame at 30 fps: the last update's, less what the arrow slows down in the rest of
+            // a frame (the shot's first update, before it moves, already does it, for its own length)
+            float x = pos[0] - f->pos[0], y = pos[1] - f->pos[1], z = pos[2] - f->pos[2];
+            float moved = sqrtf(x * x + y * y + z * z), v = moved / f->step;
+            v = fminf(v, f->speed - fmaxf(f->speed - speed, 0) / r * (1 - f->step));
+            float k = moved > 0 ? v / moved : 0;
+            f->pos30[0] += x * k, f->pos30[1] += y * k, f->pos30[2] += z * k;
+        }
+    }
+    f->seen = now, f->step = r, f->speed = speed;
+    memcpy(f->pos, pos, sizeof pos);
+    if (looks && f->fall_at < 0) {
+        float x = f->pos30[0] - start[0], y = f->pos30[1] - start[1], z = f->pos30[2] - start[2];
+        if (range <= 10 || sqrtf(x * x + y * y + z * z) >= range) f->fall_at = floorf(f->t + 0.01f) + 1;
+    }
+    int falls = f->fall_at >= 0 && f->t + 1.5f * r >= f->fall_at;
+    if (falls) f->first = 1;
+    pthread_mutex_unlock(&g_arrows_lock);
+    return falls;
+}
+
+// The fall's first update of an arrow whose fall rt_arrow_falls started
+static int arrow_first_fall(uint64_t arrow) {
+    int first = 0;
+    pthread_mutex_lock(&g_arrows_lock);
+    for (int i = 0; i < 64; i++)
+        if (g_arrows[i].arrow == arrow) first = g_arrows[i].first, g_arrows[i].first = 0;
+    pthread_mutex_unlock(&g_arrows_lock);
+    return first;
+}
+
 // An arrow's gravity in its fall, added once per update (tools/patches.py _arrow_gravity, #144): per console frame.
 // SAVAGEWIND_LOG_ARROW=1 logs each falling arrow's update (time, velocity before it).
 float rt_arrow_gravity(uint64_t arrow, float g) {
@@ -479,7 +574,8 @@ float rt_arrow_gravity(uint64_t arrow, float g) {
         LOG("[arrow] %.3f s %#llx ratio %.3f gravity %.2f velocity %.2f %.2f %.2f\n", plat_now_ns() / 1e9,
             (unsigned long long)arrow, g_frame_ratio, g, VF(float, arrow, 0x110), VF(float, arrow, 0x114),
             VF(float, arrow, 0x118));
-    return g * g_frame_ratio;
+    float r = g_frame_ratio;
+    return g * (r < 1 && arrow_first_fall(arrow) ? 0.5f * (1 + r) : r);
 }
 
 // The paraglider's stick-gated update subtracts its OverSpeedDec parameter from velocity +0x181c / +0x1824 once per
@@ -514,13 +610,18 @@ float rt_glide_overspeed_add(float v, float dec) {
 // hinges: Oman Au's doors opened in 1 of 5 tries with 12 a step at 120 fps (1440 a second), and every time with 1, 6
 // (720) or the game's count, also at ~190 fps. So up to ~75 fps the runtime gives 6 / sqrt(delta frame) (6 at 30, 8.5
 // at 60: the door opens, the cucco 0.64), above that 1 (90 fps: cucco 0.61, 120-140: 0.59, the doors open). (The
-// border is past 60 so that 60 fps, whose delta frame wobbles around 0.5, keeps one count.) SAVAGEWIND_SOLVER_STEPS=0:
-// the game's count.
+// border is past 60 so that 60 fps, whose delta frame wobbles around 0.5, keeps one count.) 1 is too few for chains up to
+// ~100 fps: at 80 and 90 the ones on Dako Tah's posts came off as the shrine loaded, and its current had no way through
+// (#1864, #1063, #705); they hold with the game's 2, and with 1 from 105. So in shrines and the other interiors the game
+// keeps its own count from ~75 to ~110 fps; more isn't better there (6 or 8 at 90 leave Oman Au's doors stuck in some
+// tries, 1 to 4 open them), and the cucco, which 2 would hold down, is outside. SAVAGEWIND_SOLVER_STEPS=0: the game's
+// count.
 float rt_solver_steps(float delta_frame, float per_frame) {
     static int keep = -1;
     if (keep < 0) keep = env_int("SAVAGEWIND_SOLVER_STEPS", 1) != 0;
     if (!keep || delta_frame <= 0 || delta_frame >= 1) return delta_frame * per_frame;
-    return delta_frame >= 0.4f ? per_frame / sqrtf(delta_frame) : 1.0f;
+    if (delta_frame >= 0.4f) return per_frame / sqrtf(delta_frame);
+    return delta_frame >= 0.27f && game_place_interior() ? delta_frame * per_frame : 1.0f;
 }
 
 // Keyframed bodies' turn (tools/patches.py _kf_angle, #209): the angle of a keyframed body's turn toward its target,
@@ -655,6 +756,29 @@ float rt_snd_frame_floor(void) {
     return keep && framepace_on() ? 0.5f * g_frame_ratio : 0.5f;
 }
 
+// A sound's fade out (tools/patches.py _snd_fade_frames, #1812): the length of a frame, in seconds, that the game divides
+// the fade's seconds by to count it in frames. The count is read as 30ths of a second whatever the frame rate, so a
+// frame shorter than that made the fade longer: 1 s took 4 s at 120 fps, and a fast travel's loading screen, which waits
+// for one, 13 s in place of 4 at a 240 fps limit. SAVAGEWIND_SND_FADE=0: the game's own.
+float rt_snd_fade_frame(float seconds) {
+    static int on = -1;
+    if (on < 0) on = env_int("SAVAGEWIND_SND_FADE", 1) != 0;
+    return on && seconds > 0 && seconds < 1.0f / 30 ? 1.0f / 30 : seconds;
+}
+
+// The step of the particles that their vertex shader moves (tools/patches.py _fx_shader_step, #1891). To draw a drop as a
+// streak that shader works out its position now and one frame later, and divides the difference by the frame's length.
+// When the difference is under 0.001 units it takes the whole way since the drop's birth instead, still divided by one
+// frame: harmless with the console's frames, but in slow motion at 72 fps a frame is 0.02 of those, and the water that
+// drips off a wet Link was drawn as lines across the screen. The step only looks ahead (the time is another constant), so
+// it stays one console frame when the frame is shorter. Particles the CPU moves (kind 0) bring their real movement per
+// frame and keep the real length. SAVAGEWIND_FX_STEP=0: the game's own.
+float rt_fx_shader_step(float frames, unsigned kind) {
+    static int on = -1;
+    if (on < 0) on = env_int("SAVAGEWIND_FX_STEP", 1) != 0;
+    return on && kind == 1 && frames > 0 && frames < 1.0f ? 1.0f : frames;
+}
+
 static uint64_t game_frames;  // rt_vfr_update calls: the game's frames (framepace_game_frame)
 uint64_t framepace_game_frame(void) { return __atomic_load_n(&game_frames, __ATOMIC_RELAXED); }
 float framepace_frame_ratio(void) {
@@ -777,7 +901,7 @@ void rt_vfr_update(uint64_t vfr) {
     static double last_step;    // the step handed out last, seconds (0: none yet)
     static int last_target = -1;
     static double slow = 1;     // the step in console frames, averaged over about 20 (the interval follows it)
-    static uint32_t last_iv;
+    static uint32_t last_iv, iv = 2;
     static int log_every = -1;
     static uint64_t nframe;
     if (log_every < 0) log_every = env_int("SAVAGEWIND_LOG_FRAMEPACE", 0);
@@ -798,13 +922,18 @@ void rt_vfr_update(uint64_t vfr) {
         int target = framepace_target();
         if (target != last_target) smooth = period, last_step = 0;  // (a new pace: start from it)
         last_target = target;
-        smooth += (s - smooth) * 0.05;
+        // Under a lasting ~43 fps (iv, below) a frame counts twice: the average and what is owed then follow in the time
+        // they take at 60 fps. Frame by frame they needed over a second at 30, and a 30 fps lock that missed frames for
+        // a moment ran the game slow and then fast for seconds (#1764). There one long frame is also owed only once:
+        // what is over half a frame more stays out of the average.
+        int weight = iv > 1 ? 2 : 1;
+        smooth += ((weight > 1 && s > smooth * 1.5 ? smooth * 1.5 : s) - smooth) * 0.05 * weight;
         real += s;
         // The step changes slowly: the game reads some deltas a frame late, and a step that jumps between frames
         // moves the camera and Link apart (Link seemed to step back in place, seen from the side). One period once
         // the presents have kept the pace for half a second, else the average of ~20 frames; plus a fiftieth of what
-        // is owed; and at most 3% away from the last step.
-        double step = (g_grid_streak >= 30 ? period : smooth) + (real - given) * 0.02;
+        // is owed (both twice as fast under ~43 fps, above); and at most 3% away from the last step.
+        double step = (g_grid_streak >= 30 ? period : smooth) + (real - given) * 0.02 * weight;
         if (last_step > 0 && step > last_step * 1.03) step = last_step * 1.03;
         if (last_step > 0 && step < last_step * 0.97) step = last_step * 0.97;
         if (step < 1.0 / FPS_CEILING) step = 1.0 / FPS_CEILING;
@@ -839,7 +968,6 @@ void rt_vfr_update(uint64_t vfr) {
     // The interval switches some of the game's code between its 60 fps and 30 fps ways: only on a lasting change of
     // the frame rate (above ~43 fps: 1; below ~35: 2; below ~23: 3), never back and forth from one frame to the next.
     slow += (ratio - slow) * 0.05;
-    static uint32_t iv = 2;
     if (iv == 1 && slow > 0.85) iv = 2;
     else if (iv == 2 && slow < 0.7) iv = 1;
     else if (iv == 2 && slow > 1.3) iv = 3;

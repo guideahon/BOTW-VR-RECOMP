@@ -108,7 +108,7 @@ static float wrap(float a) {
 // motion accessor (its + 0x40; at the RigidBody + 0x1e8): linear velocity at + 0x130, angular at + 0x140 - an angular
 // velocity written there turns the object (1 s at 2 rad/s written from outside the frame: 10 degrees), while the game,
 // left alone, turns it back as it was grabbed. Its rotation and the accessor, or false.
-static bool mag_body(uint64_t act, uint64_t *acc, vr_quat *q) {
+static bool mag_body(uint64_t act, uint64_t *acc, uint64_t *body, vr_quat *q) {
     uint64_t a = rd64(act + 0x250), b = rd64(a + 0x48), rb = rd64(b + 0x190), hb = rd64(rb + 0x78);
     if (!rb || !hb || rd64(hb + 0x18) != rb) return false;
     uint64_t ac = rd64(rb + 0x40);
@@ -135,7 +135,7 @@ static bool mag_body(uint64_t act, uint64_t *acc, vr_quat *q) {
         o.w = (r10 - r01) / k, o.x = (r02 + r20) / k, o.y = (r12 + r21) / k, o.z = 0.25f * k;
     }
     if (!isfinite(o.x) || !isfinite(o.y) || !isfinite(o.z) || !isfinite(o.w)) return false;
-    *q = vr_quat_normalize(o), *acc = ac;
+    *q = vr_quat_normalize(o), *acc = ac, *body = rb;
     return true;
 }
 
@@ -144,13 +144,24 @@ static bool mag_body(uint64_t act, uint64_t *acc, vr_quat *q) {
 // Havok took it and the object did not turn (2026-12-15), while the control port's writes, at any moment, turned it.
 // So the accessor's +0x140 is set and read again in one stretch of the frame; written often, the hand's value is the
 // one there for most of it. (The thread sleeps 5 ms at a time otherwise.)
-static _Atomic uint64_t spin_acc_live;
+// The object may go away at any moment (it burns, breaks, the game loads another place) and its memory is then
+// something else's: before each write the body is looked at again (still this accessor's, still its Havok body's), and
+// the thread stops by itself MAG_SPIN_LIFE after the last frame that asked for the turn.
+#define MAG_SPIN_LIFE 50000000ull   // ns
+static _Atomic uint64_t spin_acc_live, spin_body_live, spin_until;
 static _Atomic uint32_t spin_w_live[3];
 static void *spin_writer(void *unused) {
     (void)unused;
     struct timespec ts = {0, 100000};
     for (;;) {
-        uint64_t a = atomic_load(&spin_acc_live);
+        uint64_t a = atomic_load(&spin_acc_live), rb = atomic_load(&spin_body_live);
+        uint64_t hb = a ? rd64(rb + 0x78) : 0;
+        bool gone = a && (rd64(rb + 0x40) != a || !hb || rd64(hb + 0x18) != rb);
+        if (gone || (a && plat_now_ns() > atomic_load(&spin_until))) {   // (late: the next frame that asks starts it again)
+            // (only this one: the game's thread may have given another meanwhile)
+            if (atomic_compare_exchange_strong(&spin_acc_live, &a, 0) && gone) LOG("[vr] magnesis: the spin's body gone, not written any more\n");
+            a = 0;
+        }
         if (a) {
             uint32_t *av = (uint32_t *)(uintptr_t)(a + 0x140);
             for (int k = 0; k < 3; k++) av[k] = atomic_load(&spin_w_live[k]);
@@ -162,7 +173,7 @@ static void *spin_writer(void *unused) {
     }
     return NULL;
 }
-static void spin_live(uint64_t acc, const float w[3]) {
+static void spin_live(uint64_t acc, uint64_t body, const float w[3]) {
     static bool started;
     if (!started) {
         pthread_t t;
@@ -174,6 +185,9 @@ static void spin_live(uint64_t acc, const float w[3]) {
         memcpy(&u, &w[k], 4);
         atomic_store(&spin_w_live[k], u);
     }
+    atomic_store(&spin_until, plat_now_ns() + MAG_SPIN_LIFE);
+    if (atomic_load(&spin_body_live) != body) atomic_store(&spin_acc_live, 0);   // (never one's accessor with another's body)
+    atomic_store(&spin_body_live, body);
     atomic_store(&spin_acc_live, acc);
 }
 // The wrist's spin (U08, BetterVR's GetMagnesisHeldBodySpin): while the main hand's grip is held, the object is turned
@@ -186,9 +200,9 @@ static void spin_live(uint64_t acc, const float w[3]) {
 static void mag_spin(uint64_t act, bool grip, vr_quat hand) {
     static int enabled = -1;
     if (enabled < 0) enabled = !(getenv("SAVAGEWIND_VR_MAGNESIS_SPIN") && *getenv("SAVAGEWIND_VR_MAGNESIS_SPIN") == '0');
-    uint64_t acc;
+    uint64_t acc, rb;
     vr_quat body;
-    m.body_ok = mag_body(act, &acc, &body);
+    m.body_ok = mag_body(act, &acc, &rb, &body);
     if (m.body_ok) m.body_yaw = atan2f(2 * (body.w * body.y + body.x * body.z), 1 - 2 * (body.y * body.y + body.x * body.x));
     if (!m.body_ok || ((m.spin_on || m.spin_hold) && acc != m.spin_acc)) {   // (the body gone or another: not ours to write)
         atomic_store(&spin_acc_live, 0);
@@ -234,7 +248,7 @@ static void mag_spin(uint64_t act, bool grip, vr_quat hand) {
             "until the next grab\n", ang_now * 57.29578f, MAG_STUCK_S);
         m.spin_blocked = true, m.spin_on = m.spin_hold = false;
         static const float zero[3] = {0, 0, 0};
-        spin_live(acc, zero);
+        spin_live(acc, rb, zero);
         atomic_store(&spin_acc_live, 0);
         return;
     }
@@ -249,7 +263,7 @@ static void mag_spin(uint64_t act, bool grip, vr_quat hand) {
     if (dry) return;
     float *av = f32(acc + 0x140);
     av[0] = w[0], av[1] = w[1], av[2] = w[2];
-    spin_live(acc, w);
+    spin_live(acc, rb, w);
 }
 float vr_magnesis_body_yaw(void) { return m.on && m.body_ok ? m.body_yaw : NAN; }
 float vr_magnesis_spin_rate(void) { return m.on ? m.spin_rate : 0; }

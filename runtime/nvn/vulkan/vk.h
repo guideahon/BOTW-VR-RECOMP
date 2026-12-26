@@ -54,6 +54,7 @@ typedef struct {
     int fsr_level;        // the option's level (1 low .. 3 high), 0 off
     bool custom_border, divisor, host_import, memory_budget, memory_priority, pageable_device_local_memory, sparse_queue, sparse_buffer,
         sparse_nonresident_strict, sparse_host_import, wide_lines;
+    bool heap_mirror;  // (Windows) what the GPU uses of the game's heap kept in video memory, no import (exec_memory.c)
     bool calibrated;  // VK_EXT_calibrated_timestamps (the profiler aligns GPU timestamps to the CPU clock)
     bool nv_checkpoints;  // VK_NV_device_diagnostic_checkpoints: where the GPU was when it was lost (exec.c ck_mark)
     bool feat_aniso;  // samplerAnisotropy (Video > Anisotropic filtering)
@@ -72,9 +73,11 @@ typedef struct {
     bool radv;                 // the driver is Mesa's RADV
     bool turnip;               // the driver is Mesa's Turnip (Qualcomm Adreno; exec.c ubo_dynamic_mark_stage)
     bool amd_proprietary;      // the driver is AMD's own (Windows; textures.c's cube-compatible rule, #59)
+    bool amd_sc;               // ... with its own shader compiler, not LLPC (RX 6000 and older: spirv.c, precompile.c)
     bool moltenvk;             // the driver is MoltenVK (macOS, on Metal: strict output types, no integer blending)
     bool cache_lock;           // the pipeline cache's copy never overlaps a pipeline being made (device.c, Intel, #1587)
     bool render_lock;          // (testing) no pipeline made while a pass begins (SAVAGEWIND_VK_RENDER_LOCK, #1554)
+    bool dummy_depth;          // passes without a depth target get a dummy one (dummy_depth.h, Intel's legacy driver, #1554)
     int pipeline_limit;        // pipelines made at most this many at once, 0 no limit (vk_create_graphics_pipelines: Intel, #1502)
     bool present_wait;         // VK_KHR_present_id + present_wait on (SAVAGEWIND_LOG_PRESENT: when frames are shown)
     bool present_id;           // VK_KHR_present_id on (the present timing above, or NVIDIA Reflex)
@@ -96,6 +99,8 @@ extern VkG g_vk;
 VkResult vk_create_graphics_pipelines(VkPipelineCache cache, uint32_t n, const VkGraphicsPipelineCreateInfo *ci, VkPipeline *out);
 VkResult vk_create_compute_pipelines(VkPipelineCache cache, uint32_t n, const VkComputePipelineCreateInfo *ci, VkPipeline *out);
 void vk_destroy_pipeline(VkPipeline p);
+// g_vk.dummy_depth: the dummy depth target of a pass about to begin into ri, kept in at (device.c; dummy_depth.h)
+void vk_dummy_depth(VkCommandBuffer cb, VkRenderingInfo *ri, VkRenderingAttachmentInfo *at, uint32_t samples);
 void vk_pipelines_enter(void);  // around a library that makes its own pipelines (FSR, XeSS, ImGui): device.c cache_gate
 void vk_pipelines_leave(void);
 // g_vk.queue from more than one thread: the recorder's submissions (record.c), frame generation's presents (device.c
@@ -157,6 +162,7 @@ typedef struct TexBackend {
     VkFormat view_fmt[2];    // (g_vk.lean_usage) the only formats its views may have; nview_fmt 0: any compatible one
     uint8_t nview_fmt;
     bool rt_noted, unlisted_noted;  // (logged once: drawn into as a large colour target, a view outside its list)
+    bool add_stencil;            // a depth image given a stencil the game's format has not (Accessibility > Outlines)
     bool r8dcc;                  // (opt r8_dcc) its view format list is r8_dcc's (textures.c create_image)
     bool no_r8dcc;               // (opt r8_dcc) never one: uploaded from guest memory, viewed in another format, drawn
                                  // into through a view of its blocks (kept when the image is made again)
@@ -307,6 +313,14 @@ void renderer_set_shadow_size(uint32_t n);  // shadow maps' width (RS_SHADOW; 0:
 uint64_t vk_frame_counter(void);
 int vk_cpu_opts(void);  // exec.c: the live SAVAGEWIND_VK_CPU_OPTS mask
 bool vk_heap_geometry_any(uint64_t lo, uint64_t hi);  // exec.c: a page of [lo, hi) holds vertices or indices the heap copy mirrors
+void vk_heap_copy_chunks(int *held, int *all, int *dropped);  // exec_memory.c: the heap copy's chunks, for the log
+#ifdef _WIN32
+uint64_t vk_gmem_sparse_trim(uint64_t bytes);  // exec_memory.c: (sparse heap) pieces of the game's heap the GPU left let go
+void vk_gmem_sparse_collect(void);             // ... and freed once it is past them
+#else
+static inline uint64_t vk_gmem_sparse_trim(uint64_t bytes) { (void)bytes; return 0; }
+static inline void vk_gmem_sparse_collect(void) {}
+#endif
 void vk_tex_pages_written(const uint64_t *pages, long n);  // textures.c: pages whose write-watch flags someone else reset
 void vk_tex_range_written(uint64_t addr, uint64_t size);
 void vk_tex_ww_stats(uint64_t out[5]);  // skipped, found written, missed (validation), armed, refused

@@ -85,8 +85,14 @@ def main():
                 t = re.findall(rb'display_time (\d+)', f.read())
             return int(t[-1]) / 1e9 if t else 0.0
         base = (now() // 40 + 1) * 40
-        while now() < base + 8:
-            time.sleep(0.2)
+        # (the grip at a round's +5 s takes the weapon out, or puts it away if a round before took it out, as in
+        # test_vr_swing_hits.py: with it away the cuts hit nothing, 2026-12-24. The next round then)
+        for _ in range(3):
+            while now() < base + 8:
+                time.sleep(0.2)
+            if game.cmd('vr', ok=False).get('swing_sensor', -1) != -1:
+                break
+            base += 40
         shot('guard')   # the weapon out, no attack yet
         while now() < base + 9:
             time.sleep(0.05)

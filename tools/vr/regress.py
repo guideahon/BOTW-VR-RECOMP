@@ -93,10 +93,15 @@ CASES = [
      'controls: "podríamos cambiar los mensajes ingame de carga por instrucciones específicas del juego en VR" '
      '(2026-11-29); in Spanish, the user\'s language', [PY, 'tools/vr/test_vr_tips.py', '--exe', '{exe}', '--save',
                                                        '{save}', '--out', '{out}', '--lang', 'USes']),
+    ('menu-heading-stereo', True, 'closing a menu, the view swung round for a frame or two by the head\'s turn and by the '
+     'turns kept from it (178 degrees): the game hands back a blend of its camera and ours, taken as its own (2026-12-25)',
+     [PY, 'tools/vr/test_vr_menu_heading.py', '--exe', '{exe}', '--save', '{save}', '--out', '{out}', '--mode', 'stereo']),
+    ('menu-heading-multiview', False, 'menu-heading-stereo in Multiview (one jump in 8 closes before the fix, 2026-12-25)',
+     [PY, 'tools/vr/test_vr_menu_heading.py', '--exe', '{exe}', '--save', '{save}', '--out', '{out}', '--mode', 'multiview']),
     ('fire-light-stereo', True, 'the lights worked out for a centred field in the off-centre eyes: a torch lit things on '
      'one side in one eye and on the other in the other (2026-11-27; Lurelin at night 33% of the picture apart)',
      [PY, 'tools/vr/test_vr_eye_match.py', '--exe', '{exe}', '--save', '{save}', '--out', '{out}', '--mode', 'stereo',
-      '--place', 'Lurelin', '--hour', '21', '--yaws', '90', '180', '--limit', '4']),
+      '--place', 'Lurelin', '--hour', '21', '--yaws', '90', '180', '--limit', '4', '--edge', '0.2']),
     ('third-person-stereo', True, 'third person: the left eye a frame behind orbiting (25.9) and the head\'s turn put on '
      'twice (26.2\'s tester, 2026-11-26)', [PY, 'tools/vr/test_vr_third_person.py', '--exe', '{exe}', '--save', '{save}',
                                             '--out', '{out}', '--mode', 'stereo']),
@@ -152,6 +157,16 @@ CASES = [
     ('mv-vectors-one-eye', False, 'mv-vectors with the eyes in one place: the eyes\' vectors the same (the right eye\'s from '
      'the left\'s clip space, 2026-12-18)', [PY, 'tools/vr/test_vr_mv_vectors.py', '--exe', '{exe}', '--save', '{save}',
      '--out', '{out}', '--ipd', '0']),
+    ('taa-stereo', False, 'TAA with a history shared by the eyes: each blended into the other. Savage Wind b418bd1\'s light TAA '
+     'brought one more image kept between frames (the last 8 lumas) that both eyes wrote (2026-12-25)',
+     [PY, 'tools/vr/test_vr_taa.py', '--save', '{save}', '--out', '{out}']),
+    ('taa-multiview', False, 'taa-stereo in Multiview: its TAA per layer (2026-12-25)',
+     [PY, 'tools/vr/test_vr_taa.py', '--save', '{save}', '--out', '{out}', '--mode', 'multiview']),
+    ('scene-post-multiview', False, 'Volumetric fog, Finer ambient occlusion, Debanding and Outlines were taken in Multiview '
+     'and did nothing (2026-12-25): each drawn, and alike in both eyes',
+     [PY, 'tools/vr/test_vr_scene_post.py', '--exe', '{exe}', '--save', '{save}', '--out', '{out}']),
+    ('flurry-swing', False, 'a perfect dodge\'s flurry rush needed Y: a swing starts it and gives its blows (2026-12-25)',
+     [PY, 'tools/vr/test_vr_flurry.py', '--exe', '{exe}', '--save', '{save}', '--out', '{out}']),
     ('eyes-mono', False, 'Mono: both eyes the same picture', [PY, 'tools/vr/bench/validate.py', '--exe', '{exe}', '--save',
                                                              '{save}', '--out', '{outdir}', '--case', 'eyes-mono', '--limit',
                                                              '0.05', '--min-fps', '{fps_mono}', '--env',
@@ -164,6 +179,14 @@ CASES = [
                                                               '{save}', '--out', '{out}']),
     ('improvised-weapons', True, 'a torch and a tree branch swung by hand hit as a sword does (B07; no bug yet)',
      [PY, 'tools/vr/test_vr_improvised.py', '--save', '{save}', '--out', '{out}']),
+    ('modes-match', True, 'Multiview\'s terrain did not blend over what stands in it, in both eyes alike: '
+     'reads of a target bound to their own pass got an empty texture (every test set eye against eye; 2026-12-25). Against '
+     'Mono', [PY, 'tools/vr/test_vr_modes_match.py', '--exe', '{exe}', '--save', '{save}', '--out', '{out}']),
+    ('weapon-back', True, 'the bow put away over the left shoulder brings back the weapon it was taken out over (G15; new, '
+     '2026-12-25)', [PY, 'tools/vr/test_vr_weapon_back.py', '--exe', '{exe}', '--save', '{save}', '--out', '{out}']),
+    ('cook', True, 'cooking at a stable\'s pot: apples held from the inventory, A at the pot, seen in first person to the '
+     'dish\'s card and the world after it (I07; no bug yet, 2026-12-26)', [PY, 'tools/vr/test_vr_cook.py', '--exe', '{exe}',
+                                                                         '--save', '{save}', '--out', '{out}']),
     ('ladder-real', True, 'on a real ladder, forward climbs wherever the head looks: BetterVR\'s stick turn (on until '
      '2026-12-12) stopped the climb with the head 90 degrees aside (C34)', [PY, 'tools/vr/test_vr_ladder_real.py', '--exe',
                                                                            '{exe}', '--save', '{save}', '--out', '{out}']),

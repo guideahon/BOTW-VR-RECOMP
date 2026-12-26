@@ -8,9 +8,9 @@ least once a week while the upstreams release often. Update the "Last reviewed" 
 
 | Upstream | What it is to BOTW VR | Last reviewed |
 |---|---|---|
-| [Savage Wind](https://github.com/Revivedx/SavageWindRecomp) | the recomp this fork is built on (git remote `upstream`) | **0.7.0-beta.1** (tag `v0.7.0-beta.1`, 9e6b1d6, 2026-11-28), and **0.7.1** (tag `v0.7.1-beta.1`, 28ddccb, 2026-12-09), plus `test` to **3bdeeaa** (2026-12-14), reviewed 2026-12-14; **merged into `main` to 3bdeeaa on 2026-12-15** (branch `merge-sw-3bdeeaa`), then to **5ea9bbe** the same day (12 more commits, branch `try-upstream-test`) |
-| [BetterVR](https://github.com/Crementif/BotW-BetterVR) | Cemu's Wii U VR mod; the reference for the VR behaviour ([BETTERVR-GAP.md](BETTERVR-GAP.md)) | **1.0.2** (07abe22, 2026-11-21), checked 2026-12-14 |
-| [SWMM+](https://github.com/Revivedx/SWMMPlus) | Savage Wind's mod manager (BNP, Wii U to Switch and 1.6.0 to 1.9.0 ports) | **v1.2.0** (2026-12-13), reviewed 2026-12-14, not integrated |
+| [Savage Wind](https://github.com/Revivedx/SavageWindRecomp) | the recomp this fork is built on (git remote `upstream`) | **0.7.0-beta.1** (tag `v0.7.0-beta.1`, 9e6b1d6, 2026-11-28), and **0.7.1** (tag `v0.7.1-beta.1`, 28ddccb, 2026-12-09), plus `test` to **3bdeeaa** (2026-12-14), reviewed 2026-12-14; **merged into `main` to 3bdeeaa on 2026-12-15** (branch `merge-sw-3bdeeaa`), then to **5ea9bbe** the same day (12 more commits, branch `try-upstream-test`); **0.7.2** (tag `v0.7.2-beta.1`, a1dbf05, 2026-12-21) and `test` to **a50cc99** (2026-12-23) reviewed 2026-12-23, not merged |
+| [BetterVR](https://github.com/Crementif/BotW-BetterVR) | Cemu's Wii U VR mod; the reference for the VR behaviour ([BETTERVR-GAP.md](BETTERVR-GAP.md)) | **1.0.3** (59f6193, 2026-12-19), reviewed 2026-12-23 |
+| [SWMM+](https://github.com/Revivedx/SWMMPlus) | Savage Wind's mod manager (BNP, Wii U to Switch and 1.6.0 to 1.9.0 ports) | **v1.4.1** (2026-12-23), reviewed 2026-12-23, not integrated |
 
 ## How to check
 
@@ -20,6 +20,7 @@ git fetch upstream --tags
 git tag -l 'v*' | sort -V | tail -3
 git log --oneline --no-merges <last reviewed tag>..upstream/test
 gh release view -R Revivedx/SavageWindRecomp            # the release notes; CHANGELOG.md has the full list
+git merge-tree --write-tree --name-only main upstream/test   # trial merge with no worktree: the files with conflicts
 # BetterVR
 gh release list -R Crementif/BotW-BetterVR -L 3
 gh api 'repos/Crementif/BotW-BetterVR/commits?per_page=10' -q '.[]|.sha[0:7]+" "+(.commit.message|split("\n")[0])'
@@ -293,11 +294,88 @@ play passes `rt_game_dir`; a code mod loaded in VR gets a note in the log (they 
 `menu-text` checks it. The flat build linked again (a VR call without its `#ifdef`, since 2026-12-11). Unit tests: the
 same 47 of 58 Makefile targets pass before and after (the other 11 fail to link on `main` too).
 
+## Savage Wind 0.7.2 and test after the 2026-12-15 merge (to a50cc99, 2026-12-23), triage
+
+Source: `git log 5ea9bbe..upstream/test` (25 commits, 2026-12-15/23, 340 files, about +49,600 / -4,000 lines), the
+notes of **0.7.2 (`v0.7.2-beta.1`, a1dbf05 on upstream's `main`, 2026-12-21)** and its CHANGELOG.md, reviewed
+2026-12-23. Most of 0.7.2's list (Mirrored world, Tilink Beats, settings search, code mods, save history, Reflex, draw
+distance...) was already in `main` through the 2026-12-15 merges and is triaged above. This table covers only what came
+after 5ea9bbe: 0.7.2's last batches (to c03c909) and two big commits for 0.7.3 (6c34eec, a50cc99, 2026-12-23).
+A trial merge (`git merge-tree main upstream/test`, no worktree) gives **30 files with conflicts**: README.md,
+docs/third-party.md, the bug report template, Makefile, runtime/main.c, settings.h, control_settings.c, hle/input.c,
+pc_cursor.c, services/fs.c, launch_flags_table.c, nvn/glyphs.c, nvn/vulkan/device.c, nvn/vulkan/exec.c,
+ui/launcher.mm, tools/gen_collectibles.py, tools/patches.py and the 13 `i18n/*.inc`. The rolling `nightly` is
+0.7.2-beta.1-nightly.202612231220 (the local `nightly` tag is still stale, harmless).
+
+| Item | Class | Note for VR |
+|---|---|---|
+| The frame rate lost since 0.7.2 with DLSS, FSR 3, XeSS and TAA, back (6c34eec, #1859) | **A, first** | if the loss came in before 5ea9bbe it is in `main` now, and VR's per-eye TAA pays it twice: compare regress.py's headset fps before and after |
+| The game's memory shared with the GPU before the game writes there (f2ae7b4, #1644): on Windows the import lost writes made at that moment | **A, first** | a random corruption on Windows, the main VR platform |
+| Game code build on Apple Silicon and **ARM Linux** (a50cc99, #1867, #1878); Steam Deck build 26 to 15 min (d4b1a22, #1771); faster "Reading the game code"; the build leaves more of the PC to other programs | **A, first for ARM** | the Steam Frame build is aarch64 Linux: check the fix against our zig/aarch64 build |
+| Crashes: Linux at start (a50cc99, #1865), Magnesis (#1829), Intel HD/UHD and AMD shader setup (cbe2bba, d4b1a22), XeSS/FSR device loss (#1749, #1763), threads that cannot start (a4500b8), quitting with DLSS on Linux and through Steam's fossilize layer (70af4ba, 007696b, #1808) | **A** | the Linux start crash and the clean quit matter for the AppImage and the Steam Frame |
+| PCs with 8 GB of RAM, long loading at high frame rates (#1812), one logical processor per core on Windows (#1803), shader caches read in one pass from a hard drive | **A** | VR always runs at 72-120 fps: the high frame rate loading fix applies |
+| Water reflections of thin lights, sharpening dots, render scale over 100 % averaged per pixel (#1765, #1720); motion vectors: still trees keep their own (#1785), distant trees' motion (a50cc99) | **A** | shimmer and pop-in show more in each eye; the motion vectors feed VR's per-eye TAA too |
+| Motion aiming at any frame rate (#1856), DualSense gyro over a stalling Bluetooth link (f85d3e2), small right-stick tilts aim again (#1772) | **C** | hle/motion.c and input.c: must not touch the VR controllers' path; run `test_gyro` and the VR input tests |
+| **Buttons moved to an Xbox layout** and its fixes (a50cc99, #1874 #1829 #1868), face buttons (#1835), Back + Start (#1831), Durability button (#1838), adaptive triggers, DualSense haptics (#1676) | **C, risk** | bindings.c and input.c again (conflict): VR's motion controls write the gamepad state; a moved layout must not swap the VR gestures' buttons (A/B, X/Y). If it does, force the Nintendo layout in VR, like Mirrored world |
+| **Play straight from a NUP file** (6c34eec, #424 #1165 #1557); extracted files to a NUP and back in Configuration (a50cc99); SWMM+ 1.4.0 follows it | **C, risk** | services/fs.c conflicts with VR; any path in runtime/vr, tools/vr or the AppImage scripts that reads `extracted/` itself breaks with a NUP game: it must go through the game file layer (`rt_game_dir`). Test with the 100 % save |
+| Volumetric fog, Debanding (6c34eec) | **C** | fog: cost per eye, and whether it is screen-space (may differ between eyes); Debanding probably helps the headset's dark scenes |
+| 40 fps, custom window size, fourteen screen filters in place of CRT screen (6c34eec, a50cc99) | **B** | 40 fps in a headset sickens (hide it in VR, like F5's cap); window size and screen filters are for the flat window and must not reach the eyes |
+| Outlines around enemies and items (#1379), up to 200 light beacons (#1729), interactive map (#1308), the compendium's pictures (#638), shrines with any sensor target (#1669), enemies that chase farther (#1374), Armor look, **Skip cutscenes**, accessibility, cheats, map hints, achievements, Voice and Sound effects volumes | **A** | game-side, all off by default; outlines are a post pass: check both eyes match. Skip cutscenes is a comfort win in VR |
+| Sun contact shadows fix (#1840), warp effect (#1850), Death Mountain (#1852), Dako Tah's chains at 75-110 fps (#1864) | **A** | contact shadows are screen-space: look per eye |
+| Frame generation's pace and Link's box in the motion vectors (f85d3e2, `SAVAGEWIND_VK_FG_GATE`) | **B** | frame generation is off in VR; only an exec.c conflict |
+| Screens taller than 16:9 (#1839), window changes (#1849), Steam Deck stutters | **B** | flat window only |
+| My Music radio station (#1842), achievements reported to RecompLauncher | **B** | VR-neutral, off by default |
+| A `[perf]` line in the log every 10 s: loads, clocks, temperatures, memory, frame time split (ddda5d0, 70af4ba) | **A** | useful in VR players' logs |
+| Some ideas from TotK Recomp (MIT), written anew | note | docs/third-party.md conflict: keep both lists |
+
+**Merged 2026-12-24** to **8ddd0b7** (`upstream/test` that day: also "Broken shapes in the sky on AMD Linux, arrows at
+high frame rates, faster champion recharge and quick menus"), branch `merge-sw-8ddd0b7`. The 30 conflicts kept both
+sides; the points worth knowing:
+- Post images: Savage Wind's new 45-60 (surroundings cube, debanding, volumetric fog, screen filters, outlines) moved to
+  58-73, past VR's 38-57 (`POST_IMAGES` 74, runtime/nvn/vulkan/exec.c).
+- The HUD-less copy is now a draw (Savage Wind's sRGB rounding fix) for a one-layer image; Multiview's two-layer image
+  is still blitted, both eyes alike.
+- `vkCreateDevice` stays VR's `vr_vk_create_device` (a second plain one, left by the merge, made the runtime refuse
+  the session: `launcher-first` caught it), with Savage Wind's exit hook after it.
+- The live configuration's game process starts at normal priority (`plat_spawn`'s new `background` argument false).
+- Unit tests: all 77 targets pass. regress.py `--quick`: 37 of 40 on the first run; `colour-in-headset` and
+  `eyes-stereo` passed on a rerun (a world change between shots, one capture missed); `improvised-weapons` (the Torch)
+  failed on both, a fault of the test: the grip of each 40 s round takes the weapon out or puts it away, and the boot's
+  length chose which round was measured (the Torch read -1, put away). test_vr_swing_hits.py now measures a round that
+  leaves the weapon in the hand; it passes on the merged build and on `main` before it.
+
+**Merged 2026-12-25** to **b418bd1** (FSR 4, quick menus with the mouse, thin lines in TAA), same branch. One conflict, the
+generated launch options table. Its light TAA's image of the last 8 lumas: one per eye (74 the right eye's, `POST_IMAGES`
+75). Unit tests 77 of 77; the whole suite 69 of 69 (2026-12-26).
+
 ## BetterVR
 
 Last reviewed: 1.0.2 (07abe22, 2026-11-21). What is ported and what is still missing is kept in
 [BETTERVR-GAP.md](BETTERVR-GAP.md) and the BVR rows of [FEATURES.md](FEATURES.md); this page only records the version.
 Nothing newer than 1.0.2 on 2026-11-30 nor on 2026-12-14 (latest commit still 07abe22); no candidate rows for BETTERVR-GAP.md.
+
+Reviewed 2026-12-23: **1.0.3** (59f6193, released 2026-12-19, "Fog, flurry rushes and fire"). Candidate rows for
+BETTERVR-GAP.md (not added yet: each needs a look at FEATURES.md and the headset first, as several may not happen in the
+native build):
+- **Particles and far fog face the player's position in the world**, not the head's rotation (every particle gets a new
+  shader). Here: check whether the billboards turn with the head in the headset.
+- ~~**Cel-shading differs between the eyes** because exposure is measured per eye~~: not in Multiview, the default (one game
+  frame a pair, each exposure target read back once for both eyes, `SAVAGEWIND_LOG_EXPOSURE=1`, 2026-12-25). Stereo not
+  settled: that log samples too few frames to tell its eyes apart.
+- Crash in Magnesis or Stasis when the aimed object goes away (also Savage Wind #1829). Our own writes to a held object
+  are guarded since 2026-12-25 (the wrist's spin); the game's own crash, if it has one here, not looked at.
+- The world moving with the head inside a Divine Beast.
+- ~~**Flurry rush by swinging the sword** (a gesture)~~: done 2026-12-25, our own implementation (A11).
+- Shadow cascades blended, so the line between them stays put when the head tilts.
+- The (X) 3D guide shows held items and a long-held equipment slot; a new bow crosshair and a **3D arrow counter** by the
+  bow hand.
+- The weapon/rune quick selection shows the 3D world (time still frozen) and the HUD stays put while looking around.
+- Bow back on the shoulder brings back the sword and shield; parry a bit more forgiving in first person.
+- Scope and Camera rune open where you look, and the inventory and map open from them.
+- Horse: the camera turns again while sitting in first person; climbing: Link's body lower and further back.
+- Shop menus no longer freeze the world; movies and subtitles no longer cut off; a smoothing option for recording
+  (with O08).
+Not for VR: the multiplayer mod and MK8DX VR announced in the same notes.
 
 ## SWMM+
 
@@ -322,3 +400,14 @@ Reviewed 2026-12-14 up to **v1.2.0** (2026-12-13):
 | v1.1.3 | uninstalling no longer closes SWMM+ | **B** | SWMM+ only |
 | v1.1.4 | **mods with code** (`exefs/subsdk9`, needs Savage Wind's code mods, d33d94c); fix for the size table entry crash (#20) | **C** | see the code mods row above: a code mod in VR is untested and may hook VR's sites |
 | v1.2.0 | Character editor: own hero, seven races, custom hair models, as a mod | **C** | changes the player's model: in VR the body/hands and first-person hiding (head, hair) must be checked; list it under mods that may break VR |
+
+Reviewed 2026-12-23 up to **v1.4.1** (2026-12-23):
+
+| Version | What | Class | Note for VR |
+|---|---|---|---|
+| v1.3.0 | mods with `.pchtxt` / `.ips` code patches install with them (needs Savage Wind's 0.7.1 nightly of 2026-12-15 or newer); compatibility page, Switch / Wii U filter; custom character neck gap | **C** | code patches change the game's code like code mods: same note (untested in VR, may hit VR's hook sites) |
+| v1.3.1 | removed mods no longer leave their memory sizes behind (#26) | **A** | ~300 MB back; VR needs the memory |
+| v1.3.2 | the custom character wears other mods' outfits; long hair in one piece | **C** | player model: the first-person hiding (head, hair) in VR |
+| v1.3.3 | the same merge whatever the mod order (#30); Wii U effects copied under a new name (#29); profile change errors (#26) | **B** | SWMM+ only |
+| v1.4.0 | **reads the game from a NUP file** like Savage Wind after 0.7.2 | **C** | only matters once BOTW VR takes the NUP code (see the row above) |
+| v1.4.1 | a mod's items get at least the game's own memory size (#33) | **A** | fewer loading screen crashes with mods; nothing to change here |

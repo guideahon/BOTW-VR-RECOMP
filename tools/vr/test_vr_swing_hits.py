@@ -44,6 +44,15 @@ def run(save, out, hits_on):
     try:
         now = lambda: game.cmd('vr', ok=False).get('frames', 0) / 90.0  # noqa: E731
         base = (now() // 40 + 1) * 40
+        # (the grip at a round's +5 s takes the weapon out, or puts it away if a round before took it out: which round
+        # is measured depended on how long the boot took, and a weapon put away read -1 throughout - the Torch after
+        # the 2026-12-24 merge. The round measured is one that leaves the weapon in the hand at +8 s, else the next)
+        for _ in range(3):
+            while now() < base + 8:
+                time.sleep(0.05)
+            if game.cmd('vr', ok=False).get('swing_sensor', -1) != -1:
+                break
+            base += 40
         samples = {'before': [], 'cut': [], 'after': []}
         steps = {'before': [], 'cut': [], 'after': []}   # (swing_sensor_steps: the weapon's steps with its sensor on)
         while now() < base + 15:

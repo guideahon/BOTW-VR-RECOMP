@@ -123,6 +123,7 @@ static void cmd_vr(int argc, char **argv, ControlReply *r) {
     }
     control_field_int(r, "stereo_pairs", (int64_t)vr_stereo_pairs());
     { extern uint64_t vr_pair_hands_kept(void); control_field_int(r, "pair_hands_kept", (int64_t)vr_pair_hands_kept()); }
+    { extern uint64_t vr_blended_cameras(void); control_field_int(r, "blended_cameras", (int64_t)vr_blended_cameras()); }
     { extern uint64_t vk_vr_rays_fixed(void); control_field_int(r, "rays_fixed", (int64_t)vk_vr_rays_fixed()); }
     { extern uint64_t vr_pair_poses_kept(void); control_field_int(r, "pair_poses_kept", (int64_t)vr_pair_poses_kept()); }
     { extern uint64_t vr_body_other_left(void); control_field_int(r, "body_other_left", (int64_t)vr_body_other_left()); }
@@ -183,6 +184,8 @@ static void cmd_vr(int argc, char **argv, ControlReply *r) {
     { extern float vr_view_yaw(void); control_field_num(r, "view_yaw", vr_view_yaw() * 57.29578f); }
     { extern uint32_t vr_swings_ignored(void); control_field_int(r, "swings_ignored", (int64_t)vr_swings_ignored()); }
     { extern uint32_t vr_swing_attacks(void); control_field_int(r, "swing_attacks", (int64_t)vr_swing_attacks()); }
+    { extern uint32_t vr_flurry_swings(void); control_field_int(r, "flurry_swings", (int64_t)vr_flurry_swings()); }
+    { extern int vr_player_flurry(void); control_field_int(r, "flurry", vr_player_flurry()); }
     { extern uint32_t vr_no_shake(void); control_field_int(r, "no_shake", (int64_t)vr_no_shake()); }
     { extern uint64_t vr_guide_frames(void); control_field_int(r, "slot_guide_frames", (int64_t)vr_guide_frames()); }
     { extern uint32_t vr_slot_guide_mask(void); control_field_int(r, "slot_guide_mask", (int64_t)vr_slot_guide_mask()); }
@@ -221,6 +224,8 @@ static void cmd_vr(int argc, char **argv, ControlReply *r) {
     { extern bool vr_skel_facing(float *yaw); float f; if (vr_skel_facing(&f)) control_field_num(r, "link_facing", f * 57.29578f); }
     { extern uint64_t vr_ui_projected(void); control_field_int(r, "ui_projected", (int64_t)vr_ui_projected()); }
     { extern uint64_t vr_ui_stamina(void); control_field_int(r, "ui_stamina", (int64_t)vr_ui_stamina()); }
+    // (the models in Link's hands: 0 none, 1 a melee weapon, 2 the bow, 3 a shield, -1 not known)
+    { extern int vr_skel_held(int hand); control_field_int(r, "held_left", vr_skel_held(0)), control_field_int(r, "held_right", vr_skel_held(1)); }
     control_field_int(r, "two_hand_frames", (int64_t)vr_two_hand_frames());
     control_field_int(r, "two_hands", vr_two_hand_latched() ? 1 : 0);
     control_field_int(r, "swing_sensor", (int64_t)vr_swing_sensor());

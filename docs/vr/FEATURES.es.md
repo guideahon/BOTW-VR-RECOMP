@@ -13,7 +13,7 @@ In English: [FEATURES.md](FEATURES.md).
   captura de la ventana del juego y el `savagewind.log` si podés.
 - **Origen**: BVR de BetterVR, Mod propio de este mod, SW de Savage Wind.
 
-Resumen: 205 features; implementadas 189, validadas por IA 180, validadas por humano 4, fallando en el visor 1.
+Resumen: 209 features; implementadas 193, validadas por IA 184, validadas por humano 4, fallando en el visor 1.
 
 ## V. Visor e imagen
 
@@ -38,6 +38,7 @@ Resumen: 205 features; implementadas 189, validadas por IA 180, validadas por hu
 | V17 | Upscaler Snapdragon GSR (una pasada, sin historia; test_vr_video.py) | Mod | ✅ | ✅ | ⬜ | Video avanzado > Upscaler: Snapdragon GSR y una escala de render menor: bordes nítidos, sin fantasmas |
 | V18 | Filas de rendimiento en la página VR (overlay de FPS, escala de render, upscaler, su modo o Dinámico, anti-aliasing) | Mod | ✅ | 🟡 | ⬜ | Opciones > VR: cambiarlas jugando con el overlay de FPS y ver cómo se mueven los fps |
 | V19 | Estéreo: la luz de antorchas y fuego en el mismo lugar en los dos ojos (el campo descentrado de cada ojo dado a las luces locales; SAVAGEWIND_VR_RAY_FIX=0: como el juego) | Mod | ✅ | ✅ | ⬜ | Kakariko de noche: los faroles iluminan el mismo lado en cada ojo |
+| V20 | Niebla volumétrica, Oclusión ambiental más fina, Debanding y Contornos en cada ojo, también en Multiview (test_vr_scene_post.py) | SW | ✅ | ✅ | ⬜ | Video avanzado y Accesibilidad > Contornos: prender cada uno jugando; igual en los dos ojos, sin parpadeo, y mirar los fps |
 
 ## P. Vista y cámara
 
@@ -119,6 +120,7 @@ Resumen: 205 features; implementadas 189, validadas por IA 180, validadas por hu
 | C34 | Escaleras: subir y bajar mire donde mire. En una escalera real (Tierras altas Gerudo, test_vr_ladder_real.py) el juego sube con adelante mire donde mire la cabeza (0, 90, -90, 180 grados); el giro del stick de BetterVR frenaba la subida mirando 90 grados al costado y está apagado desde 2026-12-12 (SAVAGEWIND_VR_LADDER=1: encendido) | BVR | ✅ | ✅ | ⬜ | En una escalera, mirar a un costado y empujar adelante: Link sube |
 | C35 | Un menú rápido no gira la vista (el stick derecho elige en él; test_vr_quickmenu_view.py: el menú de armas elegido con el stick, cerrado con el stick empujado, la vista donde estaba) | Mod | ✅ | ✅ | ✅ | Mantener el menú de runas o armas, mover el stick derecho a los costados, soltar: la vista mira adonde miraba |
 | C36 | Escalando (esquema Quest): A sigue siendo A (tomar una manzana), B suelta | Mod | ✅ | ✅ | ⬜ | Colgado de un árbol con una manzana cerca: A la toma, Link no se cae |
+| C37 | Cerrar un menú deja la vista donde estaba, también con el cuerpo girado respecto de donde se centró (test_vr_menu_heading.py; SAVAGEWIND_VR_BLENDED=0: como antes) | Mod | ✅ | ✅ | ⬜ | Girar bien el cuerpo, abrir y cerrar muchas veces el mapa y el inventario: la vista nunca muestra otro lado por un instante |
 
 ## G. Gestos y lugares del cuerpo
 
@@ -127,6 +129,7 @@ Resumen: 205 features; implementadas 189, validadas por IA 180, validadas por hu
 | G01 | Hombro derecho + grip: sacar o guardar el arma | BVR | ✅ | ✅ | ⬜ | Mano derecha al hombro, grip: espada afuera; otra vez: la guarda |
 | G02 | Hombro derecho, grip mantenido: menú de armas | BVR | ✅ | ✅ | ⬜ | Mantener 0,5 s: el menú |
 | G03 | Hombro izquierdo + grip: el arco | BVR | ✅ | ✅ | ⬜ | Mano al hombro izquierdo, grip: el arco |
+| G15 | Guardar el arco sobre el hombro izquierdo devuelve el arma sobre la que se sacó (SAVAGEWIND_VR_WEAPON_BACK=0: apagado; test_vr_weapon_back.py) | BVR | ✅ | ✅ | ⬜ | Con la espada en la mano, hombro izquierdo + grip: el arco; otra vez: vuelve la espada |
 | G04 | Hombro izquierdo mantenido: escudos (con arma) o arcos | BVR | ✅ | ✅ | ⬜ | Mantener 0,5 s: el menú |
 | G05 | Cadera izquierda + grip: la runa; mantenido: las runas | BVR | ✅ | ✅ | ⬜ | Mano a la cadera izquierda |
 | G06 | Cadera derecha, grip mantenido: soltar lo de esa mano | BVR | ✅ | ✅ | ⬜ | Opciones > VR > Gesto de soltar; mantener 0,5 s: el arma cae (la tableta nunca) |
@@ -152,6 +155,7 @@ Resumen: 205 features; implementadas 189, validadas por IA 180, validadas por hu
 | A07 | El tajo también hace el ataque de Link | Mod | ✅ | ✅ | ⬜ | Opciones > VR > Los tajos hacen el ataque de Link (apagado por defecto desde el 2026-11-27: su animación movía el cuerpo de Link bajo las manos, "cuatro brazos"): apagado, pega sin la animación |
 | A08 | Perfil de tajos fáciles | BVR | ✅ | ✅ | ⬜ | Opciones > VR > Tajos fáciles |
 | A09 | Armas a dos manos con las dos manos | BVR | ✅ | ✅ | ⬜ | Opciones > VR > Agarre a dos manos; mandoble afuera, grip izquierdo en el mango: la hoja apunta a la otra mano |
+| A11 | Ráfaga con el gesto: después de una esquiva perfecta un tajo la arranca y da cada golpe (test_vr_flurry.py) | BVR | ✅ | ✅ | ⬜ | Fijar a un enemigo y esquivar un golpe en el último momento: vibran las dos manos; dar un tajo: Link se lanza, y cada tajo es un golpe (Y también sirve) |
 | A10 | Prender fuego, cortar cuerdas con movimiento | BVR | ✅ | ⬜ | ⬜ | Antorcha al pasto; cortar una cuerda |
 
 ## R. Arco
@@ -190,7 +194,7 @@ Resumen: 205 features; implementadas 189, validadas por IA 180, validadas por hu
 | I04 | Las ventanas de objetos: el del cofre, el objeto nuevo, la descripción del inventario | Mod | ✅ | ✅ | ✅ | Abrir un cofre; abrir el inventario: los cuadros del tamaño y en el lugar del juego |
 | I05 | Montar a caballo | SW | ✅ | ✅ | ⬜ | Subir y andar: la vista acompaña |
 | I06 | Planear, escalar, nadar (escalar: test_vr_climb.py; nadar: test_vr_ride_swim.py; planear: test_vr_glide.py, el salto en el aire (stick derecho arriba) lo abre, ~3 m/s de bajada, el stick lo dirige, el ojo en su cabeza) | SW | ✅ | ✅ | ⬜ | Probar cada uno |
-| I07 | Cocinar, hablar, comprar (test_vr_talk.py: hablar con el pintor de Kakariko en la pantalla virtual desde el principio, hasta el final con A, el mundo de vuelta; cocinar y las tiendas todavía sin test) | SW | ✅ | 🟡 | ⬜ | Cocinar en una olla, comprar en una tienda |
+| I07 | Cocinar, hablar, comprar (test_vr_talk.py: hablar con el pintor de Kakariko en la pantalla virtual desde el principio, hasta el final con A, el mundo de vuelta; test_vr_cook.py: cinco manzanas cocinadas en la olla de un establo en primera persona; las tiendas todavía sin test) | SW | ✅ | 🟡 | ⬜ | Cocinar en una olla, comprar en una tienda |
 | I08 | Calmar al caballo: montado y con la mano vacía, el gatillo derecho (BetterVR 1.0.2) | BVR | ✅ | ✅ | ⬜ | Montar sin arma afuera y apretar el gatillo derecho: el caballo se calma, no saca el arma; con un arma afuera ataca |
 | I09 | Acariciar al caballo: palmear con la mano vacía bajo y adelante (su cuello) | Mod | ✅ | ✅ | ⬜ | Montado, palmear el aire bajo y adelante: Link acaricia al caballo |
 

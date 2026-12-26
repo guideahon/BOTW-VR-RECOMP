@@ -4,6 +4,7 @@ Name=Savage Wind
 Comment=Play Savage Wind or configure it first
 Exec=savagewind
 Icon=savagewind
+StartupWMClass=savagewind
 Categories=Game;
 Terminal=false
 Actions=Configuration;

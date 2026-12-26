@@ -98,10 +98,12 @@ uint64_t hle_register(const char *name, HostFn fn);  // returns fake guest addre
 HostFn hle_lookup_impl(const char *name);
 // The guest function at guest_addr runs fn instead: through rt_dispatch, and through every PLT slot that binds it.
 void hle_override(uint64_t guest_addr, HostFn fn, const char *name);
+HostFn hle_function(uint64_t stub);  // the host function a fake address stands for (NULL: not implemented, or no stub)
 uint64_t hle_override_stub(uint64_t guest_addr);  // the host stub address the override's PLT slots hold, else 0
 void rt_fatal_trace(void) __attribute__((noreturn));
 void rt_fatal(const char *fmt, ...) __attribute__((noreturn, format(printf, 1, 2)));
 extern void (*rt_crash_note)(void);  // (set by the Vulkan recorder) what it was handing the driver, printed by rt_fatal_trace
+extern void (*rt_setup_crash_note)(void);  // (set by the shader precompilation) what the driver was compiling
 void crash_handler_install(void);  // per thread (alternate signal stack)
 
 // ---- kernel.c

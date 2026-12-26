@@ -120,12 +120,14 @@ typedef struct {
 #define MV_MAX_ROWS (4096u - MV_CAM_ROWS)   // ... the block at most this many vec4s (64 KB with the camera rows)
 #define GMEM2_BUFFER_INDEX 20       // (Vulkan) the heap past GMEM_SPLIT: a second binding
 #define GMEM_SPLIT 0x68000000ull    // bytes in the first binding; both stay under 2 GB for the whole heap (HEAP_MAX)
+#define GMEM_SPLIT_IMPORT 0xC0000000ull  // ... where the heap is two imports (exec.c, #1748): neither is bigger than the
+                                    // game's own heap, and the split is on a boundary of the heap copy's chunks
 #define GSNAP_BUFFER_INDEX 21       // (Vulkan, read-only global memory) ranges of it copied at translation: exec.c gsnap;
                                     // in a compute shader, its constant buffers' copies (GSNAP_CS_SPAN)
 #define GSNAP_CS_SPAN 0x100000u     // ... read at addresses up to this far past the heap's window (maxwell_gmem_base +
                                     // maxwell_gmem_size): exec.c gsnap_cs_prepare
 #define GATHER_BIAS_ID 100          // (Vulkan) the specialization constant glsl_gather moves its coordinates by (exec.c vk_gather_spec)
-extern uint64_t maxwell_gmem_base, maxwell_gmem_size;
+extern uint64_t maxwell_gmem_base, maxwell_gmem_size, maxwell_gmem_split_at;  // (the last: GMEM_SPLIT or GMEM_SPLIT_IMPORT)
 // Set by the Vulkan backend before translating: global memory in two bindings (maxStorageBufferRange below the heap),
 // read-only global memory through the copied ranges at GSNAP_BUFFER_INDEX (exec.c gsnap; a compute shader, storing or
 // not, reads its constant buffers' copies there), or (maxwell_gmem_bda: even
@@ -133,10 +135,16 @@ extern uint64_t maxwell_gmem_base, maxwell_gmem_size;
 // then a uniform buffer { uint64_t address, size } and every access is checked against that size. All change
 // translations.
 extern bool maxwell_gmem_split, maxwell_gmem_snap, maxwell_gmem_bda, maxwell_gmem_bda64;
+extern bool maxwell_gmem_snap_w;
 // Video > Wet grass fix (settings.h wet_fix), set by the Vulkan backend before translating. It changes the
 // translations of the game's wet lighting passes only (maxwell_wet_lighting), and is part of their ids
 // (shaders.c xlate_id), so each choice keeps its own cached translations of them.
 extern bool maxwell_wet_fix;
+// Set by the Vulkan backend before translating (AMD's driver): the depth-compare samples of the fragment shaders that
+// make them in loops (loop_shadow.h) give their derivatives (translate.c maxwell_dref_grad). Only those shaders'
+// translations change, and maxwell_dref_grad_shader is part of their ids (shaders.c xlate_id).
+extern bool maxwell_dref_grad;
+bool maxwell_dref_grad_shader(const uint8_t *blob, size_t max_size, int stage);
 // Set by the Vulkan backend before translating: saturate / fmin / fmax as the driver's plain clamp / min / max,
 // without the NaN tests that give them Metal's results on any driver (translate.c plain_helper; RADV only). Part of
 // the translations' ids (shaders.c xlate_id), so each choice keeps its own cached translations.

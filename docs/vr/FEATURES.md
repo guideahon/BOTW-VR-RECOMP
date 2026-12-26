@@ -13,7 +13,7 @@ En español: [FEATURES.es.md](FEATURES.es.md).
   the game window and `savagewind.log` if you can.
 - **Origin**: BVR from BetterVR, Mod this mod's own, SW Savage Wind's.
 
-Summary: 205 features; implemented 189, AI validated 180, human validated 4, failing in the headset 1.
+Summary: 209 features; implemented 193, AI validated 184, human validated 4, failing in the headset 1.
 
 ## V. Headset and picture
 
@@ -38,6 +38,7 @@ Summary: 205 features; implemented 189, AI validated 180, human validated 4, fai
 | V17 | Snapdragon GSR upscaler (single pass, no history; test_vr_video.py) | Mod | ✅ | ✅ | ⬜ | Video > Advanced > Upscaler: Snapdragon GSR, a smaller Render scale: sharp edges, no ghosting |
 | V18 | Performance rows on the VR page (FPS overlay, render scale, upscaler, its mode or Dynamic, anti-aliasing) | Mod | ✅ | 🟡 | ⬜ | Options > VR: change them in play with the FPS overlay on and watch the frame rate move |
 | V19 | Stereo: torch and fire light at the same place in both eyes (each eye's off-centre field given to the local lights; SAVAGEWIND_VR_RAY_FIX=0: as the game has it) | Mod | ✅ | ✅ | ⬜ | Kakariko at night: the lanterns light the same side in each eye |
+| V20 | Volumetric fog, Finer ambient occlusion, Debanding and Outlines in each eye, in Multiview too (test_vr_scene_post.py) | SW | ✅ | ✅ | ⬜ | Video > Advanced and Accessibility > Outlines: turn each on in play; the same in both eyes, no flicker, and watch the frame rate |
 
 ## P. View and camera
 
@@ -119,6 +120,7 @@ Summary: 205 features; implemented 189, AI validated 180, human validated 4, fai
 | C34 | Ladders: up and down whatever the view. On a real ladder (Gerudo Highlands, test_vr_ladder_real.py) the game climbs with forward wherever the head looks (0, 90, -90, 180 degrees); BetterVR's stick turn stopped the climb looking 90 degrees aside and is off since 2026-12-12 (SAVAGEWIND_VR_LADDER=1: on) | BVR | ✅ | ✅ | ⬜ | On a ladder, look to a side and push forward: Link climbs |
 | C35 | A quick menu does not turn the view (the right stick picks in it; test_vr_quickmenu_view.py: the weapons' menu picked with the stick, closed with it pushed, the view where it was) | Mod | ✅ | ✅ | ✅ | Hold the runes or weapons menu, push the right stick to the sides, let go: the view looks where it did |
 | C36 | Climbing (Quest layout): A stays A (take an apple), B lets go | Mod | ✅ | ✅ | ⬜ | Hang on a tree with an apple near: A takes it, Link does not drop |
+| C37 | Closing a menu leaves the view where it was, also with the body turned from where it was centred (test_vr_menu_heading.py; SAVAGEWIND_VR_BLENDED=0: as before) | Mod | ✅ | ✅ | ⬜ | Turn your body well aside, open and close the map and the inventory many times: the view never flashes another way |
 
 ## G. Gestures and body slots
 
@@ -127,6 +129,7 @@ Summary: 205 features; implemented 189, AI validated 180, human validated 4, fai
 | G01 | Right shoulder + grip: the weapon out or away | BVR | ✅ | ✅ | ⬜ | Right hand at the shoulder, grip: sword out; again: away |
 | G02 | Right shoulder grip held: the weapons' menu | BVR | ✅ | ✅ | ⬜ | Hold 0.5 s: the menu |
 | G03 | Left shoulder + grip: the bow | BVR | ✅ | ✅ | ⬜ | Hand at the left shoulder, grip: the bow |
+| G15 | The bow put away over the left shoulder brings back the weapon it was taken out over (SAVAGEWIND_VR_WEAPON_BACK=0: off; test_vr_weapon_back.py) | BVR | ✅ | ✅ | ⬜ | Sword in hand, left shoulder + grip: the bow; again: the sword back |
 | G04 | Left shoulder held: shields (with a weapon out) or bows | BVR | ✅ | ✅ | ⬜ | Hold 0.5 s: the menu |
 | G05 | Left hip + grip: the rune; held: the runes | BVR | ✅ | ✅ | ⬜ | Hand at the left hip |
 | G06 | Right hip grip held: drop what that hand holds | BVR | ✅ | ✅ | ⬜ | Options > VR > Drop gesture; hold 0.5 s: the weapon falls (never the Slate) |
@@ -152,6 +155,7 @@ Summary: 205 features; implemented 189, AI validated 180, human validated 4, fai
 | A07 | A swing also plays Link's attack | Mod | ✅ | ✅ | ⬜ | Options > VR > Swings play Link's attack (off by default since 2026-11-27: its animation moved Link's body under the hands - "four arms"): off, it hits without the animation |
 | A08 | Easy swings profile | BVR | ✅ | ✅ | ⬜ | Options > VR > Easy swings |
 | A09 | Two-handed weapons held with both hands | BVR | ✅ | ✅ | ⬜ | Options > VR > Two-handed grip; a claymore out, left grip on the hilt: the blade points at the other hand |
+| A11 | Flurry rush by swinging: after a perfect dodge a swing starts it and gives each blow (test_vr_flurry.py) | BVR | ✅ | ✅ | ⬜ | Lock on, dodge a blow at the last moment: both hands vibrate; swing the weapon: Link rushes, and each swing is a blow (Y works too) |
 | A10 | Lighting fires, cutting ropes by motion | BVR | ✅ | ⬜ | ⬜ | A torch to the grass; cut a rope |
 
 ## R. Bow
@@ -190,7 +194,7 @@ Summary: 205 features; implemented 189, AI validated 180, human validated 4, fai
 | I04 | The item windows: a chest's item, a new item, the inventory's description | Mod | ✅ | ✅ | ✅ | Open a chest; open the inventory: the boxes at the game's size and place |
 | I05 | Riding a horse (test_vr_ride_swim.py) | SW | ✅ | ✅ | ⬜ | Mount and ride: the view follows |
 | I06 | Gliding, climbing, swimming (climbing: test_vr_climb.py; swimming: test_vr_ride_swim.py; gliding: test_vr_glide.py, the jump in the air (the right stick up) opens it, ~3 m/s down, the stick steers, the eye in his head) | SW | ✅ | ✅ | ⬜ | Try each |
-| I07 | Cooking, talking, shopping (test_vr_talk.py: talking to Kakariko's painter on the virtual screen from its start, through with A, the world back; cooking and shops not yet driven by a test) | SW | ✅ | 🟡 | ⬜ | Cook at a pot, buy at a shop |
+| I07 | Cooking, talking, shopping (test_vr_talk.py: talking to Kakariko's painter on the virtual screen from its start, through with A, the world back; test_vr_cook.py: five apples cooked at a stable's pot in first person; shops not yet driven by a test) | SW | ✅ | 🟡 | ⬜ | Cook at a pot, buy at a shop |
 | I08 | Soothing the horse: on horseback with nothing in hand, the right trigger (BetterVR 1.0.2) | BVR | ✅ | ✅ | ⬜ | Ride with no weapon out and pull the right trigger: the horse calms down, no weapon is drawn; with a weapon out it attacks |
 | I09 | Petting the horse: an empty hand patting low ahead (its neck) | Mod | ✅ | ✅ | ⬜ | Riding, pat the air low in front of you: Link pets the horse |
 

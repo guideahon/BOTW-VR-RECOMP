@@ -5,6 +5,54 @@
 What was done, how it was tested and what is left, newest first. Settings and tests: [../VR.md](../VR.md); reverse
 engineering: [re-notes.md](re-notes.md); the state of every feature: [FEATURES.md](FEATURES.md).
 
+## 2026-12-25 (Savage Wind b418bd1; a flurry rush by swinging; fog, occlusion, debanding and outlines in Multiview; five tests that failed by chance)
+
+- **In Multiview, the default mode, the ground did not blend over what stands in it.** Planks and stones had hard edges on
+  the grass, plant stems floated on the bare edge of the ground, and the shallow water was drawn differently.
+  A draw that reads a target bound to its own pass (the depth it is tested against) got a one-layer view, the two-layer
+  shader's slot refused it and an empty texture went in its place: depth 0. The same in both eyes, so none of the tests,
+  which set eye against eye, saw it. Now those reads get both eyes' layers, and the copies made for GPUs without
+  attachment feedback loops (older AMD, Intel) carry the right eye too: with `SAVAGEWIND_VK_FEEDBACK_COPY=1` the ground
+  was black. `SAVAGEWIND_VR_MV_BOUND_READS=0`: as before. Case `modes-match`: Multiview against Mono at
+  Kakariko: up to 2% of the planks' blocks and 8% of the bank's rim differ, at least 19% and 39% with the fault. Not seen in a headset.
+- **Cooking checked (I07)**: case `cook` holds five apples from the inventory, walks to a stable's pot and presses A; it is
+  seen in first person with the view still, to the dish's card and back. No fault found.
+- The right eye's camera is made from the left one's in double, as one step (`vr_sync.c` `eye_step`): with the eyes in one
+  place all 538 camera blocks of a frame are the same bytes. `SAVAGEWIND_VR_SYNC_FLOAT=1`: as before.
+- **The bow put away over the left shoulder brings back the melee weapon it was taken out over (G15)**, as BetterVR 1.0.3.
+  `SAVAGEWIND_VR_WEAPON_BACK=0`: off. Case `weapon-back`.
+- **Merged Savage Wind `test` to b418bd1** (FSR 4, quick menus with the mouse, thin lines in TAA). Its light TAA now
+  keeps the last 8 lumas of each pixel in one image: each eye has its own here (cases `taa-stereo`, `taa-multiview`).
+- **Flurry rush by swinging (A11)**: a perfect dodge asks for the attack button, once to start the rush and for each blow,
+  and a swing no longer presses it (A07), so the rush needed Y. While the dodge's slow motion lasts a swing presses it, and
+  both hands feel the window open. The state is the game's own (vr_skel.c `vr_player_flurry`). `SAVAGEWIND_VR_FLURRY_SWING=0`:
+  off. Case `flurry-swing`: a real Moblin locked on, the dodge's state written into the player (the enemy's blow cannot be
+  timed by a script); the game starts its rush and the next swing is its next blow. With the option off it fails, as it should.
+- **Volumetric fog, Finer ambient occlusion, Debanding and Outlines did nothing in Multiview (V20)**, the default: the menu
+  took them and only colour and sharpening ran on the two-layer scene. Each eye now gets them with its own depth and camera.
+  Screen filters stay on the monitor's window only.
+- **How it was measured** (case `scene-post-multiview`): the world moves far more between two shots than these effects
+  change it, so `SAVAGEWIND_VR_POST_EYES=1` gives them to the left eye alone and the right one, in the same place, is the
+  same frame without them. Fog 0.23 levels, occlusion 3.7, debanding 0.4, off 0.000; with both eyes on, 0.000 apart.
+  Left: with the eyes in one place this does not tell whose camera the right eye used; a headset's look.
+- **Speed with them off** (`bench.py`, Multiview, interleaved): 186.3 headset fps against 186.7 before (medians of 7 runs each).
+- **Closing a menu swung the view round for a frame or two** (both stereo modes, first person). For the first frames
+  back the game hands over a blend of its own camera and ours (95% ours, then 99.8%); equal to neither, it was taken as
+  the game's own and the head's turn, and the turns kept from the view (`c.turn`), were put on it again: 178 degrees in
+  the case that showed it (`map-close-stereo`, one close in twelve, its eyes apart). With the player turned 50 degrees
+  aside: 228 jumps in 30 closes; now 0 (`vr_camera.c` `blended_view`, the `vr` command's `blended_cameras`;
+  `SAVAGEWIND_VR_BLENDED=0`: as before). The camera of Link's figure in the inventory, set once more as the menu
+  closes, is no longer taken for the world's either. Cases `menu-heading-stereo` (0 of 10 closes) and
+  `menu-heading-multiview` (1 jump in 8 closes without the fix, 0 with it). Not seen in a headset.
+- **Magnesis: the wrist's spin no longer writes to an object that went away**: the thread that writes it looks at the body
+  again before each write and stops 50 ms after the last frame that asked. Found by reading the code (BetterVR 1.0.3 fixed
+  a like crash); no crash was seen here, and the object going away in the middle of a spin was not tried. `magnesis-spin`
+  and `magnesis-spin-stuck` pass.
+- **Tests that failed by chance**, fixed: a cloud's shadow between two shots (`colour-in-headset` takes the round again), a
+  torch only one eye sees glowing over the edge (`fire-light-stereo` leaves the edges out; without V19's fix still 40% apart,
+  limit 4), the closing menu's own frame (`eyes-stereo`), the enemy out of view (`flurry-swing`); the weather and the hour held (`colour-in-headset`, `body-walk`), rounds tried again
+  when the weapon was put away or no arrow flew (`attack-no-anim`, `gyro-aim`), `mod-code` runs its mod inside the suite.
+
 ## 2026-12-18 (Multiview's object motion vectors for TAA; B14 at 90 Hz; a frame of the game's camera after the map; Pico and Cosmos controllers; a gyroscope swinging the view; mods' code patches in VR; a talk on the screen from its start)
 
 - **Multiview had no motion vectors of its own objects**: with Options > VR > Performance off (TAA in the headset),
@@ -120,8 +168,8 @@ engineering: [re-notes.md](re-notes.md); the state of every feature: [FEATURES.m
   shaders) into `<file>.txt`. fake_xr `FAKE_XR_FOV_SYM=1`: both eyes the same symmetric field. validate.py `--only`,
   `--no-menus`. `swing-hits` counts the sensor's steps (`swing_sensor_steps`): polled every 0.2 s it missed the cut one
   run in four.
-- Kakariko's cliff at y 90 (a patch bottom left apart between the eyes) is the game's shadow noise: the same eye changes
-  as much between two shots.
+- Kakariko's cliff at y 90 (a patch bottom left apart between the eyes) was taken for the game's shadow noise.
+  It was not (2026-12-25: the terrain's blended layer missing in Multiview).
 
 ## 2026-12-15, night (the merge's full suite: Multiview's eyes parted by a translation form; the horse test)
 

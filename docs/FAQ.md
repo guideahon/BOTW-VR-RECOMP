@@ -42,8 +42,8 @@ Because Savage Wind doesn't decrypt anything, and NSP and XCI files can only be 
 - **The repository stays clean.** It holds no game files, no keys and no decryption tools, and that includes issues.
 
 What works is your own copy, version 1.9.0, extracted from your own console into `exefs/` and `romfs/`. See
-[Game files](game-files.md). The same files packed as a [NUP file](game-files.md#a-nup-file) work too: that format has no
-encryption. How you get there is up to you, and we can't help with that step. Requests for NSP or XCI support are deleted, and asking again or repeatedly gets the
+[Game files](game-files.md). The same files packed as a [NUP file](game-files.md#a-nup-file) work too:
+that format has no encryption. How you get there is up to you, and we can't help with that step. Requests for NSP or XCI support are deleted, and asking again or repeatedly gets the
 account banned from the repository.
 
 ### Which version of the game do I need?
@@ -56,6 +56,30 @@ console and extract it again. [Why only one version?](#why-only-one-version-of-t
 Folders named `exefs/` and `romfs/`, already extracted and decrypted. Savage Wind doesn't decrypt anything and doesn't
 accept a cartridge image or an installation package. The exact layout, and how to add the DLC, are in
 [Game files](game-files.md).
+
+### Extracted folders or a NUP file: which one should I use?
+
+Whichever you already have. Both hold the same files, from your own copy of version 1.9.0, and the game, the saves and
+the mods are the same with either.
+
+| | Extracted folders | A NUP file (`.nup`) |
+|---|---|---|
+| What you choose at setup | the folder with `exefs/` and `romfs/`, and `aoc1/` and `aoc2/` for the DLC | the `.nup` file: the game with its update, and both DLC or none |
+| What setup does | copies the files (about 15 GB) and builds the game code | checks the file and builds the game code; the game plays straight from it, without a second copy |
+| Afterwards | your original can go anywhere | keep the file where it is: if you move or rename it, choose it again |
+| Savage Wind | any version | 0.7.3 or newer |
+| With mods | any SWMM+ | SWMM+ 1.4.0 or newer: older ones find no game files |
+
+You can change from one to the other later, on the game files page of Savage Wind Configuration: **Convert to a NUP file**, and
+**Back to a folder**. Nothing is built again, and your saves, settings and mods stay. Details:
+[Converting](game-files.md#converting-to-a-nup-file-and-back).
+
+### Should I convert my extracted game files to a NUP file?
+
+Only if you want the game in one file, or play from a hard drive, where it loads quicker. It saves little space (about 2 GB of
+16.5 with both DLC) and doesn't change the fps. If you use an older version of Savage Wind, one based on it, or a program that
+reads the extracted folder, keep the extracted copy when Savage Wind asks at the end, or don't convert. The file is your
+personal copy of the game: don't share it.
 
 ### Setup says "No game files found in that folder"
 
@@ -80,7 +104,11 @@ extract it is up to you, and we can't help with that part ([why](#how-do-i-get-t
 
 Setup checks individual files' sizes and checksums as well as the version and file count. "Damaged" means the named
 file differs from the original, through a bad copy or a mod. "A file that isn't the game's" means an extra file in
-`romfs/`. Setup lists them all (`savagewind.log` too), most of them before it copies anything.
+`romfs/` with a name that the game knows, as the files of a mod have. Setup lists them all (`savagewind.log` too), most of
+them before it copies anything.
+
+Extra files that the game never reads don't stop it. The usual ones are left over when the update's files are copied over the
+base game's, such as `romfs/Event/EventInfo.sbyml`. Since 0.7.3, setup leaves them out of its copy and names them in the log.
 
 Restore the damaged file from your own clean 1.9.0 copy with the update applied, or remove the extra file from the
 folder you set up from, then choose **Set up game files** again. Translations and other game mods belong in the
@@ -168,13 +196,8 @@ fixed.
 
 ### Crashes with `exception c0000005` on an Intel GPU or a GPU that shares system memory
 
-Close the game, open `savagewind.ini` (next to `savagewind.exe`) and set:
-
-```
-sparse_heap = off
-```
-
-Then play again. If it still crashes, post the `savagewind.log` of that run on your issue
+Update to the latest version first. If you had set `sparse_heap = off` in `savagewind.ini` for this, it goes back to
+`auto` by itself: the part that crashed is gone. If it still crashes, post the `savagewind.log` of that run on your issue
 ([#619](https://github.com/Revivedx/SavageWindRecomp/issues/619),
 [#596](https://github.com/Revivedx/SavageWindRecomp/issues/596)).
 
@@ -251,9 +274,12 @@ their anti-aliasing is the reason to use them there. DLSS and FSR 3 look best in
 Performance is only offered on a 4K window.
 
 FSR 4 on an RX 6000 or RX 7000: AMD supports it there, with a model of its own for those cards, and Savage Wind lists it
-when AMD's library offers it. It takes more time per frame than FSR 3. On an RX 6800 XT at 1440p we have a report of it
-costing more than it saves, even in Performance, and we are looking into it
-([#1610](https://github.com/Revivedx/SavageWindRecomp/issues/1610)). If it lowers your fps, use FSR 3.
+when AMD's library offers it. On Vulkan it is slow there: in AMD's own FSR sample on an RX 6800 XT at 1440p, FSR 4
+costs about 4.6 ms a frame more than FSR 3 on Vulkan, against about 1 ms on DirectX 12, so it can cost more than it
+saves, even in Performance. The time is
+spent inside AMD's own library, and we have reported it to AMD
+([FidelityFX-SDK#222](https://github.com/GPUOpen-LibrariesAndSDKs/FidelityFX-SDK/issues/222),
+[#1610](https://github.com/Revivedx/SavageWindRecomp/issues/1610)). On these cards FSR 3 or XeSS run faster.
 
 FSR 4 on Linux: AMD ships its FSR 4 libraries for Windows only, and Savage Wind doesn't ship or download one for
 Linux. On an AMD Radeon, if an `amd_fidelityfx_upscaler_vk.so` with the FSR API is already next to the executable or in
@@ -311,8 +337,8 @@ A GPU with a Vulkan 1.3 driver, a CPU with SSE4.2 and 4 threads, and 8 GB of RAM
 Without AVX2 and FMA the game code runs in a slower compatibility mode. With 2 threads the game runs but stutters.
 
 A GPU whose driver stops at Vulkan 1.2 is taken when the driver has dynamic rendering, synchronization2 and extended
-dynamic state 1 and 2 as extensions; FSR 3, FSR 4 and frame generation are off there. This path is new on the `test`
-branch and no such card has confirmed it yet: if yours doesn't start, the log names the extension that is missing, and
+dynamic state 1 and 2 as extensions; FSR 3, FSR 4 and frame generation are off there. This path is new and no
+such card has confirmed it yet: if yours doesn't start, the log names the extension that is missing, and
 a report with that log helps.
 
 ### Is this faster than an emulator?
@@ -348,19 +374,21 @@ Yes, every action in **Options > Key bindings**. Default keys are in [Controls](
 
 ### Which controllers work?
 
-Any controller SDL knows. Button prompts follow the device you use, set in **Controls > Button icons**.
+Any controller SDL knows. Button prompts follow the device you use, or stay on the keyboard or controller you pick in
+**Controls > Button icons**.
 
 ### Does gyro work?
 
-Yes, with any controller SDL reads a gyro from: DualSense, DualShock 4, Switch Pro and Joy-Con, the Steam Deck, and
-others such as the 8BitDo Ultimate 2 in its Switch or DInput mode. **Options > Controls > Motion source** says where the
+Yes, with any controller SDL reads a gyro from: DualSense, DualShock 4, Switch Pro and Joy-Con, the Steam Deck, the
+2026 Steam Controller, and others such as the 8BitDo Ultimate 2 in its Switch or DInput mode. **Options > Controls > Motion source** says where the
 motion comes from right now, or why there is none.
 
 | Your controller | What to do |
 | --- | --- |
 | DualSense, DualShock 4, Switch Pro, Joy-Con | Nothing. With Steam Input on, the game opens the controller behind it for its gyro. |
 | Steam Deck | Nothing, in Gaming mode or Desktop mode. |
-| Steam Controller | Close Steam before starting the game, or set its gyro to act as a mouse in Steam Input. |
+| Steam Controller (2026) | Nothing. With Steam Input on, the game opens the controller behind it for its gyro. |
+| Steam Controller (2015) | Close Steam before starting the game, or set its gyro to act as a mouse in Steam Input. |
 | Xbox and other XInput pads | XInput has no gyro. If yours has one, switch it to its Switch, DS4 or DInput mode. |
 | ROG Ally, Legion Go, MSI Claw and other PC handhelds | Run Handheld Companion (or the handheld's own tool) with its DSU server on, or have it show a DualShock 4 with gyro. A DSU server that answers comes before the sensor SDL lends the handheld's gamepad. |
 | A DSU server (DS4Windows, BetterJoy, SteamDeckGyroDSU...) | Start it; the game finds it at 127.0.0.1:26760 when the controller has no gyro. Motion source: DSU server takes it first. |
@@ -377,7 +405,7 @@ Yes, the mouse turns the camera directly with no acceleration, and sensitivity i
 
 ### The mouse cursor escaped, or I can't click
 
-Esc frees the cursor, and clicking inside the window takes it back.
+F2 frees the cursor (Esc, with Controls > PC mouse pointer off), and clicking inside the window takes it back.
 
 ---
 
@@ -400,7 +428,6 @@ a new one. The full list is on the [issue tracker](https://github.com/Revivedx/S
 | Problem | Seen on | Issue |
 |---|---|---|
 | Fog glitches in the intro | Under investigation | [#630](https://github.com/Revivedx/SavageWindRecomp/issues/630) |
-| Graphical bugs | ROG Ally Z1E on SteamOS | [#614](https://github.com/Revivedx/SavageWindRecomp/issues/614) |
 | Corrupted footprints in sand | Under investigation | [#634](https://github.com/Revivedx/SavageWindRecomp/issues/634) |
 | Corrupted picture | Under investigation | [#632](https://github.com/Revivedx/SavageWindRecomp/issues/632) |
 | Flicker on distant surfaces with fast camera (not reproduced yet) | Under investigation | [#105](https://github.com/Revivedx/SavageWindRecomp/issues/105) |
@@ -409,11 +436,11 @@ a new one. The full list is on the [issue tracker](https://github.com/Revivedx/S
 
 | Problem | Workaround | Issue |
 |---|---|---|
-| Crashes on Intel integrated graphics and Arc | `sparse_heap = off` in `savagewind.ini` | [#619](https://github.com/Revivedx/SavageWindRecomp/issues/619), [#596](https://github.com/Revivedx/SavageWindRecomp/issues/596), [#594](https://github.com/Revivedx/SavageWindRecomp/issues/594) |
+| Crashes on Intel integrated graphics and Arc | Update to the latest version and attach your log if it still crashes | [#619](https://github.com/Revivedx/SavageWindRecomp/issues/619), [#596](https://github.com/Revivedx/SavageWindRecomp/issues/596), [#594](https://github.com/Revivedx/SavageWindRecomp/issues/594) |
 | Crash at startup on older Intel UHD graphics | Testers needed, attach your log | [#622](https://github.com/Revivedx/SavageWindRecomp/issues/622), [#589](https://github.com/Revivedx/SavageWindRecomp/issues/589) |
-| Crash after about two hours of play, memory grows | Restart the game now and then | [#640](https://github.com/Revivedx/SavageWindRecomp/issues/640) |
 | Crash in the old man's cutscene before the paraglider, every time | A damaged game file from a bad dump: [check it](#it-crashes-in-the-old-mans-cutscene-on-top-of-the-temple-of-time) and dump again | [#1025](https://github.com/Revivedx/SavageWindRecomp/issues/1025) |
 | High RAM use | None yet | [#525](https://github.com/Revivedx/SavageWindRecomp/issues/525) |
+| Intel integrated graphics with 8 GB of RAM run out of memory | 16 GB of RAM with integrated graphics; a fix is planned for 0.7.3 | [#1554](https://github.com/Revivedx/SavageWindRecomp/issues/1554) |
 
 ### Performance
 
@@ -421,8 +448,8 @@ a new one. The full list is on the [issue tracker](https://github.com/Revivedx/S
 |---|---|---|
 | Older GPUs and integrated graphics | Potato preset, and report on the tracker | [#589](https://github.com/Revivedx/SavageWindRecomp/issues/589) |
 | Frame generation slower instead of faster on some systems | Turn it off | [#635](https://github.com/Revivedx/SavageWindRecomp/issues/635) |
+| Frame generation ghosting around the Master Cycle Zero while the camera circles it | Turn frame generation off; a fix is planned for 0.7.3 | - |
 | TAA is expensive | Use another anti-aliasing option | [#654](https://github.com/Revivedx/SavageWindRecomp/issues/654) |
-| FSR 3 and FSR 4 upscaling held back | FSR 1; redesign planned for Alpha 6 | [#597](https://github.com/Revivedx/SavageWindRecomp/issues/597) |
 
 ### Input and interface
 
@@ -437,7 +464,6 @@ a new one. The full list is on the [issue tracker](https://github.com/Revivedx/S
 
 | Problem | Workaround | Issue |
 |---|---|---|
-| "No game files found" when reusing an install | [See above](#setup-says-no-game-files-found-in-that-folder) | [#590](https://github.com/Revivedx/SavageWindRecomp/issues/590) |
 | Setup stops at the start of the build | [See above](#setup-stops-at-5-10-or-the-game-code-didnt-build) | [#618](https://github.com/Revivedx/SavageWindRecomp/issues/618) |
 
 ---
@@ -484,6 +510,13 @@ with a warning in the log. Adapter numbers can change after hardware or driver c
 necessary. The `SAVAGEWIND_GPU` environment variable overrides this setting for one launch (an index or `auto`). This
 selects the rendering GPU. The `display` setting selects the monitor.
 
+On a laptop with an NVIDIA or AMD card beside the Intel or AMD integrated GPU, the card's driver can hide it from
+Savage Wind: then only the integrated GPU is in the `[vk] gpu` lines, and the log says which card Windows has but
+Vulkan was not offered. Set `savagewind.exe` to **High performance** in Windows Settings > System > Display > Graphics,
+and in the NVIDIA Control Panel (Manage 3D settings > Program settings) or AMD Software, then start it again. If the
+card is missing from the log's `[vk] Windows adapter` lines too, it is switched off: check the laptop's GPU mode (an
+"Eco" or integrated-only mode in its control app or BIOS) and Device Manager.
+
 ### We asked you to try a test setting
 
 Use the Launch options list on the start screen, so you don't need a terminal:
@@ -491,7 +524,7 @@ Use the Launch options list on the start screen, so you don't need a terminal:
 
 ### What is `vk_pipelines.seed`?
 
-A list of shader hashes and draw states met in a full playthrough, next to the executable (about 4,000 pipelines, 100
+A list of shader hashes and draw states met in a full playthrough, next to the executable (about 18,000 pipelines, 410
 KB; it holds nothing of the game itself). The shader precompilation reads it so that the first boot already has every
 pipeline that playthrough needed. Deleting it only costs some stutter on the first boots.
 
@@ -602,6 +635,9 @@ on the start screen, or F1 in game) and restart. The tab also sets the load orde
 the Switch version 1.9.0 fit best; Wii U and Cemu packs need adapting, because the file formats differ. On Alpha 6
 (0.6.0), a mod's `romfs` folder can be loaded with the launch option `SAVAGEWIND_ROMFS_OVERLAY=<folder>`.
 
+A mod's files for the DLC go in `aoc/0010` inside the same folder, not in `aoc1`: `mods/<name>/romfs/aoc/0010/Voice/...`
+replaces `extracted/aoc1/Voice/...`.
+
 HD texture packs use the same mod folders (`mods/<name>/romfs/...`) and enabling steps above. For big packs, also turn
 on **Mods > HD texture packs > More memory for HD textures** (needs 16 GB of RAM), then restart Savage Wind. This gives the game 6 GB
 instead of its own 3 GB, using about 3 GB more RAM; it takes effect on the next start. More memory does not convert
@@ -620,10 +656,11 @@ play well with Savage Wind.
 **Mods with code** (an `exefs/subsdk9` made with exlaunch or Skyline, such as Navi, or patches to the game's code:
 `.pchtxt`, `.ips`) install from [SWMM+](https://github.com/Revivedx/SWMMPlus) like any other: Savage Wind translates the
 mod's code, and the game's functions it changes, on your PC the first time (up to a minute) and runs them. It has to be
-made for version 1.9.0. That code has the same access to your PC as any other program, so only turn on mods from authors
-you trust. Changes a mod makes to the game's code once the game is running aren't supported; `savagewind.log` names what
-couldn't be applied. To start with the mods' files but without their code, use the launch option
-`SAVAGEWIND_NO_CODE_MODS=1`.
+made for version 1.9.0, except for mods for 1.6.0 that Savage Wind knows how to run: so far, Faster Master Cycle Zero
+1.0 ([#1873](https://github.com/Revivedx/SavageWindRecomp/issues/1873)). That code has the same access to your PC as any
+other program, so only turn on mods from authors you trust. Changes a mod makes to the game's code once the game is
+running aren't supported; `savagewind.log` names what couldn't be applied. To start with the mods' files but without
+their code, use the launch option `SAVAGEWIND_NO_CODE_MODS=1`.
 
 Language packs for Savage Wind's own menus are separate: `lang/<language>.txt` in the data folder is read over the
 built-in translations ([menu language packs](menu-language-packs.md)).
@@ -666,7 +703,8 @@ Not supported. The AppImage exists so that Linux doesn't need them
 
 ### macOS?
 
-Not planned as a target. The Metal code inherited from LAS Recomp is still there, but nobody maintains it.
+Yes, on Apple Silicon (M1 or later, macOS 15 or later): the same Vulkan renderer runs through MoltenVK. It's
+experimental and the maintainers don't test it themselves; see [macOS](macos.md).
 
 ### Linux on ARM? Android?
 

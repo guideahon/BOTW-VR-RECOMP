@@ -147,6 +147,13 @@ void plat_decommit(uint64_t addr, uint64_t size) {
     if (e > a) madvise((void *)(uintptr_t)a, e - a, MADV_DONTNEED);  // (private anonymous memory: freed, reads as zero)
 }
 
+uint64_t plat_thread_cpu_ns(pthread_t th) {
+    clockid_t c;
+    struct timespec ts;
+    if (pthread_getcpuclockid(th, &c) || clock_gettime(c, &ts)) return 0;
+    return (uint64_t)ts.tv_sec * 1000000000ull + (uint64_t)ts.tv_nsec;
+}
+
 int plat_protect(uint64_t addr, uint64_t size, int prot) {
     int p = prot == PLAT_PROT_NONE ? PROT_NONE : prot == PLAT_PROT_READ ? PROT_READ : PROT_READ | PROT_WRITE;
     return mprotect((void *)(uintptr_t)addr, size, p);
@@ -202,8 +209,9 @@ int plat_core_count(void) {
     return cores;
 }
 
-// One logical processor per physical core, as on Windows (runtime/platform/windows.c): the first of each core's
-// SMT siblings within the process's affinity, set on every thread the process has so far (later ones inherit it).
+// SAVAGEWIND_ONE_PER_CORE=1: one logical processor per physical core, as on Windows (runtime/platform/windows.c): the
+// first of each core's SMT siblings within the process's affinity, set on every thread the process has so far (later
+// ones inherit it).
 void plat_cpu_placement(void) {
     cpu_set_t all, one;
     if (sched_getaffinity(0, sizeof all, &all)) return;
@@ -212,7 +220,7 @@ void plat_cpu_placement(void) {
     for (int c = 0; c < CPU_SETSIZE; c++)
         if (CPU_ISSET(c, &all) && core_first(c, &all) == c) CPU_SET(c, &one), cores++;
     const char *x = getenv("SAVAGEWIND_ONE_PER_CORE");
-    bool on = cores && (x ? atoi(x) != 0 : plat_one_per_core_default(cores, logical));
+    bool on = cores && x && atoi(x) != 0;
     fprintf(stderr, "[cpu] %d cores, %d logical processors: %s\n", cores, logical,
             on ? "one logical processor per core" : "all logical processors");
     if (!on || cores == logical) return;
@@ -370,7 +378,7 @@ static char **self_argv(void) {
 }
 
 void plat_exec(char *const argv[]) {
-    if (argv) { execv(argv[0], argv); return; }
+    if (argv) { execvp(argv[0], argv); return; }
     char path[4096];
     char **av = self_argv();
     if (av && plat_exe_path(path, sizeof path)) execv(path, av);
@@ -571,7 +579,7 @@ void plat_crash_handler_install(void) {
 #include <sys/wait.h>
 extern char **environ;
 
-PlatProc plat_spawn(const char *const argv[], const char *log_path, bool append_log) {
+PlatProc plat_spawn(const char *const argv[], const char *log_path, bool append_log, bool background) {
     posix_spawn_file_actions_t fa;
     posix_spawn_file_actions_init(&fa);
     posix_spawn_file_actions_addopen(&fa, 1, log_path ? log_path : "/dev/null",
@@ -596,6 +604,7 @@ PlatProc plat_spawn(const char *const argv[], const char *log_path, bool append_
     free(env);
     posix_spawnattr_destroy(&at);
     posix_spawn_file_actions_destroy(&fa);
+    if (!rc && background) setpriority(PRIO_PGRP, (id_t)pid, 5);
     return rc ? 0 : (PlatProc)pid;
 }
 

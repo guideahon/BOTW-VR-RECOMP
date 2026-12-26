@@ -63,6 +63,8 @@ def main():
     ap.add_argument('--pitch', type=float, default=-10)
     ap.add_argument('--level', type=int, default=24)
     ap.add_argument('--limit', type=float, default=1.0)
+    ap.add_argument('--edge', type=float, default=0.0, help='the share of the common field left out at its left and right '
+                    '(a fire in the outer field of one eye only glows over the edge of what both see)')
     ap.add_argument('--env', nargs='*', default=[])
     ap.add_argument('--exe', default=T.EXE)
     a = ap.parse_args()
@@ -131,6 +133,9 @@ def main():
         A = placed(os.path.join(cap, lt + '.ppm'), fov[lt])
         B = placed(os.path.join(cap, rt + '.ppm'), fov[rt])
         pa, pb = common(A, B)
+        cut = int(pa.shape[1] * a.edge)
+        if cut:
+            pa, pb = pa[:, cut:-cut], pb[:, cut:-cut]
         d = np.abs(pa - pb).max(axis=2)
         bad = d > a.level
         part = 100.0 * bad.mean()

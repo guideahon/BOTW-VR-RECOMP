@@ -12,6 +12,7 @@
 #include "../hle.h"
 #include "../settings.h"
 #include "../audio_mix.h"
+#include "../benchmark.h"
 #include "../input_bind.h"
 #include "../ipc.h"
 #include "../prof.h"
@@ -83,7 +84,7 @@ typedef struct {
     uint32_t sample_rate, sample_count, mix_buffers, submixes, voices, sinks, effects, perf_frames;
     uint32_t splitters, revision;
     uint64_t elapsed_frames;
-    uint32_t event_r, event_w;
+    uint32_t event_r;
     KEvent *event;
     uint32_t state;  // 0 started, 1 stopped
     pthread_mutex_t lock;
@@ -629,7 +630,7 @@ static void render_frame(Renderer *r, float *out, int mode) {
 static void apply_gain(SDL_AudioStream *st) {
     static double env = -1;
     if (env < 0) env = getenv("SAVAGEWIND_AUDIO_GAIN") ? atof(getenv("SAVAGEWIND_AUDIO_GAIN")) : 1.0;
-    float vol = (g_settings.mute_unfocused && !input_window_focused()) ? 0.0f : g_settings.volume;
+    float vol = (g_settings.mute_unfocused && !input_window_focused()) || bench_muted() ? 0.0f : g_settings.volume;
     float g = (float)(env * vol);
     if (st && SDL_GetAudioStreamGain(st) != g) SDL_SetAudioStreamGain(st, g);
 }
@@ -1067,8 +1068,8 @@ static int g_last_dev_mode = -1;
 static pthread_mutex_t g_track_lock = PTHREAD_MUTEX_INITIALIZER;
 
 static uint32_t new_event_handle(void) {
-    uint32_t w, r;
-    KEvent *ev = kernel_create_event_pair(&w, &r);
+    KEvent *ev;
+    uint32_t r = kernel_create_event(&ev);
     pthread_mutex_lock(&g_track_lock);
     if (g_ndev_events < 16) g_dev_events[g_ndev_events++] = ev;
     pthread_mutex_unlock(&g_track_lock);
@@ -1136,7 +1137,7 @@ SERVICE("audren:u", audren_u) {
         r->mix = calloc(r->nmix, sizeof(Mix));
         r->fx = calloc(r->effects ? r->effects : 1, sizeof(Effect));
         renderer_open_output(r);
-        r->event = kernel_create_event_pair(&r->event_w, &r->event_r);
+        r->event_r = kernel_create_event(&r->event);
         pthread_create(&r->thread, NULL, renderer_tick, r);
         audio_track(r, NULL);
         LOG("[audren] renderer %u Hz, %u samples/frame, %u voices, %u mixes, %u mix buffers, %u splitters, %u effects\n",
@@ -1611,7 +1612,7 @@ typedef struct AudioOut {
     Audio3DState mix3d;
     int queued, released_n;
     uint64_t released[64];
-    uint32_t ev_r, ev_w;
+    uint32_t ev_r;
     KEvent *event;
     uint64_t played;
     pthread_mutex_t lock;
@@ -1825,7 +1826,7 @@ SERVICE("audout:u", audout_u) {
         if (a->channels != 1 && a->channels != 2 && a->channels != 6) a->channels = 2;
         a->state = 1;
         pthread_mutex_init(&a->lock, NULL);
-        a->event = kernel_create_event_pair(&a->ev_w, &a->ev_r);
+        a->ev_r = kernel_create_event(&a->event);
         if (getenv("SAVAGEWIND_AUDOUT_WAV")) a->wav = fopen(getenv("SAVAGEWIND_AUDOUT_WAV"), "wb");
         if (!(getenv("SAVAGEWIND_NO_AUDIO") && strcmp(getenv("SAVAGEWIND_NO_AUDIO"), "0")) && SDL_InitSubSystem(SDL_INIT_AUDIO)) {
             SDL_AudioSpec spec = {SDL_AUDIO_S16, (int)a->channels, (int)a->rate};

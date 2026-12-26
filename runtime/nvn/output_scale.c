@@ -26,6 +26,7 @@
 #include "../hle.h"
 #include "../platform.h"
 #include "../settings.h"
+#include "../ui/menu.h"
 #include "../window_size.h"  // (winsize_refresh_rate: the display's rate, the dynamic resolution's default target)
 #include "output_scale.h"
 
@@ -299,6 +300,21 @@ static bool dyn_fg_no_gain;                // the same verdict, outside the Dyna
 static float dyn_fg_baseline;              // real fps measured with frame generation off, before it was enabled
 static int dyn_fg_hold;                    // frames frame generation has been on and measured
 static bool dyn_fg_was_on;
+static uint64_t dyn_fg_since;              // start of continuous play with the same frame generation state
+
+RT_ON_RESET(dynamic_fg_reset) {
+    dyn_fg_disabled = dyn_fg_no_gain = dyn_fg_was_on = false;
+    dyn_fg_baseline = 0;
+    dyn_fg_hold = 0;
+    dyn_fg_since = 0;
+}
+
+bool (*volatile dynamic_res_size_ok)(double ratio);
+volatile bool dynamic_res_loading;
+static bool step_ok(int s) {
+    bool (*ok)(double) = dynamic_res_size_ok;
+    return !ok || ok(k_dyn_res_factors[dyn_res_step] / k_dyn_res_factors[s]);
+}
 
 // Whether frame generation was switched off by the dynamic mode for having no net gain. Never touches the setting:
 // fg_wanted() simply reads this, so the menu still shows what the player chose and a reboot gets a fresh chance.
@@ -373,19 +389,32 @@ static bool dynamic_res_sync(void) {
 #define DYN_FG_HOLD 90         // presented frames FG is left on before its net gain is judged (1.5 s at 60 fps)
 static void dynamic_fg_check(float fps, float fps_generated, bool fg_on) {
     if (dyn_fg_disabled || dyn_fg_no_gain) return;  // (the verdict is for the run; a reboot clears it)
-    if (!fg_on) {
-        if (fps > 0) dyn_fg_baseline = fps;  // (the rate without FG: the reference for the next time it is on)
+    // FG pauses on the title screen and in menus. Their rate is not the game's rate with FG off.
+    // Nor is the time before the first generated frame, or the tail of the counter after switching it off.
+    if (fg_on != (g_settings.frame_gen != FG_OFF) || (fg_on && dyn_fg_baseline <= 0) ||
+        fps <= 0 || framepace_shown_frame() < 180 || framepace_title_ui() || framepace_loading_ui() ||
+        framepace_paused() || framepace_in_event() || menu_is_open()) {
+        dyn_fg_since = 0;
         dyn_fg_hold = 0;
-        dyn_fg_was_on = false;
         return;
     }
-    bool first = !dyn_fg_was_on;
-    dyn_fg_was_on = true;
-    if (first && dyn_fg_baseline <= 0) return;  // (FG was on from the start: no baseline, leave it alone)
-    if (++dyn_fg_hold < DYN_FG_HOLD) return;
+    uint64_t now = plat_now_ns();
+    if (!dyn_fg_since || fg_on != dyn_fg_was_on) {
+        dyn_fg_since = now;
+        dyn_fg_was_on = fg_on;
+        dyn_fg_hold = 0;
+    }
+    if (fg_on) dyn_fg_hold++;
+    // Both rates from perfmon cover the last second. Let the menu or the previous mode age out first.
+    if (now - dyn_fg_since < 1000000000ull) return;
+    if (!fg_on) {
+        dyn_fg_baseline = fps;
+        return;
+    }
+    if (dyn_fg_hold < DYN_FG_HOLD) return;
     dyn_fg_hold = 0;
     float presented = fps + fps_generated;
-    if (dyn_fg_baseline > 0 && presented < dyn_fg_baseline * DYN_FG_GAIN) {
+    if (presented < dyn_fg_baseline * DYN_FG_GAIN) {
         if (dynamic_res_active()) {
             dyn_fg_disabled = true;
             LOG("[dynamic] frame generation off: %.0f presented fps against %.0f without it (no net gain)\n", presented,
@@ -403,6 +432,7 @@ static void dynamic_fg_check(float fps, float fps_generated, bool fg_on) {
 
 void dynamic_res_tick(float fps, float fps_generated, bool fg_on) {
     dynamic_fg_check(fps, fps_generated, fg_on);
+    if (framepace_loading_black()) dynamic_res_loading = true;
     if (dynamic_res_sync()) return;  // (keep dyn_res_step in line with the upscaler's mode)
     // (the first seconds are loading, shader compilation and pipeline builds: the frame rate there says nothing
     // about the scene's cost. Skip them, and everything after a reboot, which resets the counter.)
@@ -457,18 +487,18 @@ void dynamic_res_tick(float fps, float fps_generated, bool fg_on) {
     } else if (dyn_res_no_gain) {
         if (dyn_res_step != 0) dyn_res_step = 0, why = " (CPU-bound: Native)";
         // (stay at Native for the rest of the run: drawing smaller cannot help here. No more log lines for it.)
-    } else if (ratio > DYN_RES_GROW && dyn_res_step > 0) {
+    } else if (ratio > DYN_RES_GROW && dyn_res_step > 0 && step_ok(dyn_res_step - 1)) {
         dyn_res_step--;  // (clear of the target: room to be sharper)
         dyn_res_probe_step = -1;
         why = " (headroom)";
-    } else if (ratio >= DYN_RES_SHRINK && dyn_res_step > 0 && dyn_res_probe_step < 0) {
+    } else if (ratio >= DYN_RES_SHRINK && dyn_res_step > 0 && dyn_res_probe_step < 0 && step_ok(dyn_res_step - 1)) {
         // (at the target, or close enough that a smaller step is not called for: drift back towards full resolution
         // one step at a time. The start-up transients may have taken a few steps down; this walks them back once the
         // scene has settled, without a gain test that would need another step to compare against.)
         dyn_res_step--;
         why = " (at target: sharper)";
     } else if (dyn_res_step < max_step && (dyn_res_floor < 0 || dyn_res_step < dyn_res_floor) &&
-               ratio < DYN_RES_SHRINK) {
+               ratio < DYN_RES_SHRINK && step_ok(dyn_res_step + 1)) {
         dyn_res_probe_step = ++dyn_res_step;  // (well under the target: try one step smaller, judge it next time)
         why = " (trying smaller)";
     }
@@ -495,7 +525,15 @@ void dynamic_res_reset(void) {
 // use (rt_persp)
 static volatile float g_view_shape = 1, g_fov = 1, g_map_extra_y;
 static volatile float g_window_shape = 1;  // the window's shape over 16:9, widened or not (output_window_shape)
+#define PAST_SHAPES 8
+static volatile float past_shape[PAST_SHAPES];  // shapes the view had earlier in this run (0: none)
 static uint32_t g_world_proj[4];  // tan(fovy / 2), aspect, near, far of the world camera's last matrix (rt_persp), float bits
+
+float output_view_shape_was(float shape) {
+    for (int i = 0; i < PAST_SHAPES; i++)
+        if (past_shape[i] > 0 && fabsf(shape - past_shape[i]) < 0.001f * fmaxf(shape, 1)) return past_shape[i];
+    return 0;
+}
 
 void output_scale(double dw, double dh, bool reshape_allowed, OutScale *o) {
     {   // (the window's size changed: the dynamic resolution's steps were chosen for the old one, start over)
@@ -534,8 +572,9 @@ void output_scale(double dw, double dh, bool reshape_allowed, OutScale *o) {
     // The Camera rune open: its pictures are the 16:9 frame, which a wider or taller view came out squeezed or
     // stretched in (5120x1440, #1251); while it is up the view is 16:9 with bars, as the picture will be. On a wider
     // window too: its frame is laid out for 16:9, and HUD at edges took its corners out to the window's (#1355).
+    // (not in the album, the inventory and the other pages opened from it, which fill the window as they do from play, #1551)
     extern bool rt_camera_rune_active(void);  // (runtime/camera_stealth.c)
-    bool camera = rt_camera_rune_active();
+    bool camera = rt_camera_rune_active() && !framepace_menu_ui() && !framepace_map_ui();
     bool reshape = reshape_allowed && fabs(shape - 1.0) > 0.005 && !title_fit && !movie && !cutscene && !scope && !camera &&
                    (shape < 1 || !framepace_loading_black());
     {   // (debugging) SAVAGEWIND_LOG_SHAPE=1: each change of the reshape decision
@@ -598,6 +637,10 @@ void output_scale(double dw, double dh, bool reshape_allowed, OutScale *o) {
         o->crop[3] = shape;
     }
     // Pause pages keep their 16:9 layout centered while the wider or taller image remains visible around them.
+    if (g_view_shape != 1 && g_view_shape != (float)o->shape) {  // (output_view_shape_was)
+        static unsigned next;
+        if (!output_view_shape_was(g_view_shape)) past_shape[next++ % PAST_SHAPES] = g_view_shape;
+    }
     g_view_shape = (float)o->shape;
     // Video > Field of view: in play only (cutscenes and talks keep the game's framing), eased over about 1/4 s so
     // that a talk's start and end don't jump

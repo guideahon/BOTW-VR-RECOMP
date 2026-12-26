@@ -601,6 +601,19 @@ bool vr_player_carrying(void) {
     // ("None" otherwise; bit 13 of + 0xc48 is set with it), back to "None" once thrown
     return !memcmp((const void *)(uintptr_t)(player + 0xd44), "Bomb", 5);
 }
+// A perfect dodge's slow motion (main+0xc90c9c, the side hop's step, and its like for the backflip): 0 none, 1 the window
+// in which the attack button starts a flurry rush, 2 the rush itself. The player's + 0x1d74 is the slow motion's time
+// left, + 0xc40's bit 14 is set while it runs and bit 9 once the rush is asked for, + 0xcf0's bit 27 is the rush's action
+// (its enter, main+0xc67dd8)
+int vr_player_flurry(void) {
+    if (!g_site.player_info) return 0;
+    uint64_t pinfo = rd64(g_site.player_info);
+    uint64_t player = rd64(pinfo + 0x60);
+    if (!GUEST_OK(player)) return 0;
+    if (!(*(const float *)(uintptr_t)(player + 0x1d74) > 0)) return 0;
+    if (*(const uint32_t *)(uintptr_t)(player + 0xcf0) & 0x8000000u) return 2;
+    return (*(const uint32_t *)(uintptr_t)(player + 0xc40) & 0x4200u) == 0x4000u;
+}
 #define VR_MOVE_SPECIAL ((1u << 4) | (1u << 7) | (1u << 10) | (1u << 15) | (1u << 19) | (1u << 20))
 
 // First person: Link's body turned to where the head looks (BetterVR's Skl_Root override), about where he stands, so

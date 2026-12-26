@@ -2,22 +2,23 @@
 
 *En español: [STATUS.es.md](STATUS.es.md)*
 
-A short summary of what is done and what is missing, as of **2026-12-10** (code to `main` 1a9c9ed, 2026-12-10; latest
+A short summary of what is done and what is missing, as of **2026-12-25** (on Savage Wind's `test` to b418bd1; latest
 release [alpha 2026.12.10.2](https://github.com/guideahon/BOTW-VR-RECOMP/releases/tag/vr-2026.12.10.2), on Savage Wind 0.7.1 / 0.7.2). Every
 feature, with its three checks (implemented, AI validated, validated in the headset): [FEATURES.md](FEATURES.md). What
 was done day by day: [DEVLOG.md](DEVLOG.md). The upstreams and what is pending from them: [UPSTREAMS.md](UPSTREAMS.md).
 
-**Numbers:** 203 features; 183 implemented, 160 validated by the automated tests (fake_xr, the hand simulator), 4
+**Numbers:** 209 features; 193 implemented, 184 validated by the automated tests (fake_xr, the hand simulator), 4
 validated in the headset, 1 failing in the headset (O18, Multiview). The regression suite
-(`tools/vr/regress.py`, [TESTING.md](TESTING.md)) has 27 cases, all passing for 2026.12.10.2 (2026-12-10, every mode).
+(`tools/vr/regress.py`, [TESTING.md](TESTING.md)) has 69 cases (27 for 2026.12.10.2); the whole suite 69 of 69 (2026-12-26).
 
 ## Where the code is
 
 | Where | What it has | Released |
 |---|---|---|
-| tag `vr-2026.12.10.2` = `main` (1a9c9ed, 2026-12-10) | Savage Wind 0.7.1 / 0.7.2 underneath, the occlusion fix (frozen animals, likely), Colour vision in the headset, signed AppImages and updates installed in place, Turkish | yes: Windows, x86_64 (signed), Steam Frame aarch64 (signed) |
+| `main` (2026-12-25) | Savage Wind 0.7.2 and `test` to b418bd1; Multiview by default, each eye its own fog, occlusion, shafts and motion vectors; foveated rendering; the spectator view; Magnesis turned by the wrist; a flurry rush by swinging; closing a menu without the view swinging; the bow put away brings the weapon back | not yet |
+| tag `vr-2026.12.10.2` (1a9c9ed) | Savage Wind 0.7.1 / 0.7.2 underneath, the occlusion fix (frozen animals, likely), Colour vision in the headset, signed AppImages and updates installed in place, Turkish | yes: Windows, x86_64 (signed), Steam Frame aarch64 (signed) |
 | tag `vr-2026.12.10.1` | 28.4 + gear while running, no mouth disc, VR loading tips, stamina wheel beside the champions, the Update fix (issue #2) | yes |
-| `merge-beta1` | the branch the Savage Wind merges went through; now the same as `main` | - |
+| `merge-beta1` | the branch the Savage Wind merges went through up to 2026.12.10.2 | - |
 
 ## Done 2026-11-25 to 2026-11-30
 
@@ -119,14 +120,13 @@ What is not built yet, by size. A row with an ID is in [FEATURES.md](FEATURES.md
 | O17 | ~~Synchronous stereo~~ | not needed: Multiview, the default, is one game frame a pair |
 | V15 | Depth for reprojection (on by default) | each eye's depth now in Stereo and Multiview (`test_vr_depth.py`, 2026-12-12); on by default needs a runtime that keeps the GPU (Virtual Desktop lost it): a headset test with SteamVR or Meta Link |
 | O07 | ~~Foveated rendering~~: **done 2026-12-12** (Options > VR, off by default) | left: a GPU-bound headset's verdict (Steam Frame: Turnip has the attachment rate on Adreno 7xx), whether Medium should be on by default there |
-| - | Automated checks for the rows with no AI check yet: A10 (fire, ropes), I07's cooking and shops, S01 (DLC), S13 (amiibo), S16 (Discord). Done since: B07, R05, I01-I03, I05, H09 and I07's talks (`talk`, 2026-12-18), E05 (`events`, 2026-12-18) | fake_xr scenarios like the regression cases: cook at a pot, buy at a shop, light grass with a torch |
+| - | Automated checks for the rows with no AI check yet: A10 (fire, ropes), I07's shops, S01 (DLC), S13 (amiibo), S16 (Discord). Done since: B07, R05, I01-I03, I05, H09 and I07's talks (`talk`, 2026-12-18), E05 (`events`, 2026-12-18) | fake_xr scenarios like the regression cases: cook at a pot, buy at a shop, light grass with a torch |
 
 ### Large (game code to find: reverse engineering)
 
 | ID | What | Game code to find |
 |---|---|---|
-| U08 | Magnesis: spin the held object with the wrist | where the Magnesis manager (main+0x1e15f18) pushes the held body; `RigidBody::setAngularVelocity` |
-| P15 | The camera riding a sand seal | the sand seal riding state |
+| U08, P15 | ~~Magnesis: spin the held object with the wrist; the sand seal's grip~~: **done 2026-12-15** | left: a headset check |
 | K09 | Full roomscale: Link's body moved to where you walk, with its own casts | the player's position update and a shape cast (K07, the walk stick toward the head, is the partial version) |
 | C34 | Ladders exactly as BetterVR (the ladder state) | implemented by the turn's sign; check on a real ladder before going further |
 | G14 | The guard aimed by the hand | probably not needed (Link turns to the view): decide after a headset check |
