@@ -7,9 +7,9 @@ release [alpha 2026.12.10.2](https://github.com/guideahon/BOTW-VR-RECOMP/release
 feature, with its three checks (implemented, AI validated, validated in the headset): [FEATURES.md](FEATURES.md). What
 was done day by day: [DEVLOG.md](DEVLOG.md). The upstreams and what is pending from them: [UPSTREAMS.md](UPSTREAMS.md).
 
-**Numbers:** 210 features; 194 implemented, 186 validated by the automated tests (fake_xr, the hand simulator), 4
+**Numbers:** 212 features; 196 implemented, 188 validated by the automated tests (fake_xr, the hand simulator), 4
 validated in the headset, 1 failing in the headset (O18, Multiview). The regression suite
-(`tools/vr/regress.py`, [TESTING.md](TESTING.md)) has 77 cases (27 for 2026.12.10.2); each of the 77 has passed (2026-12-26: 72 of 74 in the last whole run, `bow-multishot` and `mod-code` run again once the bow test was mended; `torch-fire`, `camera-rune` and `parry` added after it).
+(`tools/vr/regress.py`, [TESTING.md](TESTING.md)) has 80 cases (27 for 2026.12.10.2); each of the 80 has passed (2026-12-26: 65 of the 68 run before the last whole run was cut short, then the other three and the nine left run again on the same build; `quickmenu-world`, `quickmenu-world-stereo` and `arrow-count` added after it; the whole suite has not yet run on the code with them).
 
 ## Where the code is
 

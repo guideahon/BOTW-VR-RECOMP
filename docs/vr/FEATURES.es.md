@@ -13,7 +13,7 @@ In English: [FEATURES.md](FEATURES.md).
   captura de la ventana del juego y el `savagewind.log` si podés.
 - **Origen**: BVR de BetterVR, Mod propio de este mod, SW de Savage Wind.
 
-Resumen: 210 features; implementadas 194, validadas por IA 186, validadas por humano 4, fallando en el visor 1.
+Resumen: 212 features; implementadas 196, validadas por IA 188, validadas por humano 4, fallando en el visor 1.
 
 ## V. Visor e imagen
 
@@ -229,6 +229,8 @@ Resumen: 210 features; implementadas 194, validadas por IA 186, validadas por hu
 | H10 | Marcadores de pantalla sobre el HUD flotante (nombres, objetivos) | BVR | ✅ | 🟡 | ⬜ | Fijar un enemigo, poner un pin en el mapa: el marcador queda sobre la cosa, no más al centro (HUD que sigue la mirada) |
 | H11 | La rueda de stamina ubicada para el HUD flotante (primera persona: arriba a la izquierda, a la derecha de las habilidades de los Elegidos; test_vr_stamina.py) | BVR | ✅ | ✅ | ⬜ | Correr o escalar en primera persona con una partida pasadas las Bestias Divinas: la rueda al lado de los íconos de los Elegidos, no sobre la Gracia de Mipha |
 | H12 | Arreglos de transparencias de la interfaz | BVR | ➖ | ✅ | ⬜ | No hace falta: el HUD se separa de otra forma; las capturas se ven bien |
+| H14 | Los menús rápidos (armas, escudos, arcos, flechas, runas) sobre el mundo en 3D, quieto (SAVAGEWIND_VR_QUICK_3D=0: en la pantalla virtual; test_vr_quickmenu_world.py) | BVR | ✅ | ✅ | ⬜ | Mantener un lugar del hombro: el menú flota delante del mundo, que sigue nítido, con profundidad y en su lugar al mirar alrededor |
+| H15 | Las flechas que quedan, junto a la mano del arco (SAVAGEWIND_VR_ARROW_COUNT=0: no se muestra; test_vr_arrow_count.py) | BVR | ✅ | ✅ | ⬜ | Con el arco en la mano: el número al lado, uno menos por disparo, en el color del tipo de flecha |
 | H13 | Consejos de carga de VR: 16 consejos de los controles y gestos del visor en el idioma de texto del juego (SAVAGEWIND_VR_TIPS=0: los del juego; test_vr_tips.py) | Mod | ✅ | ✅ | ⬜ | Cargar una partida o viajar: la pantalla de carga muestra un consejo de controles de VR en tu idioma |
 
 ## E. Eventos y cinemáticas

@@ -208,6 +208,15 @@ CASES = [
     ('parry', True, 'the shield shoved ahead parries with the guard by the raised hand too (only the trigger\'s guard was looked '
      'at, 2026-12-26), and raising or lowering it does not',
      [PY, 'tools/vr/test_vr_parry.py', '--exe', '{exe}', '--save', '{save}', '--out', '{out}']),
+    ('quickmenu-world', True, 'a quick menu over the world in 3D: the eyes keep it, sharp and where it was, the menu alone '
+     'before it (it was a flat blurred copy of the window on the virtual screen, 2026-12-26)',
+     [PY, 'tools/vr/test_vr_quickmenu_world.py', '--mode', 'multiview', '--exe', '{exe}', '--save', '{save}', '--out', '{out}']),
+    ('quickmenu-world-stereo', True, 'a quick menu over the world in 3D (Stereo): the eyes keep it, sharp and where it was, the menu alone '
+     'before it (it was a flat blurred copy of the window on the virtual screen, 2026-12-26)',
+     [PY, 'tools/vr/test_vr_quickmenu_world.py', '--mode', 'stereo', '--exe', '{exe}', '--save', '{save}', '--out', '{out}']),
+    ('arrow-count', True, 'the arrows left by the bow hand: there with the bow out only, one less for a shot; and the '
+     'headset\'s layers with the slots\' guide, the vignette, the HUD and it (the list had room for six, 2026-12-26)',
+     [PY, 'tools/vr/test_vr_arrow_count.py', '--exe', '{exe}', '--save', '{save}', '--out', '{out}']),
     ('supersample', True, 'Render scale over 100% in Multiview averaged over each pixel\'s area in both eyes, as flat and '
      'Stereo: it was one tap, and far detail flickered (2026-12-26)',
      [PY, 'tools/vr/test_vr_supersample.py', '--exe', '{exe}', '--save', '{save}', '--out', '{out}']),

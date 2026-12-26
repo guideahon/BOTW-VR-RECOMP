@@ -13469,6 +13469,24 @@ static void vr_hud_prepare_(TexBackend *b) {
                 fg_hudless_img ? fg_hudless_img->height : 0, (int)fg.hudless_ok, fg_hudless_img_r != NULL);
         }
     }
+    extern bool vr_presenting_quick(void);
+    if (vr_presenting_quick()) {   // a quick menu over the world: the menu alone, for its panel (the eyes keep theirs)
+        TexBackend *d = fg_hudless_img;
+        if (!fg.hudless_ok || !b || !b->image || !d || !d->image || d->width != b->width || d->height != b->height) return;
+        static const VkComponentMapping id = {0};
+        VkImageView in[2] = {vk_image_view(b, VK_IMAGE_VIEW_TYPE_2D, b->format, 0, 1, 0, 1, id, VK_IMAGE_ASPECT_COLOR_BIT),
+                             vk_image_view(d, VK_IMAGE_VIEW_TYPE_2D, b->format, 0, 1, 0, 1, id, VK_IMAGE_ASPECT_COLOR_BIT)};
+        TexBackend *h = post_image(38, b->width, b->height, b->format);
+        vk_end_pass();
+        VkCommandBuffer cb = vk_cmd();
+        float pc[8] = {2.0f / 255.0f, 10.0f / 255.0f};
+        post_pass(cb, "vr_hud.frag", in, 2, h, pc, false);
+        vk_full_barrier(cb);
+        vr_img = (typeof(vr_img)){true, d->image, h->image, d->format, b->format, {b->width, b->height}};
+        vr_img_be = d;
+        vr_hud_be = h;
+        return;
+    }
     // Multiview: both eyes of a frame from that frame's own pictures, or neither. The HUD-less copies are made at the
     // composite; a frame without both of them (the composite not found, a copy of an older frame) gave the right eye the
     // left eye's picture or an older one, and the eyes jumped between viewpoints in a Quest 3 (2026-11-25): such a frame
@@ -13627,7 +13645,15 @@ static void fg_draw(Prog *pr, CmdRec *r) {
 #else
     bool hudless = false;
 #endif
-    if (!g_fg_want && !dlss_wanted() && !rt_xess() && !hudless && !VR_DEPTH_ENABLED() && !g_settings.finer_ao &&
+#ifdef SW_VR
+    extern bool vr_quick_over_world(void);
+    static bool quick;   // (asked once a frame: this runs for every draw)
+    static uint64_t quick_frame = ~0ull;
+    if (quick_frame != renderer_present_count()) quick_frame = renderer_present_count(), quick = vr_quick_over_world();
+#else
+    const bool quick = false;
+#endif
+    if (!g_fg_want && !dlss_wanted() && !rt_xess() && !hudless && !quick && !VR_DEPTH_ENABLED() && !g_settings.finer_ao &&
         !g_settings.volumetric_fog && g_settings.map_pins != 2 && !outlines_on() && g_settings.screen_filter != FILTER_GLASSES)
         return;  // (DLSS's and XeSS's camera vectors: dlss_scene and fsr3_scene's XeSS branch make them the same way)
     uint64_t fnow = renderer_present_count();
@@ -13655,6 +13681,25 @@ static void fg_draw(Prog *pr, CmdRec *r) {
             if (i < 4 && ++fg.cand[i].draws >= 4) world_vp_note(i);
         }
     }
+#ifdef SW_VR
+    // a quick menu: what is drawn after the blurred copy of the window is the menu alone (vr_hud_prepare_)
+    if (quick && st.rt.ncolor && r->x[2] <= 6 && pr->fi->ntex == 1 && vk_texture_scale_group(st.rt.color[0]) == RS_OUT &&
+        (g_cur_fs_hash == 0xd4fa32dabc35066cull || g_cur_fs_hash == 0x10e88719ecc264caull)) {
+        // the background's three draws, in order: the copy (1280x720), its blur over it (640x360), the dark edges (256x512)
+        static uint64_t at_frame;
+        static int step;
+        if (at_frame != fnow) at_frame = fnow, step = 0;
+        NvnTexture *t = shader_texture_object(1, &pr->fi->tex[0]);
+        int is = !t ? 0 : t->width == 1280 && t->height == 720 ? 1 : t->width == 640 && t->height == 360 ? 2 :
+                 t->width == 256 && t->height == 512 ? 3 : 0;
+        if (is && (is == 1 || step == is - 1)) {
+            step = is;
+            fg.out_rt = st.rt.color[0], fg.scene = NULL;
+            fg.copy_pending = true;   // (after this draw: fg_before_draw)
+            return;
+        }
+    }
+#endif
     if (!g_fg_want && !hudless) return;
     NvnTexture *t = scene_composite_(pr, r, true);
     if (t) {

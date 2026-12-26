@@ -1146,6 +1146,17 @@ bool vr_persp(float *tan_fovy, float *aspect) {
     return ok;
 }
 
+// A quick menu (weapons, shields, runes...) is up over play: pause state 4 without the Camera's question. The game draws
+// no scene meanwhile - a blurred, flat copy of the window under the menu - so for the headset the eyes' last pictures of
+// the world stay, in depth and where they were, and the menu floats before them (xr_vulkan.c record; BetterVR 1.0.3
+// shows the world there too). SAVAGEWIND_VR_QUICK_3D=0: on the virtual screen with the blurred copy, as before
+bool vr_quick_over_world(void) {
+    static int on = -1;
+    if (on < 0) on = !(getenv("SAVAGEWIND_VR_QUICK_3D") && *getenv("SAVAGEWIND_VR_QUICK_3D") == '0');
+    extern bool framepace_camera_ui(void);
+    return on && vr_enabled() && g_site.pause_state && LD32(g_site.pause_state) == 4 && !framepace_camera_ui();
+}
+
 // nvnQueuePresentTexture (the game's thread): this frame is done, as what it was drawn
 void vr_present_mark(void) {
     if (!vr_enabled()) return;
@@ -1156,6 +1167,7 @@ void vr_present_mark(void) {
     }
     vr_view v = c.cur;
     v.world = v.world && c.cam_set && vr_world_view();  // (a frame without a camera of its own: the screen)
+    v.quick = !v.world && vr_quick_over_world();
     if (v.world && c.cam_left) {   // (vr_world_view's latch keeps it from happening: test_vr_menu_flicker.py counts it)
         static unsigned mixed;
         LOG("[vr] a frame with the game's camera in it went to the eyes as play (%u)\n", ++mixed);

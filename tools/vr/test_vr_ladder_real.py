@@ -47,14 +47,21 @@ def run(a, fix):
             sh.send(head)
             time.sleep(1)
             sh.send(head, 'stick %s 0 1' % LS)
-            on = False
+            on, seen, start = False, [], game.cmd('pos', ok=False)
             for _ in range(30):   # (onto it)
                 time.sleep(0.1)
-                if (T.vr_state(game).get('move_flags', 0) & 0x490) == 0x10:
+                flags = T.vr_state(game).get('move_flags', 0)
+                if not seen or seen[-1] != flags:
+                    seen.append(flags)
+                if (flags & 0x490) == 0x10:
                     on = True
                     break
             sh.send(head, 'stick %s 0 0' % LS)
             time.sleep(0.5)
+            if not on:   # (three of four missed it once and none in the next run, 2026-12-26: what he did instead)
+                at = game.cmd('pos', ok=False)
+                print('       not onto it: from %s to %s, move flags %s' % (
+                    *(' '.join('%.2f' % q.get(k, 0) for k in 'xyz') for q in (start, at)), ' '.join('%#x' % v for v in seen)), flush=True)
             y0 = game.cmd('pos', ok=False).get('y', 0)
             f0 = T.vr_state(game).get('ladder_frames', 0)
             aside = 'head 0 1.7 0 %.1f 0 0' % (yaw + turn)
