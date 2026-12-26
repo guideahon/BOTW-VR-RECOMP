@@ -13,7 +13,7 @@ In English: [FEATURES.md](FEATURES.md).
   captura de la ventana del juego y el `savagewind.log` si podés.
 - **Origen**: BVR de BetterVR, Mod propio de este mod, SW de Savage Wind.
 
-Resumen: 209 features; implementadas 193, validadas por IA 184, validadas por humano 4, fallando en el visor 1.
+Resumen: 209 features; implementadas 193, validadas por IA 185, validadas por humano 4, fallando en el visor 1.
 
 ## V. Visor e imagen
 
@@ -156,7 +156,7 @@ Resumen: 209 features; implementadas 193, validadas por IA 184, validadas por hu
 | A08 | Perfil de tajos fáciles | BVR | ✅ | ✅ | ⬜ | Opciones > VR > Tajos fáciles |
 | A09 | Armas a dos manos con las dos manos | BVR | ✅ | ✅ | ⬜ | Opciones > VR > Agarre a dos manos; mandoble afuera, grip izquierdo en el mango: la hoja apunta a la otra mano |
 | A11 | Ráfaga con el gesto: después de una esquiva perfecta un tajo la arranca y da cada golpe (test_vr_flurry.py) | BVR | ✅ | ✅ | ⬜ | Fijar a un enemigo y esquivar un golpe en el último momento: vibran las dos manos; dar un tajo: Link se lanza, y cada tajo es un golpe (Y también sirve) |
-| A10 | Prender fuego, cortar cuerdas con movimiento | BVR | ✅ | ⬜ | ⬜ | Antorcha al pasto; cortar una cuerda |
+| A10 | Prender fuego, cortar cuerdas con movimiento (test_vr_swing_element.py: la espada de fuego quema el pasto, y las tres espadas elementales gastan su carga, con el gesto igual que con el ataque del juego; la antorcha y las cuerdas todavía sin test) | BVR | ✅ | 🟡 | ⬜ | Antorcha al pasto; cortar una cuerda; las espadas de fuego, hielo y rayo: un tajo suelta el elemento, la vuelta no |
 
 ## R. Arco
 
@@ -194,7 +194,7 @@ Resumen: 209 features; implementadas 193, validadas por IA 184, validadas por hu
 | I04 | Las ventanas de objetos: el del cofre, el objeto nuevo, la descripción del inventario | Mod | ✅ | ✅ | ✅ | Abrir un cofre; abrir el inventario: los cuadros del tamaño y en el lugar del juego |
 | I05 | Montar a caballo | SW | ✅ | ✅ | ⬜ | Subir y andar: la vista acompaña |
 | I06 | Planear, escalar, nadar (escalar: test_vr_climb.py; nadar: test_vr_ride_swim.py; planear: test_vr_glide.py, el salto en el aire (stick derecho arriba) lo abre, ~3 m/s de bajada, el stick lo dirige, el ojo en su cabeza) | SW | ✅ | ✅ | ⬜ | Probar cada uno |
-| I07 | Cocinar, hablar, comprar (test_vr_talk.py: hablar con el pintor de Kakariko en la pantalla virtual desde el principio, hasta el final con A, el mundo de vuelta; test_vr_cook.py: cinco manzanas cocinadas en la olla de un establo en primera persona; las tiendas todavía sin test) | SW | ✅ | 🟡 | ⬜ | Cocinar en una olla, comprar en una tienda |
+| I07 | Cocinar, hablar, comprar (test_vr_talk.py: hablar con el pintor de Kakariko en la pantalla virtual desde el principio, hasta el final con A, el mundo de vuelta; test_vr_cook.py: cinco manzanas cocinadas en la olla de un establo en primera persona; test_vr_shop.py: flechas de fuego compradas dos veces en Kakariko) | SW | ✅ | ✅ | ⬜ | Cocinar en una olla, comprar en una tienda |
 | I08 | Calmar al caballo: montado y con la mano vacía, el gatillo derecho (BetterVR 1.0.2) | BVR | ✅ | ✅ | ⬜ | Montar sin arma afuera y apretar el gatillo derecho: el caballo se calma, no saca el arma; con un arma afuera ataca |
 | I09 | Acariciar al caballo: palmear con la mano vacía bajo y adelante (su cuello) | Mod | ✅ | ✅ | ⬜ | Montado, palmear el aire bajo y adelante: Link acaricia al caballo |
 

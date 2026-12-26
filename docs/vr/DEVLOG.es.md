@@ -7,8 +7,14 @@ en [../VR.md](../VR.md) (variables, tests) y la ingeniería inversa en [re-notes
 probar con el visor puesto, en [CHECKLIST.es.md](CHECKLIST.es.md); el estado de cada feature, en
 [FEATURES.es.md](FEATURES.es.md).
 
-## 2026-12-26 (la mira y la runa Cámara se abren hacia donde mirás y se apuntan; escala de render sobre 100% en Multiview; capturas 15 veces más rápidas)
+## 2026-12-26 (las espadas elementales queman, congelan y electrocutan con el gesto; la mira y la runa Cámara se abren hacia donde mirás y se apuntan; escala de render sobre 100% en Multiview; capturas 15 veces más rápidas)
 
+- **Las espadas de fuego, hielo y rayo solo cortaban al agitarlas con la mano**: el elemento salía, y la carga se gastaba,
+  solo con los ataques del botón. La IA del arma busca un ataque antes de su paso de ataque, que es donde se arma el gesto, y
+  el juego lo borra al final de cada cuadro. Ahora el gesto se le muestra a la IA ahí, una vez por golpe y desde un tajo de
+  verdad (6 rad/s): 1000 de los 4000 de carga por tajo, igual que el ataque del juego, y nada por la vuelta a guardia. Sitio
+  nuevo `weapon_mode_reset` (hay que regenerar el código del juego). `SAVAGEWIND_VR_SWING_ELEMENT=0`: como antes. Caso `swing-element`: el
+  pasto quemado y la carga comparada con el ataque del juego. Las varas mágicas siguen lanzando solo con el botón. Sin ver en un visor.
 - **El stick derecho no podía apuntar la mira ni la runa Cámara.** Hacia arriba era el salto (X), que cierra la mira; hacia
   los lados era el giro por pasos. Mientras una está abierta en la pantalla virtual el stick la apunta, y al cerrarla no hay
   salto ni paso de giro hasta que el stick vuelve al centro.

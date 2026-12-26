@@ -190,6 +190,9 @@ CASES = [
     ('shop', True, 'buying in a shop: fire arrows on Kakariko\'s counter, twice, on the virtual screen, the rupees paid and the '
      'world back (I07; no bug yet, 2026-12-26)', [PY, 'tools/vr/test_vr_shop.py', '--exe', '{exe}', '--save', '{save}',
                                                  '--out', '{out}']),
+    ('swing-element', True, 'an elemental blade swung by hand burns, freezes or shocks and spends its charge as the game\'s '
+     'attack does (its element never came out: only the attack button\'s did, 2026-12-26)',
+     [PY, 'tools/vr/test_vr_swing_element.py', '--exe', '{exe}', '--save', '{save}', '--out', '{out}']),
     ('scope-look', True, 'the scope opens where the player looks (it opened the way the game\'s camera points), and the right '
      'stick aims it: up jumped, which put it away, and sideways was snap turning\'s (2026-12-26)',
      [PY, 'tools/vr/test_vr_scope_look.py', '--exe', '{exe}', '--save', '{save}', '--out', '{out}']),

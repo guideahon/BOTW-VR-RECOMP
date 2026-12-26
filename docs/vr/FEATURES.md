@@ -13,7 +13,7 @@ En español: [FEATURES.es.md](FEATURES.es.md).
   the game window and `savagewind.log` if you can.
 - **Origin**: BVR from BetterVR, Mod this mod's own, SW Savage Wind's.
 
-Summary: 209 features; implemented 193, AI validated 184, human validated 4, failing in the headset 1.
+Summary: 209 features; implemented 193, AI validated 185, human validated 4, failing in the headset 1.
 
 ## V. Headset and picture
 
@@ -156,7 +156,7 @@ Summary: 209 features; implemented 193, AI validated 184, human validated 4, fai
 | A08 | Easy swings profile | BVR | ✅ | ✅ | ⬜ | Options > VR > Easy swings |
 | A09 | Two-handed weapons held with both hands | BVR | ✅ | ✅ | ⬜ | Options > VR > Two-handed grip; a claymore out, left grip on the hilt: the blade points at the other hand |
 | A11 | Flurry rush by swinging: after a perfect dodge a swing starts it and gives each blow (test_vr_flurry.py) | BVR | ✅ | ✅ | ⬜ | Lock on, dodge a blow at the last moment: both hands vibrate; swing the weapon: Link rushes, and each swing is a blow (Y works too) |
-| A10 | Lighting fires, cutting ropes by motion | BVR | ✅ | ⬜ | ⬜ | A torch to the grass; cut a rope |
+| A10 | Lighting fires, cutting ropes by motion (test_vr_swing_element.py: the Flameblade burns the grass, and the three elemental blades spend their charge, swung as in the game's attack; a torch and ropes not yet driven by a test) | BVR | ✅ | 🟡 | ⬜ | A torch to the grass; cut a rope; the Flameblade, Frostblade and Thunderblade swung: a slash lets the element out, the way back does not |
 
 ## R. Bow
 
@@ -194,7 +194,7 @@ Summary: 209 features; implemented 193, AI validated 184, human validated 4, fai
 | I04 | The item windows: a chest's item, a new item, the inventory's description | Mod | ✅ | ✅ | ✅ | Open a chest; open the inventory: the boxes at the game's size and place |
 | I05 | Riding a horse (test_vr_ride_swim.py) | SW | ✅ | ✅ | ⬜ | Mount and ride: the view follows |
 | I06 | Gliding, climbing, swimming (climbing: test_vr_climb.py; swimming: test_vr_ride_swim.py; gliding: test_vr_glide.py, the jump in the air (the right stick up) opens it, ~3 m/s down, the stick steers, the eye in his head) | SW | ✅ | ✅ | ⬜ | Try each |
-| I07 | Cooking, talking, shopping (test_vr_talk.py: talking to Kakariko's painter on the virtual screen from its start, through with A, the world back; test_vr_cook.py: five apples cooked at a stable's pot in first person; shops not yet driven by a test) | SW | ✅ | 🟡 | ⬜ | Cook at a pot, buy at a shop |
+| I07 | Cooking, talking, shopping (test_vr_talk.py: talking to Kakariko's painter on the virtual screen from its start, through with A, the world back; test_vr_cook.py: five apples cooked at a stable's pot in first person; test_vr_shop.py: fire arrows bought twice in Kakariko) | SW | ✅ | ✅ | ⬜ | Cook at a pot, buy at a shop |
 | I08 | Soothing the horse: on horseback with nothing in hand, the right trigger (BetterVR 1.0.2) | BVR | ✅ | ✅ | ⬜ | Ride with no weapon out and pull the right trigger: the horse calms down, no weapon is drawn; with a weapon out it attacks |
 | I09 | Petting the horse: an empty hand patting low ahead (its neck) | Mod | ✅ | ✅ | ⬜ | Riding, pat the air low in front of you: Link pets the horse |
 

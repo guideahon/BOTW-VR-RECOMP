@@ -1419,11 +1419,37 @@ void vr_weapon_bind(uint64_t actor) {
 // a full swing) and the shield break power 2 (trees are cut); after it, off. SAVAGEWIND_VR_SWING_HITS=0: the game's
 // attacks only.
 bool vr_swing(float *power, uint32_t *id);   // vr_input.c
-static struct { uint64_t armed, actor, sensor_steps; uint32_t id; bool on; } sw;
+static struct {
+    uint64_t armed, actor, sensor_steps;
+    uint32_t id;
+    bool on;
+    uint32_t element_id;   // the swing whose element is out (an elemental weapon) ...
+    int element;           // ... 1 found by the attack step, 2 shown to the weapon's AI at the end of that frame, 0 none
+} sw;
 uint64_t vr_swing_hits(void) { return sw.armed; }
 // (tests) the attack steps of the held melee weapon that found its sensor in use (+ 0xd09, set by the step before): a
 // count, so a test polling every ~0.2 s still sees a cut's half second of it (one poll in four missed it, 2026-12-16)
 uint64_t vr_swing_sensor_steps(void) { return sw.sensor_steps; }
+
+// An elemental weapon (it has a charge: + 0xd38; the Flameblade, Frostblade, Thunderblade and their kin) spends a part
+// of it and lets its fire, ice or lightning out in its AI, when that finds an attack about to be armed (mode 0 or 2
+// and + 0xc4c), before the attack step takes it: never a swing, armed in the attack step itself. So a swing is shown
+// to the AI at the end of the frame (rt_weapon_mode_reset, where the game takes the mode back to none), once each and
+// from a real slash on (6 rad/s, a stab's 1.2 m/s): taking the blade back to guard is a weak swing too, and would
+// cost as much. SAVAGEWIND_VR_SWING_ELEMENT=0: the blade only.
+#define SWING_ELEMENT_POWER 0.6f
+static bool swing_element(void) {
+    static int en = -1;
+    if (en < 0) { const char *e = getenv("SAVAGEWIND_VR_SWING_ELEMENT"); en = !(e && *e == '0'); }
+    return en;
+}
+
+bool vr_weapon_swing_element(uint64_t weapon) {
+    if (sw.element != 1 || sw.actor != weapon) return false;
+    sw.element = 2;
+    *(uint8_t *)(uintptr_t)(weapon + 0xc4c) = 1;
+    return true;
+}
 
 void vr_weapon_attack(uint64_t weapon) {
     int en = vr_opt_on(VR_OPT_SWING_HITS);
@@ -1440,6 +1466,7 @@ void vr_weapon_attack(uint64_t weapon) {
     float power = 0;
     uint32_t id = 0;
     bool swinging = vr_swing(&power, &id);
+    if (sw.element == 2 && sw.actor == weapon) sw.element = 0, w[0xc4c] = 0;   // (its AI has seen it; no second hit)
     if (swinging) {
         float n = (power - 0.15f) / 0.85f;
         n = n < 0 ? 0 : n > 1 ? 1 : n;
@@ -1461,17 +1488,25 @@ void vr_weapon_attack(uint64_t weapon) {
             if (!said) LOG("[vr] the weapon's attack sensor turned on by a swing (power %.2f, x%.2f)\n", power, mult), said = true;
         }
         sw.on = true, sw.actor = weapon;
+        if (sw.element_id != id && power >= SWING_ELEMENT_POWER && swing_element() && GUEST_OK(*(uint64_t *)(w + 0xd38)))
+            sw.element = 1, sw.element_id = id;
     } else if (sw.on && sw.actor == weapon) {
         *(int32_t *)(w + 0xc20) = 1;          // mode: off
         w[0xc4c] = 1, w[0xc48] = 0;
-        sw.on = false;
+        sw.on = false, sw.element = 0;
     }
+}
+
+// (tests) the melee weapon in Link's hand: its actor, 0 none
+uint64_t vr_held_melee(void) {
+    for (int h = 0; h < 2; h++)
+        if (k.hand[h].held == VR_SKEL_MELEE && GUEST_OK(k.hand[h].actor) && k.hand[h].held_frame + 8 >= k.frames)
+            return k.hand[h].actor;
+    return 0;
 }
 
 // (tests) the sensor in use of the melee weapon in Link's hand: 1 on (armed with mode 2: + 0xd09), 0 off, -1 none
 int vr_swing_sensor(void) {
-    for (int h = 0; h < 2; h++)
-        if (k.hand[h].held == VR_SKEL_MELEE && GUEST_OK(k.hand[h].actor) && k.hand[h].held_frame + 8 >= k.frames)
-            return *(const uint8_t *)(uintptr_t)(k.hand[h].actor + 0xd09) ? 1 : 0;
-    return -1;
+    uint64_t w = vr_held_melee();
+    return !w ? -1 : *(const uint8_t *)(uintptr_t)(w + 0xd09) ? 1 : 0;
 }
