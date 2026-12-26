@@ -99,6 +99,7 @@ typedef struct {
     NvnTexture *tex[4];      // its feedback views (resolve_feedback), read by texture_info and the pipeline key
     VkImageView view[4];
     bool any_type[4];        // the view fits every lookup type (a restricted view of the image itself)
+    VkImageView eyes[4];     // (multiview) a per-eye image's two layers, for a lookup as an array; null: one layer
     int n;
     NvnTexture *snap_tex[8];
     TexBackend *snap_be[8];  // (the image snap_tex had when the snapshot was taken: compared, never followed)

@@ -13,7 +13,7 @@ In English: [FEATURES.md](FEATURES.md).
   captura de la ventana del juego y el `savagewind.log` si podés.
 - **Origen**: BVR de BetterVR, Mod propio de este mod, SW de Savage Wind.
 
-Resumen: 208 features; implementadas 192, validadas por IA 183, validadas por humano 4, fallando en el visor 1.
+Resumen: 209 features; implementadas 193, validadas por IA 184, validadas por humano 4, fallando en el visor 1.
 
 ## V. Visor e imagen
 
@@ -129,6 +129,7 @@ Resumen: 208 features; implementadas 192, validadas por IA 183, validadas por hu
 | G01 | Hombro derecho + grip: sacar o guardar el arma | BVR | ✅ | ✅ | ⬜ | Mano derecha al hombro, grip: espada afuera; otra vez: la guarda |
 | G02 | Hombro derecho, grip mantenido: menú de armas | BVR | ✅ | ✅ | ⬜ | Mantener 0,5 s: el menú |
 | G03 | Hombro izquierdo + grip: el arco | BVR | ✅ | ✅ | ⬜ | Mano al hombro izquierdo, grip: el arco |
+| G15 | Guardar el arco sobre el hombro izquierdo devuelve el arma sobre la que se sacó (SAVAGEWIND_VR_WEAPON_BACK=0: apagado; test_vr_weapon_back.py) | BVR | ✅ | ✅ | ⬜ | Con la espada en la mano, hombro izquierdo + grip: el arco; otra vez: vuelve la espada |
 | G04 | Hombro izquierdo mantenido: escudos (con arma) o arcos | BVR | ✅ | ✅ | ⬜ | Mantener 0,5 s: el menú |
 | G05 | Cadera izquierda + grip: la runa; mantenido: las runas | BVR | ✅ | ✅ | ⬜ | Mano a la cadera izquierda |
 | G06 | Cadera derecha, grip mantenido: soltar lo de esa mano | BVR | ✅ | ✅ | ⬜ | Opciones > VR > Gesto de soltar; mantener 0,5 s: el arma cae (la tableta nunca) |

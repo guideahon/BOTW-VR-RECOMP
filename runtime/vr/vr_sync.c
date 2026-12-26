@@ -293,6 +293,7 @@ static struct {
     float el[3], er[3];          // the eye's place
     float t0[4], t1[4];
     float d[16], di[16];         // left view space -> right view space (V_R V_L^-1), and back
+    double dd[16], ddi[16];      // ... in double, from the eyes' places' difference (eye_step)
     uint64_t buffers, patched, n_v, n_vp, n_p, n_iv, n_eye, n_ctx;
     float sx, sy;                // the projection's offset per unit of field centre (tan / half-width)
 } rp;
@@ -308,6 +309,60 @@ static void inv_view(const float *v, float *o) {
         o[4 * i] = v[i], o[4 * i + 1] = v[4 + i], o[4 * i + 2] = v[8 + i];
         o[4 * i + 3] = -(v[i] * v[3] + v[4 + i] * v[7] + v[8 + i] * v[11]);
     }
+}
+
+// The step from the left eye's view space to the right one's. As a product of the two whole matrices in float it
+// carried the rounding of world coordinates in the thousands (0.1-0.3 mm at Kakariko), which should cancel: from the
+// places' difference and in double. The right eye's matrices are then that step on the block's own, so the rounding
+// the game put in the left eye's is in both: with the eyes in one place every camera block of a frame is the same bytes
+// for both (538 of them, 2026-12-25). SAVAGEWIND_VR_SYNC_FLOAT=1: as before
+static bool step_exact(void) {
+    static int on = -1;
+    if (on < 0) on = !(getenv("SAVAGEWIND_VR_SYNC_FLOAT") && *getenv("SAVAGEWIND_VR_SYNC_FLOAT") == '1');
+    return on;
+}
+static void eye_step(void) {
+    double e[3] = {(double)rp.el[0] - rp.er[0], (double)rp.el[1] - rp.er[1], (double)rp.el[2] - rp.er[2]};
+    bool same = !memcmp(rp.vl, rp.vr, sizeof rp.vl);
+    for (int i = 0; i < 3; i++) {
+        const float *r = rp.vr + 4 * i, *l = rp.vl + 4 * i;
+        for (int j = 0; j < 3; j++) {
+            const float *lj = rp.vl + 4 * j;
+            rp.dd[4 * i + j] = same ? i == j : (double)r[0] * lj[0] + (double)r[1] * lj[1] + (double)r[2] * lj[2];
+            rp.ddi[4 * j + i] = rp.dd[4 * i + j];
+        }
+        rp.dd[4 * i + 3] = r[0] * e[0] + r[1] * e[1] + r[2] * e[2];
+        rp.ddi[4 * i + 3] = -(l[0] * e[0] + l[1] * e[1] + l[2] * e[2]);
+        rp.dd[12 + i] = rp.ddi[12 + i] = 0;
+    }
+    rp.dd[15] = rp.ddi[15] = 1;
+}
+// o = a b, `rows` rows of a (the fourth 0 0 0 1 when only three are there), b the step back; and the step on a view
+static void step_back(const float *a, int rows, float *o) {
+    double t[16];
+    for (int i = 0; i < rows; i++)
+        for (int j = 0; j < 4; j++)
+            t[4 * i + j] = a[4 * i] * rp.ddi[j] + a[4 * i + 1] * rp.ddi[4 + j] + a[4 * i + 2] * rp.ddi[8 + j] + (j == 3 ? a[4 * i + 3] : 0.0);
+    for (int i = 0; i < 4 * rows; i++) o[i] = (float)t[i];
+}
+static void step_view(const float *v, float *o) {
+    double t[12];
+    for (int i = 0; i < 3; i++)
+        for (int j = 0; j < 4; j++)
+            t[4 * i + j] = rp.dd[4 * i] * v[j] + rp.dd[4 * i + 1] * v[4 + j] + rp.dd[4 * i + 2] * v[8 + j] + (j == 3 ? rp.dd[4 * i + 3] : 0.0);
+    for (int i = 0; i < 12; i++) o[i] = (float)t[i];
+}
+// the right eye's view-projection: the block's own plus what the right eye changes in it (P_R V_R - P_L V_L)
+static void step_vp(const float *vp, const float *pl, const float *vl, const float *pr, const float *vr, float *o) {
+    double t[16];
+    for (int i = 0; i < 4; i++)
+        for (int j = 0; j < 4; j++) {
+            double x = vp[4 * i + j];
+            for (int k = 0; k < 3; k++) x += (double)pr[4 * i + k] * vr[4 * k + j] - (double)pl[4 * i + k] * vl[4 * k + j];
+            if (j == 3) x += (double)pr[4 * i + 3] - pl[4 * i + 3];
+            t[4 * i + j] = x;
+        }
+    for (int i = 0; i < 16; i++) o[i] = (float)t[i];
 }
 
 static void rp_load(const SyncFrame *sp);
@@ -405,7 +460,8 @@ bool vr_sync_patch_any(const void *src, uint64_t size, void *dst) {
         float v4[16], dv[16];
         memcpy(rp.vl, d + adopt, 48);
         memcpy(v4, rp.vl, 48), v4[12] = v4[13] = v4[14] = 0, v4[15] = 1;
-        mul44(rp.d, v4, dv);
+        if (step_exact()) step_view(rp.vl, dv);
+        else mul44(rp.d, v4, dv);
         memcpy(rp.vr, dv, 48);
         inv_view(rp.vl, rp.il);
         inv_view(rp.vr, rp.ir);
@@ -435,6 +491,7 @@ static void rp_load(const SyncFrame *sp) {
         memcpy(vr4 + 12, vl4 + 12, 16), memcpy(il4 + 12, vl4 + 12, 16), memcpy(ir4 + 12, vl4 + 12, 16);
         mul44(vr4, il4, rp.d);
         mul44(vl4, ir4, rp.di);
+        eye_step();
     }
     rp.on = true;
 }
@@ -619,8 +676,9 @@ static bool match(const float *d, const float *m, int n) {
 static void right_proj(const float *pl, float *pr) {
     memcpy(pr, pl, 64);
     const float *a = rp.t0, *b = rp.t1;
-    pr[0] = pl[0] * a[0] / b[0];
-    pr[5] = pl[5] * a[1] / b[1];
+    // (the ratio first: 1 exactly with the same field, where x * a / b is not always x)
+    pr[0] = step_exact() ? pl[0] * (a[0] / b[0]) : pl[0] * a[0] / b[0];
+    pr[5] = step_exact() ? pl[5] * (a[1] / b[1]) : pl[5] * a[1] / b[1];
     float cl = a[2] / a[0], cr = b[2] / b[0], ul = a[3] / a[1], ur = b[3] / b[1];
     // the offset per unit of centre, from the left projection itself (its jitter, a pixel's worth, is small beside it)
     float sx = fabsf(cl) > 0.02f ? pl[2] / cl : 1, sy = fabsf(ul) > 0.02f ? pl[6] / ul : 1;
@@ -649,7 +707,11 @@ bool vr_sync_patch(const void *src, uint64_t size, void *dst) {
     for (int i = 0; i + 12 <= n; i += 4) {
         if (match(d + i, rp.vl, 12)) {
             if (!any) memcpy(dst, src, size), any = true;
-            memcpy(o + i, rp.vr, 48), rp.n_v++;
+            bool exact = step_exact();
+            float vr[12];
+            if (exact) step_view(d + i, vr);
+            else memcpy(vr, rp.vr, 48);
+            memcpy(o + i, vr, 48), rp.n_v++;
             // view-projection after it: its last row minus the view's third
             if (i + 28 <= n && match(d + i + 24, (float[]){-rp.vl[8], -rp.vl[9], -rp.vl[10], -rp.vl[11]}, 4) &&
                 i + 44 <= n && d[i + 40] == 0 && d[i + 41] == 0 && d[i + 42] == -1 && d[i + 43] == 0) {
@@ -662,7 +724,9 @@ bool vr_sync_patch(const void *src, uint64_t size, void *dst) {
                         if (frames[k].id == rp_id && !frames[k].pl_ok) memcpy(frames[k].pl, d + i + 28, 64), frames[k].pl_ok = true;
                     pthread_mutex_unlock(&frames_lock);
                 }
-                mul_pv(pr, rp.vr, o + i + 12), rp.n_vp++;
+                if (exact) step_vp(d + i + 12, d + i + 28, d + i, pr, vr, o + i + 12);
+                else mul_pv(pr, vr, o + i + 12);
+                rp.n_vp++;
                 // The context block (the scene's cbuf 3): the inverse at +0xb0, then the last frame's camera (rows 21-34:
                 // view, view-projection, projection, inverse - TAA's and the motion vectors') and the sun's shadow
                 // cascades (rows 42-53: three 4x4 from view space, S V^-1, read by the shadow pass at 42 + 4 x cascade).
@@ -671,18 +735,22 @@ bool vr_sync_patch(const void *src, uint64_t size, void *dst) {
                     const float *vp = d + i + 84;   // (row 21)
                     float v4[16], dv[16], pp[16];
                     memcpy(v4, vp, 48), v4[12] = v4[13] = v4[14] = 0, v4[15] = 1;
-                    mul44(rp.d, v4, dv);
+                    if (exact) step_view(vp, dv);
+                    else mul44(rp.d, v4, dv);
                     memcpy(o + i + 84, dv, 48);
                     right_proj(d + i + 112, pp);   // (row 28)
                     memcpy(o + i + 112, pp, 64);
-                    mul_pv(pp, dv, o + i + 96);    // (row 24)
+                    if (exact) step_vp(d + i + 96, d + i + 112, vp, pp, dv, o + i + 96);   // (row 24)
+                    else mul_pv(pp, dv, o + i + 96);
                     float iv4[16], ivr[16];
                     memcpy(iv4, d + i + 128, 48), iv4[12] = iv4[13] = iv4[14] = 0, iv4[15] = 1;   // (row 32)
-                    mul44(iv4, rp.di, ivr);
+                    if (exact) step_back(iv4, 3, ivr);
+                    else mul44(iv4, rp.di, ivr);
                     memcpy(o + i + 128, ivr, 48);
                     for (int c = 0; c < 3; c++) {   // (rows 42, 46, 50)
                         float mr[16];
-                        mul44(d + i + 168 + 16 * c, rp.di, mr);
+                        if (exact) step_back(d + i + 168 + 16 * c, 4, mr);
+                        else mul44(d + i + 168 + 16 * c, rp.di, mr);
                         memcpy(o + i + 168 + 16 * c, mr, 64);
                     }
                     rp.n_ctx++;
@@ -693,7 +761,9 @@ bool vr_sync_patch(const void *src, uint64_t size, void *dst) {
         }
         if (match(d + i, rp.il, 12)) {
             if (!any) memcpy(dst, src, size), any = true;
-            memcpy(o + i, rp.ir, 48), rp.n_iv++;
+            if (step_exact()) step_back(d + i, 3, o + i);
+            else memcpy(o + i, rp.ir, 48);
+            rp.n_iv++;
             // the projection before it, with no view in the block: the light shafts' (the slices of air drawn over the
             // scene, lit by the shadow map: projection, inverse view, the slice, the cascades from the world)
             if (i >= 16 && d[i - 4] == 0 && d[i - 3] == 0 && d[i - 2] == -1 && d[i - 1] == 0 && d[i - 15] == 0 && d[i - 12] == 0 &&

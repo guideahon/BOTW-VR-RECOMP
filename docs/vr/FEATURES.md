@@ -13,7 +13,7 @@ En español: [FEATURES.es.md](FEATURES.es.md).
   the game window and `savagewind.log` if you can.
 - **Origin**: BVR from BetterVR, Mod this mod's own, SW Savage Wind's.
 
-Summary: 208 features; implemented 192, AI validated 183, human validated 4, failing in the headset 1.
+Summary: 209 features; implemented 193, AI validated 184, human validated 4, failing in the headset 1.
 
 ## V. Headset and picture
 
@@ -129,6 +129,7 @@ Summary: 208 features; implemented 192, AI validated 183, human validated 4, fai
 | G01 | Right shoulder + grip: the weapon out or away | BVR | ✅ | ✅ | ⬜ | Right hand at the shoulder, grip: sword out; again: away |
 | G02 | Right shoulder grip held: the weapons' menu | BVR | ✅ | ✅ | ⬜ | Hold 0.5 s: the menu |
 | G03 | Left shoulder + grip: the bow | BVR | ✅ | ✅ | ⬜ | Hand at the left shoulder, grip: the bow |
+| G15 | The bow put away over the left shoulder brings back the weapon it was taken out over (SAVAGEWIND_VR_WEAPON_BACK=0: off; test_vr_weapon_back.py) | BVR | ✅ | ✅ | ⬜ | Sword in hand, left shoulder + grip: the bow; again: the sword back |
 | G04 | Left shoulder held: shields (with a weapon out) or bows | BVR | ✅ | ✅ | ⬜ | Hold 0.5 s: the menu |
 | G05 | Left hip + grip: the rune; held: the runes | BVR | ✅ | ✅ | ⬜ | Hand at the left hip |
 | G06 | Right hip grip held: drop what that hand holds | BVR | ✅ | ✅ | ⬜ | Options > VR > Drop gesture; hold 0.5 s: the weapon falls (never the Slate) |

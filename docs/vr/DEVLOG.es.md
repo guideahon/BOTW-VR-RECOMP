@@ -9,6 +9,18 @@ probar con el visor puesto, en [CHECKLIST.es.md](CHECKLIST.es.md); el estado de 
 
 ## 2026-12-25 (Savage Wind b418bd1; ráfaga con el gesto; niebla, oclusión, debanding y contornos en Multiview; cinco pruebas que fallaban por azar)
 
+- **En Multiview, el modo por defecto, el suelo no se fundía con lo que tiene encima.** Tablas y piedras con bordes duros
+  sobre el pasto, tallos flotando sobre el borde pelado del terreno, y el agua baja dibujada distinta. Un dibujo que lee un destino atado a su propia pasada (la profundidad contra la que se prueba)
+  recibía una vista de una capa, el shader de dos capas no la aceptaba y en su lugar iba una textura vacía: profundidad 0.
+  Igual en los dos ojos, así que no lo vio ninguna prueba: comparaban ojo contra ojo. Ahora esas lecturas reciben las capas
+  de los dos ojos, y las copias para GPUs sin lazos de lectura (AMD viejas, Intel) llevan también el derecho: con
+  `SAVAGEWIND_VK_FEEDBACK_COPY=1` el suelo salía negro. `SAVAGEWIND_VR_MV_BOUND_READS=0`: como antes. Caso `modes-match`:
+  Multiview contra Mono en Kakariko; difieren hasta 2% de los bloques de las tablas y 8% del borde de la orilla, y con la
+  falla al menos 19% y 39%. Sin ver en un visor.
+- La cámara del ojo derecho sale de la del izquierdo en doble precisión y en un solo paso (`vr_sync.c` `eye_step`): con los
+  ojos en un mismo lugar los 538 bloques de cámara de un cuadro son idénticos. `SAVAGEWIND_VR_SYNC_FLOAT=1`: como antes.
+- **Guardar el arco sobre el hombro izquierdo devuelve el arma sobre la que se sacó (G15)**, como BetterVR 1.0.3.
+  `SAVAGEWIND_VR_WEAPON_BACK=0`: apagado. Caso `weapon-back`.
 - **Unido Savage Wind `test` hasta b418bd1** (FSR 4, menús rápidos con el mouse, líneas finas en TAA). Su TAA liviano
   guarda ahora las últimas 8 lumas de cada píxel en una imagen: acá cada ojo tiene la suya (casos `taa-stereo`,
   `taa-multiview`).
@@ -170,8 +182,8 @@ probar con el visor puesto, en [CHECKLIST.es.md](CHECKLIST.es.md); el estado de 
   `SAVAGEWIND_VR_MV_DIFF_W`: constantes, texturas, shaders) en `<archivo>.txt`. fake_xr `FAKE_XR_FOV_SYM=1`: los dos ojos
   con el mismo campo simétrico. validate.py `--only`, `--no-menus`. `swing-hits` cuenta los pasos del sensor
   (`swing_sensor_steps`): leyendo cada 0,2 s se perdía el corte en una de cada cuatro corridas.
-- El acantilado de Kakariko en y 90 (una mancha abajo a la izquierda distinta entre los ojos) es ruido de sombras del
-  juego: el mismo ojo cambia lo mismo entre dos capturas.
+- El acantilado de Kakariko en y 90 (una mancha abajo a la izquierda distinta entre los ojos) se tomó por ruido de sombras
+  del juego. No lo era (2026-12-25: en Multiview faltaba la capa del terreno que se funde con los objetos).
 
 ## 2026-12-15, de noche (la suite completa del merge: una forma de traducción separaba los ojos de Multiview; el test del caballo)
 

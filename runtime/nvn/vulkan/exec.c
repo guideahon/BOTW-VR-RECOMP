@@ -6513,7 +6513,8 @@ static TexBackend *snapshot_image(NvnTexture *t, TexBackend *src) {
         s->key = t;
     }
     TexBackend *d = &s->copy;
-    if (d->image && (d->width != src->width || d->height != src->height || d->format != src->format)) {
+    uint32_t layers = src->stereo && src->layers >= 2 ? 2 : 1;  // (multiview: a per-eye target's copy is per-eye too)
+    if (d->image && (d->width != src->width || d->height != src->height || d->format != src->format || d->layers != layers)) {
         vk_views_forget(d);  // (resolution change)
         vk_defer_image(d->image, d->mem);
         d->image = VK_NULL_HANDLE;
@@ -6521,13 +6522,13 @@ static TexBackend *snapshot_image(NvnTexture *t, TexBackend *src) {
     }
     if (!d->image) {
         VkImageCreateInfo ci = {.sType = VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO, .imageType = VK_IMAGE_TYPE_2D, .format = src->format,
-                                .extent = {src->width, src->height, 1}, .mipLevels = 1, .arrayLayers = 1,
+                                .extent = {src->width, src->height, 1}, .mipLevels = 1, .arrayLayers = layers,
                                 .samples = (VkSampleCountFlagBits)src->samples, .tiling = VK_IMAGE_TILING_OPTIMAL,
                                 .usage = VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT};
         VmaAllocationCreateInfo ai = {.usage = VMA_MEMORY_USAGE_AUTO_PREFER_DEVICE};
         VK_CHECK(vmaCreateImage(g_vk.vma, &ci, &ai, &d->image, &d->mem, NULL));
-        d->format = src->format; d->width = src->width; d->height = src->height; d->depth = 1; d->layers = 1; d->levels = 1;
-        d->samples = src->samples; d->aspect = src->aspect; d->base_type = VK_IMAGE_VIEW_TYPE_2D;
+        d->format = src->format; d->width = src->width; d->height = src->height; d->depth = 1; d->layers = layers; d->levels = 1;
+        d->stereo = layers == 2; d->samples = src->samples; d->aspect = src->aspect; d->base_type = VK_IMAGE_VIEW_TYPE_2D;
         vk_image_init_layout(vk_cmd(), d->image, d->aspect);
     }
     return d;
@@ -6636,6 +6637,20 @@ static bool depth_read_only(void) {
 
 static long logfb = -1, fbskip;  // (SAVAGEWIND_LOG_FEEDBACK)
 static unsigned fb_draws;
+// What this draw samples instead of t's own view, the last entry of fbk: the attachment itself or a copy of it. Of a
+// per-eye image (multiview) both layers too: its shaders read those slots as arrays, at the eye's layer (mv_tex). Until
+// 2026-12-25 they got the empty dummy, depth 0: the terrain never blended over what stands in it (Kakariko's planks,
+// stones and stems on the bare edge of the ground). SAVAGEWIND_VR_MV_BOUND_READS=0: so (the test's control).
+static void feedback_view(TexBackend *b, VkFormat fmt, VkImageAspectFlags aspect) {
+    static const VkComponentMapping id = {0};
+    static int eyes = -1;
+    if (eyes < 0) { const char *e = getenv("SAVAGEWIND_VR_MV_BOUND_READS"); eyes = !(e && *e == '0'); }
+    fbk.any_type[fbk.n] = false;
+    fbk.view[fbk.n] = vk_image_view(b, VK_IMAGE_VIEW_TYPE_2D, fmt, 0, 1, 0, 1, id, aspect);
+    fbk.eyes[fbk.n] = eyes && b->stereo && b->layers >= 2 ? vk_image_view(b, VK_IMAGE_VIEW_TYPE_2D_ARRAY, fmt, 0, 1, 0, 2, id, aspect) : VK_NULL_HANDLE;
+    fbk.n++;
+}
+
 // (opt fb_barrier 3, fb_or_state above)
 static uint64_t fb_or_key(int ci) {  // (1 | K << 8 for the terrain's read of target 0, else 2)
     if (ci != 0 || g_cur_fs_hash != UINT64_C(0x50fc37edcd79cf02)) return 2;
@@ -6675,7 +6690,6 @@ static void resolve_feedback(Prog *pr) {
             Snap *existing = NULL;
             for (int k = 0; k < nsnaps; k++) if (snaps[k].key == t && snaps[k].copy.image) existing = &snaps[k];
             VkImageAspectFlags sa = src->aspect & VK_IMAGE_ASPECT_DEPTH_BIT ? VK_IMAGE_ASPECT_DEPTH_BIT : src->aspect;
-            static const VkComponentMapping id = {0};
             // A depth attachment the draw only reads is sampled as it is: Vulkan allows that read-only feedback in the
             // GENERAL layout. (BOTW's light composites, fog and particles sample the depth they test against; a copy
             // each time also ended the pass: ~500 copies a frame in the Shrine of Resurrection.) Depth written earlier
@@ -6698,8 +6712,7 @@ static void resolve_feedback(Prog *pr) {
                 if (ps.ds_written) { vk_end_pass(); st.rt_dirty = true; }
                 stat_feedback_live++;
                 fbk.tex[fbk.n] = t;
-                fbk.any_type[fbk.n] = false;
-                fbk.view[fbk.n++] = vk_image_view(src, VK_IMAGE_VIEW_TYPE_2D, src->format, 0, 1, 0, 1, id, sa);
+                feedback_view(src, src->format, sa);
                 continue;
             }
             // A color target sampled at other mip levels: BOTW builds mip chains by rendering level n from level n-1
@@ -6818,7 +6831,8 @@ static void resolve_feedback(Prog *pr) {
                                                    .dstStageMask = VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT,
                                                    .dstAccessMask = VK_ACCESS_2_SHADER_SAMPLED_READ_BIT};
                             VkDependencyInfo di = {.sType = VK_STRUCTURE_TYPE_DEPENDENCY_INFO,
-                                                   .dependencyFlags = VK_DEPENDENCY_BY_REGION_BIT | VK_DEPENDENCY_FEEDBACK_LOOP_BIT_EXT,
+                                                   .dependencyFlags = VK_DEPENDENCY_BY_REGION_BIT | VK_DEPENDENCY_FEEDBACK_LOOP_BIT_EXT |
+                                                                      (pass_mv ? VK_DEPENDENCY_VIEW_LOCAL_BIT : 0),  // (a pass of two views)
                                                    .memoryBarrierCount = 1, .pMemoryBarriers = &mb};
                             rec_CmdPipelineBarrier2(vk_cmd(), &di);
                             ps.color_unsynced = pass_color_unsynced_other = 0;  // (one barrier covers every target)
@@ -6985,7 +6999,7 @@ static void resolve_feedback(Prog *pr) {
             }
             if (!nosnap && once && si >= 0 && once_ok && existing && snap_frame[si] == renderer_present_count() + 1) {
                 fbk.tex[fbk.n] = t;
-                fbk.view[fbk.n++] = vk_image_view(&existing->copy, VK_IMAGE_VIEW_TYPE_2D, src->format, 0, 1, 0, 1, id, sa);
+                feedback_view(&existing->copy, src->format, sa);
                 continue;
             }
             // Mali: a snapshot is reused within a pass (or frame) only. Carried into the next frame it was stale wherever the
@@ -7003,7 +7017,7 @@ static void resolve_feedback(Prog *pr) {
                 (reuse == 0 || (reuse == 1 && snap_frame[si] == renderer_present_count() + 1) ||
                  (reuse == 2 && snap_pass[si] == this_pass))) {
                 fbk.tex[fbk.n] = t;
-                fbk.view[fbk.n++] = vk_image_view(&existing->copy, VK_IMAGE_VIEW_TYPE_2D, src->format, 0, 1, 0, 1, id, sa);
+                feedback_view(&existing->copy, src->format, sa);
                 continue;
             }
             stat_feedback_copies++;
@@ -7030,7 +7044,7 @@ static void resolve_feedback(Prog *pr) {
             VkCommandBuffer cb = vk_cmd();
             vk_full_barrier(cb);
             gp_mark(cb, "feedback snapshot %ux%u fmt %d", src->width, src->height, src->format);
-            VkImageCopy rg = {.srcSubresource = {src->aspect, 0, 0, 1}, .dstSubresource = {src->aspect, 0, 0, 1},
+            VkImageCopy rg = {.srcSubresource = {src->aspect, 0, 0, dst->layers}, .dstSubresource = {src->aspect, 0, 0, dst->layers},
                               .extent = {src->width, src->height, 1}};
             rec_CmdCopyImage(cb, src->image, VK_IMAGE_LAYOUT_GENERAL, dst->image, VK_IMAGE_LAYOUT_GENERAL, 1, &rg);
             if (g_debug_frame && (src->aspect & VK_IMAGE_ASPECT_DEPTH_BIT)) {
@@ -7043,8 +7057,7 @@ static void resolve_feedback(Prog *pr) {
                 cb = vk_cmd();
             }
             fbk.tex[fbk.n] = t;
-            fbk.any_type[fbk.n] = false;
-            fbk.view[fbk.n++] = vk_image_view(dst, VK_IMAGE_VIEW_TYPE_2D, src->format, 0, 1, 0, 1, id, sa);
+            feedback_view(dst, src->format, sa);
             if (si < 0) { static int rr; si = rr++ & 7; fbk.snap_tex[si] = t; }
             fbk.snap_mask |= (uint8_t)(1u << si);
             fbk.snap_ok[si] = true;
@@ -8209,7 +8222,8 @@ static void texture_info_(int stage, ShaderInfo *si, int i, VkDescriptorImageInf
                 else if (et == fbk.tex[k] && (st_->type == TEXTYPE_2D || st_->type == TEXTYPE_2D_ARRAY)) {
                     view = fbk.view[k];
                     layout = VK_IMAGE_LAYOUT_GENERAL;
-                    if (st_->type == TEXTYPE_2D_ARRAY) view = vk_dummy_view(TEXTYPE_2D_ARRAY);  // (2D snapshot as array: rare)
+                    if (st_->type == TEXTYPE_2D_ARRAY)   // (a 2D snapshot as an array: a per-eye one's two layers, else rare)
+                        view = fbk.eyes[k] ? fbk.eyes[k] : vk_dummy_view(TEXTYPE_2D_ARRAY);
                 }
             // (the copy's readers: the cascades; with opt shadow_lowres_copy not those of a small pass, whose reads of the
             // big cascades missed the caches: BOTW's 200x112 pass took 0.1 ms with Console shadows, 0.4-0.6 with High)

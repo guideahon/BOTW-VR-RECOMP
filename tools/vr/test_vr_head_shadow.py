@@ -79,7 +79,10 @@ def main():
     T.EXE = os.path.abspath(a.exe)
     out = os.path.abspath(a.out)
     sh = Shots(out)
-    env = dict(sh.env(), SAVAGEWIND_VR_STEREO='1', SAVAGEWIND_VR_RENDER=a.mode, SAVAGEWIND_VR_ROOMSCALE='0')
+    env = dict(sh.env(), SAVAGEWIND_VR_STEREO='1', SAVAGEWIND_VR_RENDER=a.mode, SAVAGEWIND_VR_ROOMSCALE='0',
+               # (the hour held, not set once: the sun went on and the same shadow's top moved 15 rows between the first
+               # shot and the last, when the head is 50 to 80; 2026-12-25)
+               SAVAGEWIND_TEST_TIME='12', SAVAGEWIND_TEST_WEATHER='clear')
     if a.switches:
         env['SAVAGEWIND_VR_HEAD_SWITCHES'] = a.switches
     game, proc, log = re_run.boot(a.save, out, env, ['0 head 0 1.7 0 0 0 0'])

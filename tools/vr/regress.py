@@ -179,6 +179,11 @@ CASES = [
                                                               '{save}', '--out', '{out}']),
     ('improvised-weapons', True, 'a torch and a tree branch swung by hand hit as a sword does (B07; no bug yet)',
      [PY, 'tools/vr/test_vr_improvised.py', '--save', '{save}', '--out', '{out}']),
+    ('modes-match', True, 'Multiview\'s terrain did not blend over what stands in it, in both eyes alike: '
+     'reads of a target bound to their own pass got an empty texture (every test set eye against eye; 2026-12-25). Against '
+     'Mono', [PY, 'tools/vr/test_vr_modes_match.py', '--exe', '{exe}', '--save', '{save}', '--out', '{out}']),
+    ('weapon-back', True, 'the bow put away over the left shoulder brings back the weapon it was taken out over (G15; new, '
+     '2026-12-25)', [PY, 'tools/vr/test_vr_weapon_back.py', '--exe', '{exe}', '--save', '{save}', '--out', '{out}']),
     ('ladder-real', True, 'on a real ladder, forward climbs wherever the head looks: BetterVR\'s stick turn (on until '
      '2026-12-12) stopped the climb with the head 90 degrees aside (C34)', [PY, 'tools/vr/test_vr_ladder_real.py', '--exe',
                                                                            '{exe}', '--save', '{save}', '--out', '{out}']),

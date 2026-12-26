@@ -7,6 +7,18 @@ engineering: [re-notes.md](re-notes.md); the state of every feature: [FEATURES.m
 
 ## 2026-12-25 (Savage Wind b418bd1; a flurry rush by swinging; fog, occlusion, debanding and outlines in Multiview; five tests that failed by chance)
 
+- **In Multiview, the default mode, the ground did not blend over what stands in it.** Planks and stones had hard edges on
+  the grass, plant stems floated on the bare edge of the ground, and the shallow water was drawn differently.
+  A draw that reads a target bound to its own pass (the depth it is tested against) got a one-layer view, the two-layer
+  shader's slot refused it and an empty texture went in its place: depth 0. The same in both eyes, so none of the tests,
+  which set eye against eye, saw it. Now those reads get both eyes' layers, and the copies made for GPUs without
+  attachment feedback loops (older AMD, Intel) carry the right eye too: with `SAVAGEWIND_VK_FEEDBACK_COPY=1` the ground
+  was black. `SAVAGEWIND_VR_MV_BOUND_READS=0`: as before. Case `modes-match`: Multiview against Mono at
+  Kakariko: up to 2% of the planks' blocks and 8% of the bank's rim differ, at least 19% and 39% with the fault. Not seen in a headset.
+- The right eye's camera is made from the left one's in double, as one step (`vr_sync.c` `eye_step`): with the eyes in one
+  place all 538 camera blocks of a frame are the same bytes. `SAVAGEWIND_VR_SYNC_FLOAT=1`: as before.
+- **The bow put away over the left shoulder brings back the melee weapon it was taken out over (G15)**, as BetterVR 1.0.3.
+  `SAVAGEWIND_VR_WEAPON_BACK=0`: off. Case `weapon-back`.
 - **Merged Savage Wind `test` to b418bd1** (FSR 4, quick menus with the mouse, thin lines in TAA). Its light TAA now
   keeps the last 8 lumas of each pixel in one image: each eye has its own here (cases `taa-stereo`, `taa-multiview`).
 - **Flurry rush by swinging (A11)**: a perfect dodge asks for the attack button, once to start the rush and for each blow,
@@ -154,8 +166,8 @@ engineering: [re-notes.md](re-notes.md); the state of every feature: [FEATURES.m
   shaders) into `<file>.txt`. fake_xr `FAKE_XR_FOV_SYM=1`: both eyes the same symmetric field. validate.py `--only`,
   `--no-menus`. `swing-hits` counts the sensor's steps (`swing_sensor_steps`): polled every 0.2 s it missed the cut one
   run in four.
-- Kakariko's cliff at y 90 (a patch bottom left apart between the eyes) is the game's shadow noise: the same eye changes
-  as much between two shots.
+- Kakariko's cliff at y 90 (a patch bottom left apart between the eyes) was taken for the game's shadow noise.
+  It was not (2026-12-25: the terrain's blended layer missing in Multiview).
 
 ## 2026-12-15, night (the merge's full suite: Multiview's eyes parted by a translation form; the horse test)
 

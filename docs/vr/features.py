@@ -202,6 +202,8 @@ ROWS = [
      'Hombro derecho, grip mantenido: menú de armas', 'Mantener 0,5 s: el menú'),
     ('G03', 'BVR', 'Y', 'Y', '', 'Left shoulder + grip: the bow', 'Hand at the left shoulder, grip: the bow',
      'Hombro izquierdo + grip: el arco', 'Mano al hombro izquierdo, grip: el arco'),
+    ('G15', 'BVR', 'Y', 'Y', '', 'The bow put away over the left shoulder brings back the weapon it was taken out over (SAVAGEWIND_VR_WEAPON_BACK=0: off; test_vr_weapon_back.py)', 'Sword in hand, left shoulder + grip: the bow; again: the sword back',
+     'Guardar el arco sobre el hombro izquierdo devuelve el arma sobre la que se sacó (SAVAGEWIND_VR_WEAPON_BACK=0: apagado; test_vr_weapon_back.py)', 'Con la espada en la mano, hombro izquierdo + grip: el arco; otra vez: vuelve la espada'),
     ('G04', 'BVR', 'Y', 'Y', '', 'Left shoulder held: shields (with a weapon out) or bows', 'Hold 0.5 s: the menu',
      'Hombro izquierdo mantenido: escudos (con arma) o arcos', 'Mantener 0,5 s: el menú'),
     ('G05', 'BVR', 'Y', 'Y', '', 'Left hip + grip: the rune; held: the runes', 'Hand at the left hip',

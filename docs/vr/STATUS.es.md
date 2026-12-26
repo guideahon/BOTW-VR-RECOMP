@@ -2,22 +2,23 @@
 
 *In English: [STATUS.md](STATUS.md)*
 
-Resumen corto de lo hecho y lo que falta, al **2026-12-10** (código hasta `main` 1a9c9ed, 2026-12-10; último release
+Resumen corto de lo hecho y lo que falta, al **2026-12-25** (sobre `test` de Savage Wind hasta b418bd1; último release
 [alpha 2026.12.10.2](https://github.com/guideahon/BOTW-VR-RECOMP/releases/tag/vr-2026.12.10.2), sobre Savage Wind 0.7.1 / 0.7.2). Cada feature con sus
 tres controles (implementada, validada por IA, validada en el visor): [FEATURES.es.md](FEATURES.es.md). Lo hecho día a
 día: [DEVLOG.es.md](DEVLOG.es.md). Los upstreams y lo pendiente de ellos: [UPSTREAMS.es.md](UPSTREAMS.es.md).
 
-**Números:** 203 features; 183 implementadas, 160 validadas por los tests automáticos (fake_xr, el simulador de
+**Números:** 209 features; 193 implementadas, 184 validadas por los tests automáticos (fake_xr, el simulador de
 manos), 4 validadas en el visor, 1 fallando en el visor (O18, Multiview). La suite de regresión
-(`tools/vr/regress.py`, [TESTING.es.md](TESTING.es.md)) tiene 27 casos, todos pasando para 2026.12.10.2 (2026-12-10, todos los modos).
+(`tools/vr/regress.py`, [TESTING.es.md](TESTING.es.md)) tiene 68 casos (27 para 2026.12.10.2); la suite entera 63 de 66 (2026-12-25), con las tres fallas ya corregidas (una era una falla real, el suelo en Multiview: DEVLOG).
 
 ## Dónde está el código
 
 | Dónde | Qué tiene | Publicado |
 |---|---|---|
-| tag `vr-2026.12.10.2` = `main` (1a9c9ed, 2026-12-10) | Savage Wind 0.7.1 / 0.7.2 debajo, el arreglo de oclusión (animales congelados, probablemente), daltonismo en el visor, AppImages firmados y actualizaciones instaladas en el lugar, turco | sí: Windows, x86_64 (firmado), Steam Frame aarch64 (firmado) |
+| `main` (2026-12-25) | Savage Wind 0.7.2 y `test` hasta b418bd1; Multiview por defecto, con niebla, oclusión, rayos y vectores de movimiento propios de cada ojo; renderizado foveado; la vista de espectador; Magnesis girado con la muñeca; la ráfaga blandiendo; cerrar un menú sin que la vista gire; guardar el arco devuelve el arma | todavía no |
+| tag `vr-2026.12.10.2` (1a9c9ed) | Savage Wind 0.7.1 / 0.7.2 debajo, el arreglo de oclusión (animales congelados, probablemente), daltonismo en el visor, AppImages firmados y actualizaciones instaladas en el lugar, turco | sí: Windows, x86_64 (firmado), Steam Frame aarch64 (firmado) |
 | tag `vr-2026.12.10.1` | 28.4 + el equipo al correr, sin disco en la boca, consejos de carga de VR, rueda de stamina al lado de los Elegidos, el arreglo de Actualizar (issue #2) | sí |
-| `merge-beta1` | la rama por la que pasaron los merges de Savage Wind; ahora igual a `main` | - |
+| `merge-beta1` | la rama por la que pasaron los merges de Savage Wind hasta 2026.12.10.2 | - |
 
 ## Hecho del 2026-11-25 al 2026-11-30
 
@@ -129,8 +130,7 @@ también en [BETTERVR-GAP.es.md](BETTERVR-GAP.es.md).
 
 | ID | Qué | Código del juego a encontrar |
 |---|---|---|
-| U08 | Magnesis: girar el objeto con la muñeca | dónde el manager de Magnesis (main+0x1e15f18) empuja el cuerpo; `RigidBody::setAngularVelocity` |
-| P15 | La cámara montando una foca de arena | el estado de montar la foca |
+| U08, P15 | ~~Magnesis: girar el objeto con la muñeca; el agarre montando la foca de arena~~: **hecho 2026-12-15** | falta: un control en el visor |
 | K09 | Roomscale completo: el cuerpo de Link movido adonde caminás, con sus propias colisiones | la actualización de posición del jugador y un shape cast (K07, el stick hacia la cabeza, es la versión parcial) |
 | C34 | Escaleras exactamente como BetterVR (el estado de la escalera) | implementado por el signo del giro; probar en una escalera real antes de seguir |
 | G14 | La guardia apuntada por la mano | probablemente no haga falta (Link gira hacia la vista): decidir tras probar en el visor |

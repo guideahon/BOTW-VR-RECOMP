@@ -675,6 +675,9 @@ static uint64_t gestures(const vr_pad_in *p, double now) {
         else if (in.gest.held != VR_HELD_RUNE && in.gest.held != VR_HELD_BOW) in.gest.held = VR_HELD_NONE;
     }
     int before = in.gest.held;
+    static int weapon_back = -1;   // SAVAGEWIND_VR_WEAPON_BACK=0: the bow put away leaves the hands empty, as before
+    if (weapon_back < 0) weapon_back = !(getenv("SAVAGEWIND_VR_WEAPON_BACK") && *getenv("SAVAGEWIND_VR_WEAPON_BACK") == '0');
+    g.weapon_back = weapon_back;
     uint64_t b = vr_gestures(&in.gest, &g);
     {   // carrying something lifted: the right trigger throws it on its release (by hand; throw_by_hand above)
         extern bool vr_player_carrying(void);

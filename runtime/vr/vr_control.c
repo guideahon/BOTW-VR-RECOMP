@@ -224,6 +224,8 @@ static void cmd_vr(int argc, char **argv, ControlReply *r) {
     { extern bool vr_skel_facing(float *yaw); float f; if (vr_skel_facing(&f)) control_field_num(r, "link_facing", f * 57.29578f); }
     { extern uint64_t vr_ui_projected(void); control_field_int(r, "ui_projected", (int64_t)vr_ui_projected()); }
     { extern uint64_t vr_ui_stamina(void); control_field_int(r, "ui_stamina", (int64_t)vr_ui_stamina()); }
+    // (the models in Link's hands: 0 none, 1 a melee weapon, 2 the bow, 3 a shield, -1 not known)
+    { extern int vr_skel_held(int hand); control_field_int(r, "held_left", vr_skel_held(0)), control_field_int(r, "held_right", vr_skel_held(1)); }
     control_field_int(r, "two_hand_frames", (int64_t)vr_two_hand_frames());
     control_field_int(r, "two_hands", vr_two_hand_latched() ? 1 : 0);
     control_field_int(r, "swing_sensor", (int64_t)vr_swing_sensor());

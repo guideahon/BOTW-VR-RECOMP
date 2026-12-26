@@ -346,7 +346,7 @@ sides; the points worth knowing:
 
 **Merged 2026-12-25** to **b418bd1** (FSR 4, quick menus with the mouse, thin lines in TAA), same branch. One conflict, the
 generated launch options table. Its light TAA's image of the last 8 lumas: one per eye (74 the right eye's, `POST_IMAGES`
-75). Unit tests 77 of 77; @SUITE_EN@
+75). Unit tests 77 of 77; the whole suite 63 of 66 (2026-12-25), its three failures since fixed (one of them a real fault, Multiview's ground: DEVLOG).
 
 ## BetterVR
 

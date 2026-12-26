@@ -7,7 +7,8 @@
 // that side), at the left or right waist (0.45 m below the head and at or behind it), at the mouth (within 0.2 m, in
 // front). A grip pressed and let go over a slot (a short press, as BetterVR):
 //   right shoulder   the melee weapon (Y; again: put away, B)      held 0.5 s: the weapons quick menu (d-pad right)
-//   left shoulder    the bow (ZR; again: B)                         held: shields (d-pad left) with a melee weapon out,
+//   left shoulder    the bow (ZR; again: B, or Y when it was taken out with the melee weapon in hand: the game brings
+//                    that back with its shield, as BetterVR 1.0.3)   held: shields (d-pad left) with a melee weapon out,
 //                                                                    else the bows (d-pad right after drawing the bow)
 //   left waist       the Sheikah Slate rune (L; again: B)           held: the runes (d-pad up)
 //   both at mouth    whistle (d-pad down)
@@ -161,11 +162,13 @@ typedef struct {
                                 // the shoulders' grips only; SAVAGEWIND_VR_TRIGGER_MENUS=1)
     float ry;                   // the right stick's up-down (-1..1)
     bool magnesis;              // Magnesis held moved by the hand (vr_magnesis.c: the right stick pulls or pushes it)
+    bool weapon_back;           // the bow put away brings back the weapon it was taken out over
     bool shield_up;             // the left hand raised guards (vr_input.c motion: ZL from it)
 } vr_gesture_in;
 
 typedef struct {
     int held;                   // what is in hand (VR_HELD_*), as tracked here
+    bool bow_over_melee;        // the bow was taken out with the melee weapon in hand
     bool grip_was[2];
     double grip_down[2];
     int grip_slot[2];           // the slot the grip was pressed over
@@ -280,7 +283,11 @@ static inline uint64_t vr_gestures(vr_gesture_state *s, const vr_gesture_in *in)
             int sl = s->grip_slot[h];
             int want = sl == VR_SLOT_RSHOULDER ? VR_HELD_MELEE : sl == VR_SLOT_LSHOULDER || sl == VR_SLOT_BOWGRIP ? VR_HELD_BOW
                      : VR_HELD_RUNE;
-            if (s->held == want) {
+            if (want == VR_HELD_BOW && s->held != want) s->bow_over_melee = s->held == VR_HELD_MELEE;
+            if (s->held == want && want == VR_HELD_BOW && in->weapon_back && s->bow_over_melee) {
+                vr_g_tap(s, VRB_Y, now);
+                s->held = VR_HELD_MELEE;
+            } else if (s->held == want) {
                 vr_g_tap(s, VRB_B, now);
                 s->held = VR_HELD_NONE;
             } else {
@@ -341,6 +348,7 @@ static inline uint64_t vr_gestures(vr_gesture_state *s, const vr_gesture_in *in)
             else if (s->grip_was[h] && bowmenu) {   // let go of the bows' / arrows' menu: the draw is cancelled (B with
                 s->menu_open[h] = false;              // ZR still held), so no arrow flies
                 s->bow_close = now;
+                if (s->held != VR_HELD_BOW) s->bow_over_melee = s->held == VR_HELD_MELEE;
                 s->held = VR_HELD_BOW;
             } else if (s->grip_was[h]) {   // let go: what was chosen comes out (it was put away by the press's toggle, or is new)
                 s->menu_open[h] = false;
