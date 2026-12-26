@@ -6,6 +6,10 @@ and up, the right stick's click held. Checks, for each way of the head:
   - the scope put away, the world view is back and looks the same way as before (and as far as the stick
     turned it), within 4 degrees.
 And the Camera rune, once: where the head looks.
+From both, a tap of the right stick's click opens the inventory and X the map (from the Camera rune its album, one page
+from the map, as its prompt says), as in BetterVR 1.0.3, and closed the world is back, looking the same way (the game does it by itself: checked so that the gestures never take it away).
+The Camera rune's zoom on the triggers (the d-pad, which nothing gave) and its picture of oneself on Y (X, the right stick
+pushed up, which aims it): 2026-12-26.
 Before (SAVAGEWIND_VR_SCOPE_LOOK=0) the scope opened the way the game's camera pointed, whatever the head did.
 
   python tools/vr/test_vr_scope_look.py --save <scratch save> [--exe build/native-vr/savagewind] [--out build/vr/scope_look]
@@ -19,6 +23,7 @@ import sys
 import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from PIL import Image  # noqa: E402
 import re_run  # noqa: E402
 import perf_routes  # noqa: E402
 import test_vr_game as T  # noqa: E402
@@ -28,6 +33,10 @@ STICKS = [(0, 0), (40, 20)]   # ... at which the right stick is pushed too
 STICK = '/user/hand/right/input/thumbstick'
 RUNES = '/user/hand/left/input/y/click'
 CLICK = '/user/hand/right/input/thumbstick/click'
+MAP = '/user/hand/left/input/x/click'
+TRIGGERS = {1: '/user/hand/right/input/trigger/value', -1: '/user/hand/left/input/trigger/value'}
+MENUS = {'scope': [('inventory', CLICK, 0.1, False), ('map', MAP, 0.6, True)],
+         'Camera rune': [('inventory', CLICK, 0.1, False), ('album', MAP, 0.6, False)]}
 
 
 def off(a, b):
@@ -39,6 +48,8 @@ def main():
     ap.add_argument('--save', required=True)
     ap.add_argument('--exe', default=T.EXE)
     ap.add_argument('--out', default='build/vr/scope_look')
+    ap.add_argument('--part', choices=('all', 'scope', 'rune'), default='all')
+    ap.add_argument('--shots', action='store_true', help='pictures of what each menu button opened')
     ap.add_argument('--env', action='append', default=[])
     a = ap.parse_args()
     T.EXE = os.path.abspath(a.exe)
@@ -73,8 +84,63 @@ def main():
                 pass
             time.sleep(0.02)
 
+    def menus(head, what, open_it, view):
+        for name, path, t, is_map in MENUS[what]:
+            open_it()
+            up, cam = game.cmd('vr', ok=False), game.cmd('camera', ok=False)
+            send(head, 'button %s 1' % path)
+            time.sleep(t)
+            send(head, 'button %s 0' % path)
+            time.sleep(2)
+            st = game.cmd('state', ok=False)
+            if a.shots:
+                game.cmd('shot', os.path.relpath(os.path.join(out, '%s_from_%s.png' % (name, what.replace(' ', '_')))), ok=False)
+                time.sleep(0.5)
+            check(up.get('world_view') is False and 'aim_yaw' in cam and st.get('game_menu') is True
+                  and st.get('game_map') is is_map, 'the %s opens from the %s%s' % (
+                      name, what, '' if 'aim_yaw' in cam else ' (which did not come up)'))
+            for _ in range(3):
+                game.cmd('press', 'b', ok=False)
+                time.sleep(1.5)
+                after = game.cmd('vr', ok=False)
+                if after.get('world_view') is True:
+                    break
+            check(after.get('world_view') is True and off(after['view_yaw'], view) < 4,
+                  'closed: the world, the same way as before (%.1f off)' % off(after.get('view_yaw', 999), view))
+
+    def picture(name):   # the middle of the camera's picture, small
+        path = os.path.join(out, name + '.png')
+        if os.path.exists(path):
+            os.unlink(path)
+        game.cmd('shot', os.path.relpath(path), ok=False)
+        for _ in range(60):
+            time.sleep(0.1)
+            try:
+                im = Image.open(path).convert('L')
+                w, h = im.size
+                return im.crop((w // 4, h // 4, w * 3 // 4, h * 3 // 4)).resize((96, 54), Image.BOX)
+            except (OSError, SyntaxError):
+                pass
+        raise SystemExit('no picture: ' + path)
+
+    def difference(p, q):
+        return sum(abs(x - y) for x, y in zip(p.tobytes(), q.tobytes())) / (96 * 54)
+
+    def scope(head):
+        send(head, 'button %s 1' % CLICK)
+        time.sleep(0.8)
+        send(head, 'button %s 0' % CLICK)
+        time.sleep(1.5)
+
+    def rune(head):
+        game.cmd('press', 'l', ok=False)
+        time.sleep(1.5)
+        if a.shots:
+            game.cmd('shot', os.path.relpath(os.path.join(out, 'rune.png')), ok=False)
+            time.sleep(0.5)
+
     try:
-        for yaw, pitch in LOOKS:
+        for yaw, pitch in LOOKS if a.part != 'rune' else ():
             head = 'head 0 1.7 0 %g %g 0' % (yaw, pitch)
             send(head)
             time.sleep(2)
@@ -109,10 +175,15 @@ def main():
             check(after.get('world_view') is True and off(after['view_yaw'], before['view_yaw'] - turned) < 4,
                   'put away: the world, the same way as before but for the stick (%.1f off)'
                   % off(after['view_yaw'], before['view_yaw'] - turned))
+        head = 'head 0 1.7 0 50 0 0'
+        send(head)
+        time.sleep(1.5)
+        if a.part != 'rune':
+            menus(head, 'scope', lambda: scope(head), game.cmd('vr', ok=False)['view_yaw'])
         # the Camera rune, the same: the runes gone through (Y held, the stick a step to the right) until its camera runs
         yaw, pitch, cam = 60, 10, {}
         head = 'head 0 1.7 0 %g %g 0' % (yaw, pitch)
-        for _ in range(7):
+        for step in range(7 if a.part != 'scope' else 0):
             send(head)
             time.sleep(1)
             before = game.cmd('vr', ok=False)
@@ -131,10 +202,41 @@ def main():
             time.sleep(1)
             if 'aim_yaw' in cam and up.get('world_view') is False:
                 break
-        check('aim_yaw' in cam, 'the Camera rune up')
-        if 'aim_yaw' in cam:
+        if a.part != 'scope':
+            check('aim_yaw' in cam, 'the Camera rune up (%d steps along the runes)' % (step + 1))
+        if a.part != 'scope' and 'aim_yaw' in cam:
             d = off(cam['aim_yaw'], before['view_yaw'] + yaw), cam['aim_pitch'] - pitch
             check(d[0] < 4 and abs(d[1]) < 4, 'the Camera rune where the head looks (%.1f off, %.1f up)' % d)
+            rune(head)
+            pics = []
+            for y in (0, 1, -1):   # as it opens, nearer, back
+                if y:
+                    send(head, 'value %s 1' % TRIGGERS[y])
+                    time.sleep(1.5)
+                    send(head, 'value %s 0' % TRIGGERS[y])
+                    time.sleep(0.5)
+                pics.append(picture('zoom_%d' % len(pics)))
+                c = game.cmd('camera', ok=False)
+                check(game.cmd('state', ok=False).get('camera_rune') is True and off(c.get('aim_yaw', 999), cam['aim_yaw']) < 4, 'the Camera rune still up, aimed the same way')
+            near, back = difference(pics[0], pics[1]), difference(pics[0], pics[2])
+            check(near > 2 * back and near > 8, 'the triggers zoom it (%.1f nearer, %.1f back again)' % (near, back))
+            # the picture of oneself: Y, and Y again: ahead. (X in the game: still the Camera's screen, another picture)
+            for k, what in enumerate(('of oneself', 'ahead again')):
+                send(head, 'button %s 1' % RUNES)
+                time.sleep(0.15)
+                send(head, 'button %s 0' % RUNES)
+                time.sleep(1.5)
+                pics.append(picture('selfie_%d' % k))
+                st = game.cmd('state', ok=False)
+                d = difference(pics[-1], pics[2])
+                check(st.get('camera_rune') is True and st.get('game_menu') is False and (d > 2 * back and d > 8 if k == 0 else d < 8),
+                      'Y: the picture %s (%.1f from the one ahead)' % (what, d))
+            for _ in range(3):
+                game.cmd('press', 'b', ok=False)
+                time.sleep(1.5)
+                if game.cmd('vr', ok=False).get('world_view') is True:
+                    break
+            menus(head, 'Camera rune', lambda: rune(head), game.cmd('vr', ok=False)['view_yaw'])
     finally:
         perf_routes.stop_game(game, proc, log)
     for m in re.findall(r'\[vr\] the scope turned [^\n]*', open(os.path.join(out, 'game.log'), errors='replace').read()):

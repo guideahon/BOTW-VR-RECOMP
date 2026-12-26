@@ -30,6 +30,15 @@ engineering: [re-notes.md](re-notes.md); the state of every feature: [FEATURES.m
 - **The right stick could not aim the scope or the Camera rune.** Pushed up it was the jump (X), which put the scope away;
   sideways it was snap turning's. While either is up on the virtual screen the stick is its aim, and neither a jump nor a
   step of turning comes after it until the stick has come back.
+- **The guard by the raised hand never parried.** Shoving the shield ahead was looked at only with the left trigger held; with
+  the hand raised (Options > VR) it did nothing. It parries now, once the hand has come to rest up there: raising it and
+  lowering it, both fast, are no parry. The guard is held for 0.25 s from the shove, as an arm stretched out is past the raised
+  hand's reach and A alone is no parry. New case `parry`. Not seen in a headset.
+- **The Camera rune's zoom and its picture of oneself.** The zoom is the d-pad's, which no VR control gave there, and the
+  right trigger's attack put the camera away; the picture of oneself is X, the right stick pushed up, taken by its aim
+  above (never released). With the Camera up the right trigger now zooms in, the left one out, and Y turns the camera round; its
+  prompts show those buttons. The inventory and the map open from the scope, and the inventory and the album (X, the
+  game's own) from the Camera, as they did. Case `camera-rune`. Not seen in a headset.
 - **The scope and the Camera rune open where you look**, as BetterVR 1.0.3 (our own implementation): they opened the way the
   game's camera points, which neither the head nor snap turning moves, up to 180 degrees off. Turned there through the
   game's own camera input in 0.1 s and held while the game raises the scope 7 degrees on opening; put away, the view is the

@@ -7,9 +7,9 @@ Resumen corto de lo hecho y lo que falta, al **2026-12-25** (sobre `test` de Sav
 tres controles (implementada, validada por IA, validada en el visor): [FEATURES.es.md](FEATURES.es.md). Lo hecho día a
 día: [DEVLOG.es.md](DEVLOG.es.md). Los upstreams y lo pendiente de ellos: [UPSTREAMS.es.md](UPSTREAMS.es.md).
 
-**Números:** 209 features; 193 implementadas, 185 validadas por los tests automáticos (fake_xr, el simulador de
+**Números:** 210 features; 194 implementadas, 186 validadas por los tests automáticos (fake_xr, el simulador de
 manos), 4 validadas en el visor, 1 fallando en el visor (O18, Multiview). La suite de regresión
-(`tools/vr/regress.py`, [TESTING.es.md](TESTING.es.md)) tiene 75 casos (27 para 2026.12.10.2); pasan los 75 (2026-12-26: 72 de 74 en la corrida entera, `torch-fire` agregado después, `bow-multishot` y `mod-code` corridos de nuevo tras arreglar la prueba del arco).
+(`tools/vr/regress.py`, [TESTING.es.md](TESTING.es.md)) tiene 77 casos (27 para 2026.12.10.2); cada uno de los 77 pasó (2026-12-26: 72 de 74 en la última corrida entera, `bow-multishot` y `mod-code` corridos de nuevo tras arreglar la prueba del arco; `torch-fire`, `camera-rune` y `parry` agregados después).
 
 ## Dónde está el código
 

@@ -727,6 +727,31 @@ int main(void) {
         in.hand_speed[0] = 2.7f;
         CHECK(!(vr_gestures(&p2, &in) & BIT(VRB_A)));
     }
+    VR_TEST("parry with the guard by the raised hand: a shove, not the hand's raising or lowering; the guard held for it");
+    {
+        vr_gesture_state r = {0};
+        vr_gesture_in ri = base(0);
+        vr_g3 up = vr_g3v(rest.x, 1.45f, -0.35f);
+        uint64_t rb = 0;
+        int n = 0;
+        #define RAISED(z, y, speed, on) (ri.now = n++ / 90.0, ri.hand[0] = vr_g3v(up.x, (y), (z)), ri.hand_speed[0] = (speed), \
+                                         ri.shield_up = (on), rb = vr_gestures(&r, &ri))
+        for (int i = 0; i < 20; i++)   // raised in a fifth of a second, 2.5 m/s, seen as up halfway: no parry
+            CHECK(!(RAISED(-0.05f - 0.015f * i, 0.95f + 0.025f * i, 2.5f, i > 10) & BIT(VRB_A)));
+        for (int i = 0; i < 20; i++) CHECK(!(RAISED(up.z, up.y, 0.1f, true) & BIT(VRB_A)));
+        bool hit = false, alone = false;
+        for (int i = 0; i < 20; i++) {   // shoved ahead 40 cm: past the raised hand's reach on the way
+            RAISED(up.z - 0.02f * i, up.y, 1.8f, i < 14);
+            hit |= (rb & BIT(VRB_A)) != 0;
+            alone |= (rb & BIT(VRB_A)) && !(rb & BIT(VRB_ZL));
+        }
+        CHECK(hit && !alone);
+        for (int i = 0; i < 90; i++) RAISED(up.z, up.y, 0.1f, true);
+        CHECK(!(rb & BIT(VRB_ZL)));   // (the guard itself is the raised hand's own: vr_input.c)
+        for (int i = 0; i < 20; i++)   // lowered, fast: no parry
+            CHECK(!(RAISED(up.z + 0.015f * i, up.y - 0.025f * i, 2.5f, i < 8) & BIT(VRB_A)));
+        #undef RAISED
+    }
     VR_TEST("magnesis: a rune out, a grip held: rise and fall to the stick, push and pull to the d-pad");
     vr_gesture_state m = {0};
     m.held = VR_HELD_RUNE;

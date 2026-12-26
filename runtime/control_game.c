@@ -60,8 +60,10 @@ static void cmd_state(int argc, char **argv, ControlReply *r) {
     float hour = test_warp_hour(&held);
     if (hour >= 0) control_field_num(r, "hour", hour);  // (left out before the world exists)
     control_field_bool(r, "hour_held", held);
-    extern bool framepace_menu_ui(void), menu_is_open(void);
+    extern bool framepace_menu_ui(void), framepace_map_ui(void), framepace_camera_ui(void), menu_is_open(void);
     control_field_bool(r, "game_menu", framepace_menu_ui());  // (the pause menu, the map, the inventory: a game menu is up)
+    control_field_bool(r, "game_map", framepace_map_ui());    // (that menu is the map)
+    control_field_bool(r, "camera_rune", framepace_camera_ui());
     control_field_bool(r, "overlay_menu", menu_is_open());     // (Savage Wind's F1 menu)
 }
 

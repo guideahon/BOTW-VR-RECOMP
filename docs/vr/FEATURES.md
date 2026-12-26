@@ -13,7 +13,7 @@ En español: [FEATURES.es.md](FEATURES.es.md).
   the game window and `savagewind.log` if you can.
 - **Origin**: BVR from BetterVR, Mod this mod's own, SW Savage Wind's.
 
-Summary: 209 features; implemented 193, AI validated 185, human validated 4, failing in the headset 1.
+Summary: 210 features; implemented 194, AI validated 186, human validated 4, failing in the headset 1.
 
 ## V. Headset and picture
 
@@ -56,6 +56,7 @@ Summary: 209 features; implemented 193, AI validated 185, human validated 4, fai
 | P10 | Climbing: the eye off the wall | BVR | ✅ | ✅ | ⬜ | Climb a wall: you never see inside the rock |
 | P11 | Swimming: the eye above the water | BVR | ✅ | ✅ | ⬜ | Swim: the eye just above the surface, following Link's head |
 | P12 | The scope (Sheikah Slate) and the Camera rune on the virtual screen, with their zoom, opening where you look; the right stick aims them | BVR | ✅ | ✅ | ⬜ | Look to a side, right stick click held: the scope shows what you were looking at; the right stick aims it up and sideways; B: the world, the same way as before |
+| P17 | The Camera rune's zoom on the triggers and its picture of oneself on Y; the inventory, and the map (the Camera: its album), open from the scope and the Camera | BVR | ✅ | ✅ | ⬜ | The Camera rune up: right trigger nearer, left trigger further, Y Link himself, and Y again ahead; X the album; right stick click the inventory |
 | P13 | Shrine doors and LinkTag actors in stereo | BVR | ✅ | ✅ | ⬜ | Enter a shrine: the door opens normally |
 | P14 | Third-person camera through walls (Options > VR > Camera through walls, off by default): when the game pulls its camera in toward Link for a wall, a tree or the ground behind him, it keeps its free distance (test_vr_through_walls.py: 2.1 m pulled in by a rock, 6.8 m with it on) | Mod | ✅ | ✅ | ⬜ | Third person, back up against a wall or a cliff: the camera stays where it was instead of jumping to his back |
 | P15 | The camera riding a sand seal (the eye follows Link's head as on foot; the grip does not grab there - A would jump, as BetterVR; test_vr_gestures: unit only, a seal is never in the same place to test in the game) | BVR | 🟡 | 🟡 | ⬜ | Grab a sand seal's harness in the Gerudo Desert: the view stays in Link's head, the grips do not make him jump |
@@ -136,7 +137,7 @@ Summary: 209 features; implemented 193, AI validated 185, human validated 4, fai
 | G07 | Throw the weapon: trigger held at the shoulder, let go | BVR | ✅ | ✅ | ⬜ | Weapon out, trigger at the right shoulder, let go: thrown |
 | G08 | Whistle: both hands at the mouth + both triggers | Mod | ✅ | ✅ | ⬜ | The horse comes; at the mouth the triggers do not guard or attack |
 | G09 | BetterVR's whistle: both grips at the mouth | BVR | ✅ | ✅ | ⬜ | bettervr layout: grips at the mouth |
-| G10 | Physical parry: a quick push of the left hand while guarding | BVR | ✅ | ✅ | ⬜ | Shield up, push the left hand ahead: parry |
+| G10 | Physical parry: a quick push of the left hand while guarding, by the trigger or the raised hand (test_vr_parry.py) | BVR | ✅ | ✅ | ⬜ | Shield up, push the left hand ahead: parry |
 | G11 | Guard by raising the shield hand | BVR | ✅ | ✅ | ⬜ | Options > VR > Raise the left hand to guard; hand in front of the chest: guards |
 | G12 | A vibration at each body slot | BVR | ✅ | ✅ | ⬜ | Pass the hand over the shoulder: it vibrates |
 | G13 | The body slots' guide | BVR | ✅ | ✅ | ⬜ | Options > VR > Body slot guide: pale discs at the shoulders and hips when a hand is near (none at the mouth since 2026-11-29; the whistle still works) |

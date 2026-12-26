@@ -222,6 +222,8 @@ bool framepace_map_ui(void) {
 // The Sheikah Slate is up: the map, the runes, the album or the compendium (screen 0x2c is drawn for as long, between its
 // pages too)
 bool framepace_slate_ui(void) { return framepace_map_ui() || screen_draws(screen_at(0x2c)); }
+// (screen 4: the Camera rune, there only while it is up; the scope is not it)
+bool framepace_camera_ui(void) { return screen_draws(screen_at(4)); }
 bool framepace_quick_ui(void) { return *(uint32_t *)(uintptr_t)PAUSE_STATE == 4; }
 // A shop's panes, where they are (#599): ShopInfo_00 over a counter, ShopBtnList5_00 / ShopBtnList20_00 and ShopBG_00
 // at a merchant, ShopHorse_00 at a stable, and the list's selection box (BoxCursorTV) while one is up. The game makes

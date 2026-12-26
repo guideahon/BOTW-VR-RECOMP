@@ -1168,6 +1168,15 @@ static bool draw_glyph(Canvas *c, Box b, int code, int kind, bool pack, int *cop
     if (m.kind == G_KEEP) return false;
     if (kind == ICONS_TOUCH) {   // (the d-pad and the sticks' directions: the game's own shapes, drawn as Xbox's)
         int mode = vr_touch_prompts();
+        if (mode & 4) {   // (the Camera rune: its zoom on the triggers, and in the Quest layout Y its picture of oneself)
+            mode &= 3;
+            if (m.kind == G_DPAD) {   // (one over the other: side by side they are too small to read)
+                Box up = {b.cx, b.cy - b.s * 0.27f, b.s * 0.68f, b.w}, down = {b.cx, b.cy + b.s * 0.27f, b.s * 0.68f, b.w};
+                tab_label(c, up, "RT"), tab_label(c, down, "LT");
+                return true;
+            }
+            if ((m.kind == G_BUTTON || m.kind == G_LETTER) && m.arg == BIND_X && mode == 3) { round_label(c, b, "Y"); return true; }
+        }
         if ((m.kind == G_BUTTON || m.kind == G_LETTER) && m.arg == BIND_X && mode == 3) {
             *copy = 0xE053;   // (jump: the game's own right stick pushed up)
             return false;

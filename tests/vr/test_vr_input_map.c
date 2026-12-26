@@ -143,6 +143,25 @@ static void test_menu_buttons(void) {
     CHECK_EQ_INT(vr_pad_menu_buttons(&(vr_pad_in){.lgrip = 1, .rgrip = 1}, false), 0);
     CHECK_EQ_INT(vr_pad_menu_buttons(&(vr_pad_in){.rclick = true}, false), BIT(VRB_PLUS));
     CHECK_EQ_INT(vr_pad_menu_buttons(&(vr_pad_in){.rclick = true}, true), BIT(VRB_MINUS));
+    {   // the Camera rune: its zoom on the triggers, Y the picture of oneself, held past it they are nobody's
+        uint32_t taken = 0;
+        vr_pad_in p = {.rtrigger = 1, .y = true};
+        CHECK_EQ_INT(vr_pad_camera(&taken, false, true, &p), 0);   // (in play: the gestures')
+        CHECK(p.rtrigger == 1 && p.y);
+        CHECK_EQ_INT(vr_pad_camera(&taken, true, true, &p), BIT(VRB_UP) | BIT(VRB_X));
+        CHECK(p.rtrigger == 0 && !p.y);
+        p = (vr_pad_in){.rtrigger = 1, .y = true};
+        CHECK_EQ_INT(vr_pad_camera(&taken, false, true, &p), 0);   // (put away, still held)
+        CHECK(p.rtrigger == 0 && !p.y);
+        p = (vr_pad_in){0};
+        vr_pad_camera(&taken, false, true, &p);
+        p = (vr_pad_in){.rtrigger = 1, .y = true};
+        vr_pad_camera(&taken, false, true, &p);
+        CHECK(p.rtrigger == 1 && p.y);
+        p = (vr_pad_in){.ltrigger = 1, .y = true};
+        CHECK_EQ_INT(vr_pad_camera(&taken, true, false, &p), BIT(VRB_DOWN));   // (not the Quest layout: B is X there)
+        CHECK(p.y);
+    }
     CHECK_EQ_INT(vr_pad_menu_buttons(&(vr_pad_in){.menu = true}, true), BIT(VRB_PLUS));
 }
 
