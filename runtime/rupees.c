@@ -183,6 +183,8 @@ static void cmd_rupees(int argc, char **argv, ControlReply *r) {
         if (g_settings.infinite_rupees) control_text(r, "Infinite rupees is on: it tops the wallet up to %d again", RUPEE_MAX);
         return;
     }
+    bool filled = true;
+    update_wallet(-1, false, &filled);   // (read now, nothing set: the thread reads it only while it sets it)
     int32_t seen = __atomic_load_n(&last_seen, __ATOMIC_RELAXED);
     control_field_bool(r, "lock", g_settings.infinite_rupees);
     if (seen >= 0) control_field_int(r, "rupees", seen);

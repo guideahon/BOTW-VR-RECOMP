@@ -18,6 +18,8 @@ engineering: [re-notes.md](re-notes.md); the state of every feature: [FEATURES.m
 - **Render scale over 100% in Multiview** is averaged over each pixel's area in both eyes, as flat and Stereo: it was one
   bilinear tap, and far detail flickered. The finest detail's flicker over a fifth of a pixel: 8-10 to 6-7 grey levels at 125% and 150%;
   0.12 ms a frame more on this machine (159 to 156 fps at 150%). Live: `opt scene_area_down 0|1`. Case `supersample`.
+- **Buying checked (I07)**: case `shop` buys fire arrows twice at Kakariko's counter with A: on the virtual screen, 20 rupees paid
+  each time, the world back the same way. No fault found. The `rupees` command now reads the wallet when asked.
 - fake_xr's captures read the picture from memory the CPU caches: a shot took 4.5 s, now 0.3.
 
 ## 2026-12-25 (Savage Wind b418bd1; a flurry rush by swinging; fog, occlusion, debanding and outlines in Multiview; five tests that failed by chance)

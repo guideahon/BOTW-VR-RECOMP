@@ -187,6 +187,9 @@ CASES = [
     ('cook', True, 'cooking at a stable\'s pot: apples held from the inventory, A at the pot, seen in first person to the '
      'dish\'s card and the world after it (I07; no bug yet, 2026-12-26)', [PY, 'tools/vr/test_vr_cook.py', '--exe', '{exe}',
                                                                          '--save', '{save}', '--out', '{out}']),
+    ('shop', True, 'buying in a shop: fire arrows on Kakariko\'s counter, twice, on the virtual screen, the rupees paid and the '
+     'world back (I07; no bug yet, 2026-12-26)', [PY, 'tools/vr/test_vr_shop.py', '--exe', '{exe}', '--save', '{save}',
+                                                 '--out', '{out}']),
     ('scope-look', True, 'the scope opens where the player looks (it opened the way the game\'s camera points), and the right '
      'stick aims it: up jumped, which put it away, and sideways was snap turning\'s (2026-12-26)',
      [PY, 'tools/vr/test_vr_scope_look.py', '--exe', '{exe}', '--save', '{save}', '--out', '{out}']),

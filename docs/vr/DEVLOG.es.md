@@ -21,6 +21,9 @@ probar con el visor puesto, en [CHECKLIST.es.md](CHECKLIST.es.md); el estado de 
   Stereo; era una sola muestra bilineal y el detalle lejano parpadeaba. El parpadeo del detalle más fino al moverse un quinto
   de píxel baja de 8-10 a 6-7 niveles de gris con 125% y 150%; cuesta 0,12 ms por cuadro en esta máquina (de 159 a 156 fps con
   150%). En vivo: `opt scene_area_down 0|1`. Caso `supersample`.
+- **Comprar, comprobado (I07)**: el caso `shop` compra dos veces flechas de fuego en el mostrador de Kakariko con A: en la
+  pantalla virtual, 20 rupias menos cada vez, y el mundo de vuelta hacia el mismo lado. Sin fallas. El comando `rupees`
+  ahora lee la billetera al preguntarle.
 - Las capturas de fake_xr leen la imagen desde memoria con caché del CPU: una toma tardaba 4,5 s y ahora 0,3.
 
 ## 2026-12-25 (Savage Wind b418bd1; ráfaga con el gesto; niebla, oclusión, debanding y contornos en Multiview; cinco pruebas que fallaban por azar)
