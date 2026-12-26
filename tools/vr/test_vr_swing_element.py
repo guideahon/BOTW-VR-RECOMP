@@ -6,13 +6,16 @@ shoulder, checks:
     and taking the blade up again slowly nothing;
   - the grass the Flameblade cut is burnt (black blades that were not in the picture before; done before the game's
     attack, which burns it too).
+With a magic rod (--items Weapon_Sword_060 Weapon_Sword_048 ...) the same charge checks for its spell, the head turned 40
+degrees aside, and the spell leaves where the player looks (within 3 degrees; it left where Link faces).
 Pictures <out>/<item>_before.png and _after.png.
 
   python tools/vr/test_vr_swing_element.py --save <scratch save> [--exe build/native-vr/savagewind]
                   [--out build/vr/swing_element] [--items Weapon_Sword_033 ...] [--off]
---off: SAVAGEWIND_VR_SWING_ELEMENT=0, the control (must fail).
+--off: SAVAGEWIND_VR_SWING_ELEMENT=0 and SAVAGEWIND_VR_SWING_ROD=0, the control (must fail).
 """
 import argparse
+import math
 import os
 import struct
 import subprocess
@@ -28,6 +31,7 @@ from PIL import Image  # noqa: E402
 HERE = os.path.dirname(os.path.abspath(__file__))
 GRIP = '/user/hand/right/input/squeeze/value'
 REST = 'hand right 0.25 1.3 -0.4 0 0 0'
+RODS = ['Weapon_Sword_%03d' % n for n in (48, 49, 50, 60, 61, 62)]
 UP, LOW = (0.4, 1.3, -0.4, 0, 0), (-0.2, 0.6, -0.6, 0, -110)   # (a cut's ends: x y z yaw pitch)
 
 
@@ -49,9 +53,10 @@ def blade(a, item, out):
             os.unlink(p)
     env = {'FAKE_XR_LIVE': live, 'FAKE_XR_CAPTURE_EVERY': '0', 'SAVAGEWIND_TEST_TIME': '12', 'SAVAGEWIND_VR_ROOMSCALE': '0'}
     if a.off:
-        env['SAVAGEWIND_VR_SWING_ELEMENT'] = '0'
+        env['SAVAGEWIND_VR_SWING_ELEMENT'] = env['SAVAGEWIND_VR_SWING_ROD'] = '0'
     game, proc, log = re_run.boot(save, run, env, ['0 head 0 1.7 0 0 0 0'])
     seq, ok = [0], True
+    rod, look = item in RODS, [0, -30]   # (the head's yaw and pitch)
 
     def check(c, what):
         nonlocal ok
@@ -61,7 +66,7 @@ def blade(a, item, out):
     def send(*lines):
         seq[0] += 1
         with open(live + '.tmp', 'w') as f:
-            f.write('seq {}\n{}\n'.format(seq[0], '\n'.join(('head 0 1.7 0 0 -30 0', 'hand left -0.25 1.0 -0.1 0 0 0') + lines)))
+            f.write('seq {}\n{}\n'.format(seq[0], '\n'.join(('head 0 1.7 0 %d %d 0' % tuple(look), 'hand left -0.25 1.0 -0.1 0 0 0') + lines)))
         os.replace(live + '.tmp', live)
 
     def mem(at, n):
@@ -97,6 +102,11 @@ def blade(a, item, out):
         if not charge_at:
             return False
 
+        if rod:
+            look[:] = 40, -10
+            send(REST)
+            time.sleep(0.5)
+
         def charge():
             return struct.unpack('<f', mem(charge_at + 0x14, 4))[0]
 
@@ -121,6 +131,12 @@ def blade(a, item, out):
             spent.append((back, watch(0.7)))
         spent.append((glide(LOW), 0))
         shot('after')
+        if rod:
+            v = game.cmd('vr', ok=False)
+            x, y, z = (v['rod_way_' + n] for n in 'xyz')
+            yaw, pitch = math.degrees(math.atan2(x, z)), math.degrees(math.atan2(y, math.hypot(x, z)))
+            check(v['rod_aimed'] >= 2 and abs(yaw - look[0]) < 3 and abs(pitch - look[1]) < 3,
+                  '%d spells turned to the view: %.1f / %.1f deg, the head at %d / %d' % (v['rod_aimed'], yaw, pitch, *look))
         full = charge()
         game.cmd('press', 'y')
         cost = watch(1.5)

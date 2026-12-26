@@ -9,7 +9,7 @@ día: [DEVLOG.es.md](DEVLOG.es.md). Los upstreams y lo pendiente de ellos: [UPST
 
 **Números:** 209 features; 193 implementadas, 185 validadas por los tests automáticos (fake_xr, el simulador de
 manos), 4 validadas en el visor, 1 fallando en el visor (O18, Multiview). La suite de regresión
-(`tools/vr/regress.py`, [TESTING.es.md](TESTING.es.md)) tiene 73 casos (27 para 2026.12.10.2); la suite entera 69 de 69 (2026-12-26, antes de los cuatro más nuevos, que pasan por separado).
+(`tools/vr/regress.py`, [TESTING.es.md](TESTING.es.md)) tiene 74 casos (27 para 2026.12.10.2); la suite entera 69 de 69 (2026-12-26, antes de los cinco más nuevos, que pasan por separado).
 
 ## Dónde está el código
 
@@ -111,7 +111,6 @@ también en [BETTERVR-GAP.es.md](BETTERVR-GAP.es.md).
 
 | ID | Qué | Cómo |
 |---|---|---|
-| - | Una vara mágica lanza su hechizo al agitarla (visto el 2026-12-26: el gesto solo golpea; el botón de ataque lo lanza) | el juego lo lanza desde el ataque de Link: el gesto con una vara podría apretarlo (`SAVAGEWIND_VR_SWING_ATTACK` lo hace con toda arma, apagado de fábrica) |
 | - | ~~Actualización instalada en el lugar, como hace Savage Wind~~: **hecha el 2026-12-10; el secreto cargado el 2026-12-10.** Clave propia de BOTW VR (la mitad pública en `runtime/vr/botwvr_update_key.h`, la privada la guarda el mantenedor), `vr-release.yml` firma cada AppImage cuando está el secreto `BOTWVR_UPDATE_KEY` (y comprueba que sea la clave del build); un release con el `.sig` se instala en el lugar, uno sin él abre su página | un release y una actualización desde él en un AppImage real. Windows: SW Update en el zip de VR con la misma clave (no hecho) |
 | H10 | Marcadores de enemigos a la profundidad del enemigo, no en el panel del HUD | proyectar cada marcador por ojo desde su posición en el mundo (hoy: donde la línea de los ojos cruza el panel, como BetterVR). Nota (2026-12-10): los marcadores se dibujan en la capa plana del HUD, así que uno a profundidad tiene que salir de ella (una capa o quad propio por marcador): más bien mediano |
 
@@ -125,7 +124,7 @@ también en [BETTERVR-GAP.es.md](BETTERVR-GAP.es.md).
 | O17 | ~~Estéreo sincrónico~~ | ya no hace falta: Multiview, el modo por defecto, es un cuadro del juego por par |
 | V15 | Profundidad para reproyección (encendida por defecto) | la profundidad de cada ojo ya va en Estéreo y Multiview (`test_vr_depth.py`, 2026-12-12); encenderla por defecto necesita un runtime que no pierda la GPU (Virtual Desktop la perdía): probar en el visor con SteamVR o Meta Link |
 | O07 | ~~Renderizado foveado~~: **hecho 2026-12-12** (Opciones > VR, apagado por defecto) | falta: el veredicto en un visor limitado por GPU (Steam Frame: Turnip tiene la tasa por adjunto en Adreno 7xx), si Medio debería venir encendido ahí |
-| - | Pruebas automáticas para las filas sin control de IA: A10 (una antorcha, sogas; las espadas elementales son `swing-element`), S01 (DLC), S13 (amiibo), S16 (Discord). Hechas desde entonces: B07, R05, I01-I03, I05, H09 y las charlas de I07 (`talk`, 2026-12-18), E05 (`events`, 2026-12-18) | escenarios de fake_xr como los casos de regresión: cocinar en una olla, comprar en una tienda, prender pasto con una antorcha |
+| - | Pruebas automáticas para las filas sin control de IA: A10 (una antorcha, sogas; las espadas elementales son `swing-element`, las varas mágicas `swing-rod`), S01 (DLC), S13 (amiibo), S16 (Discord). Hechas desde entonces: B07, R05, I01-I03, I05, H09 y las charlas de I07 (`talk`, 2026-12-18), E05 (`events`, 2026-12-18) | escenarios de fake_xr como los casos de regresión: cocinar en una olla, comprar en una tienda, prender pasto con una antorcha |
 
 ### Grande (código del juego por encontrar: ingeniería inversa)
 

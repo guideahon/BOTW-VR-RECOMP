@@ -5,14 +5,21 @@
 What was done, how it was tested and what is left, newest first. Settings and tests: [../VR.md](../VR.md); reverse
 engineering: [re-notes.md](re-notes.md); the state of every feature: [FEATURES.md](FEATURES.md).
 
-## 2026-12-26 (elemental blades burn, freeze and shock when swung; the scope and the Camera rune open where you look and are aimed; render scale over 100% in Multiview; captures 15 times faster)
+## 2026-12-26 (elemental blades and magic rods do their magic when swung; the scope and the Camera rune open where you look and are aimed; render scale over 100% in Multiview; captures 15 times faster)
 
 - **The Flameblade, Frostblade and Thunderblade only cut when swung by hand**: their element came out, and their charge
   was spent, in the attack button's attacks alone. The weapon's AI looks for an attack before its attack step, where a swing
   is armed, and the game clears it at the end of every frame. A swing is now shown to the AI there, once each, from a real
   slash on (6 rad/s): 1000 of the charge's 4000 a slash, as the game's attack, nothing for the way back to guard. New
   site `weapon_mode_reset` (the game code is generated again). `SAVAGEWIND_VR_SWING_ELEMENT=0`: as before. Case `swing-element`: the grass
-  burnt, the charge of the blades against the game's attack. Magic rods still cast with the button only. Not seen in a headset.
+  burnt, the charge of the blades against the game's attack. Not seen in a headset.
+- **Magic rods cast when they are swung, and where you look.** Only the attack button cast, with Link's own attack played over
+  the player's arm, and the spell left where Link faces: off to a side with the head turned. A slash now shows the rod's AI
+  an attack at the end of the frame, as with the blades but in the mode it casts on, so the spell leaves with no attack of
+  Link's; one a slash, 100 of the 400 of charge as the button's, none for the way back. The spell, from the button too, is
+  turned to the view, up and down as well (new site `magic_aim`: the game code is generated again).
+  `SAVAGEWIND_VR_SWING_ROD=0`: a swing only hits. Case `swing-rod` (Fire Rod and Meteor Rod, the head 40 degrees aside);
+  the other four rods pass too, run once. Not seen in a headset.
 - **The right stick could not aim the scope or the Camera rune.** Pushed up it was the jump (X), which put the scope away;
   sideways it was snap turning's. While either is up on the virtual screen the stick is its aim, and neither a jump nor a
   step of turning comes after it until the stick has come back.

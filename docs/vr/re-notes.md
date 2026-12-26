@@ -152,7 +152,11 @@ swing analysis says an attack is going. On 1.9.0:
   back to -1. So the mode a swing sets in the attack step is never there for the AI to see.
 - The site: main+0x7ab340 (`str w8, [x0, #0xc20]`) -> `rt_weapon_mode_reset` -> `vr_weapon_swing_element`: once a swing, from
   power 0.6 on, mode 2 and + 0xc4c are left for the AI; the next attack step takes + 0xc4c away again (no second hit).
-- A magic rod's spell is not this: it comes with Link's attack.
+- A magic rod's node (main+0x6416a8, its tests main+0x6427b0 and main+0x6428cc) casts when it finds + 0xc4c with the mode at 0
+  and the sensor in use (+ 0xd09) off; at 2 it only spends. `vr_weapon_swing_element` leaves that for one frame.
+- Its spell's matrix (main+0x641b08: ahead of the wielder) and velocity (main+0x64212c: the matrix's z by the speed, + an
+  offset, m a frame) are both made at main+0x642278 -> `rt_magic_aim` -> `vr_magic_aim`: turned from Link's facing to the view.
+  Wizzrobes' rods come by there too; + 0xaf8 is 9 in a thrown one.
 
 ## The held weapon's hits at the hand (2026-11-11): done
 

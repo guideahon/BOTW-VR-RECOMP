@@ -655,6 +655,9 @@ SITES = [
     # a weapon's attack mode going back to none at the end of its frame (tools/patches.py _weapon_mode_reset; the VR
     # mode shows a swing of an elemental weapon to its AI there, so it lets its element out)
     Site('weapon_mode_reset', 'code', '12800008 393d601f aa0003f3 b90af808 b90c2008', 4),
+    # a magic rod's spell: its velocity just made from its matrix's z, the speed and an offset (tools/patches.py
+    # _magic_aim; the VR mode turns it to where the player looks)
+    Site('magic_aim', 'code', 'bd000661 bd400901 1e212800 52800020 bd000a60', 3),
     Site('weapon_bind', 'code', 'f9427288 b4000c28 f9400288 aa1403e0 f9424508', 0),
     # an actor told to skip its job pushes for a while: a virtual method of every actor sets the count at +0x684 to
     # two game frames (tools/patches.py _job_push_skip; the VR mode doubles it in stereo, as BetterVR does)
@@ -985,6 +988,7 @@ OPTIONAL_GROUPS = [
     ('weapon_bind',),
     ('job_push_skip',),  # (VR: actors' job skips as long in stereo as flat; without it LinkTag / EventTag may miss updates)
     ('weapon_attack',),  # (VR: the held weapon hits whenever it is swung; without it, in the game's attacks only)  # (VR: the held weapon's hits follow the hand; without it they follow the animation)  # (VR: the bow aimed by hand; without it arrows follow the head)
+    ('magic_aim',),  # (VR: a magic rod's spell goes where the player looks; without it, where Link faces)
     ('weapon_mode_reset',),  # (VR: a swung elemental blade lets its element out; without it, in the game's attacks only)
     ('cook_great_success',),  # (the cooking assist: a version without the check goes without it)
     ('blss_step_ray',),  # (Bow Lift Smuggle Slide: a version whose ray has no group never lost it)
@@ -1205,6 +1209,7 @@ KNOWN = {
         'job_push_skip': 0x7001531ffc,
         'weapon_attack': 0x70007b1690,
         'weapon_mode_reset': 0x70007ab340,
+        'magic_aim': 0x7000642278,
         'yaz0_stream': 0x700131d674,
         'yaz0_stream_ret': 0x700131d7e8,
         'opt_create_rows': 0x7000e2f0a8,

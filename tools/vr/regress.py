@@ -193,6 +193,10 @@ CASES = [
     ('swing-element', True, 'an elemental blade swung by hand burns, freezes or shocks and spends its charge as the game\'s '
      'attack does (its element never came out: only the attack button\'s did, 2026-12-26)',
      [PY, 'tools/vr/test_vr_swing_element.py', '--exe', '{exe}', '--save', '{save}', '--out', '{out}']),
+    ('swing-rod', True, 'a magic rod casts when it is swung, where the player looks (only the attack button cast, and where '
+     'Link faces: off to a side with the head turned, 2026-12-26)',
+     [PY, 'tools/vr/test_vr_swing_element.py', '--exe', '{exe}', '--save', '{save}', '--out', '{out}', '--items',
+      'Weapon_Sword_060', 'Weapon_Sword_048']),
     ('scope-look', True, 'the scope opens where the player looks (it opened the way the game\'s camera points), and the right '
      'stick aims it: up jumped, which put it away, and sideways was snap turning\'s (2026-12-26)',
      [PY, 'tools/vr/test_vr_scope_look.py', '--exe', '{exe}', '--save', '{save}', '--out', '{out}']),

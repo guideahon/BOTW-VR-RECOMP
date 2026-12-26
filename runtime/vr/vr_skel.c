@@ -184,6 +184,7 @@ static struct {
         uint64_t model;
         uint64_t actor;      // its actor, as its bind made its matrix (vr_weapon_bind)
         bool two_handed;     // a large sword or a spear (can be held with both hands)
+        bool rod;            // a magic rod (magic_rod)
     } hand[2];
     uint64_t seen[5];        // the frame a weapon model of each VR_SKEL_* kind was last seen on him (hands or back)
     vr_vec3 head_w;          // his head bone, as animated (world), and the frame it was
@@ -321,6 +322,14 @@ static int weapon_kind(const char *n) {
     if (strstr(n, "_Shield_")) return VR_SKEL_SHIELD;
     if (strstr(n, "_Sword_") || strstr(n, "_Lsword_") || strstr(n, "_Spear_") || strstr(n, "_Weapon_")) return VR_SKEL_MELEE;
     return VR_SKEL_OTHER;
+}
+
+// the six magic rods: Meteor, Blizzard, Thunderstorm, Fire, Ice, Lightning
+static bool magic_rod(const char *n) {
+    static const char *const rods[] = {"_Sword_048", "_Sword_049", "_Sword_050", "_Sword_060", "_Sword_061", "_Sword_062"};
+    for (int i = 0; i < 6; i++)
+        if (strstr(n, rods[i])) return true;
+    return false;
 }
 
 bool vr_first_person_now(void);                            // vr_camera.c
@@ -1104,6 +1113,7 @@ static void skel_calc(uint64_t model) {
                     LOG("[vr] %s hand holds %s (%d)\n", side ? "right" : "left", n, kind);
                 k.hand[side].held = kind, k.hand[side].model = model;
                 k.hand[side].two_handed = kind == VR_SKEL_MELEE && (strstr(n, "_Lsword_") || strstr(n, "_Spear_"));
+                k.hand[side].rod = kind == VR_SKEL_MELEE && magic_rod(n);
             }
             k.hand[side].held_frame = k.frames;
             if (moved && vr_two_hand_latched() && getenv("SAVAGEWIND_VR_TRACE_TWO_HANDS") && k.frames % 30 == 0) {
@@ -1419,11 +1429,15 @@ void vr_weapon_bind(uint64_t actor) {
 // a full swing) and the shield break power 2 (trees are cut); after it, off. SAVAGEWIND_VR_SWING_HITS=0: the game's
 // attacks only.
 bool vr_swing(float *power, uint32_t *id);   // vr_input.c
+bool vr_view_dir(float d[3]);                // vr_camera.c
+bool vr_skel_facing(float *yaw);
+uint64_t vr_held_melee(void);
 static struct {
     uint64_t armed, actor, sensor_steps;
     uint32_t id;
     bool on;
     uint32_t element_id;   // the swing whose element is out (an elemental weapon) ...
+    bool rod;              // ... a magic rod's: its spell
     int element;           // ... 1 found by the attack step, 2 shown to the weapon's AI at the end of that frame, 0 none
 } sw;
 uint64_t vr_swing_hits(void) { return sw.armed; }
@@ -1444,11 +1458,60 @@ static bool swing_element(void) {
     return en;
 }
 
-bool vr_weapon_swing_element(uint64_t weapon) {
-    if (sw.element != 1 || sw.actor != weapon) return false;
+// A magic rod's AI (main+0x6428cc) casts instead when it finds mode 0 and + 0xc4c with the sensor (+ 0xd09) off: the
+// swing's hit is taken back for that frame, and the spell leaves with no attack of Link's played over the player's arm.
+// SAVAGEWIND_VR_SWING_ROD=0: a rod only hits when swung, the attack button casts.
+static struct {
+    uint32_t swings, aimed;
+    float way[3];
+} rods;
+uint32_t vr_rod_swings(void) { return rods.swings; }   // swings shown to a rod's AI
+uint32_t vr_rod_aimed(float way[3]) { memcpy(way, rods.way, sizeof rods.way); return rods.aimed; }   // spells turned
+
+static bool swing_rod(void) {
+    static int en = -1;
+    if (en < 0) { const char *e = getenv("SAVAGEWIND_VR_SWING_ROD"); en = !(e && *e == '0'); }
+    return en;
+}
+
+// (the attack mode to leave for the weapon's AI at the end of its frame, -1 none)
+int vr_weapon_swing_element(uint64_t weapon) {
+    if (sw.element != 1 || sw.actor != weapon) return -1;
     sw.element = 2;
     *(uint8_t *)(uintptr_t)(weapon + 0xc4c) = 1;
-    return true;
+    if (!sw.rod) return 2;
+    *(uint8_t *)(uintptr_t)(weapon + 0xd09) = 0;
+    rods.swings++;
+    return 0;
+}
+
+// A magic rod's spell about to leave (rt_magic_aim): made ahead of Link and sent where he faces, which in first person is
+// not where the player looks (his body is turned to the view only as drawn). Both are turned to the view: the place
+// about him, the way with the view's rise too; a rod's three spells keep their spread. Link's own rod only, in his hand
+// (+ 0xaf8 9: thrown).
+void vr_magic_aim(uint64_t weapon, float *m, float *vel) {
+    double lp[3];
+    float face, d[3];
+    if (!vr_first_person_now() || !GUEST_OK(weapon) || vr_held_melee() != weapon ||
+        *(const uint32_t *)(uintptr_t)(weapon + 0xaf8) == 9 || !control_cell_get(&control_cell_player_pos, lp) ||
+        !vr_skel_facing(&face) || !vr_view_dir(d))
+        return;
+    float flat = sqrtf(d[0] * d[0] + d[2] * d[2]);
+    if (flat < 0.05f) return;   // (straight up or down: the game's)
+    float yaw = atan2f(d[0], d[2]) - face;
+    vr_quat turn = {0, sinf(yaw / 2), 0, cosf(yaw / 2)};
+    vr_quat rise = vr_quat_between(vr_v3(d[0] / flat, 0, d[2] / flat), vr_v3(d[0], d[1], d[2]));
+    vr_quat q = vr_quat_mul(rise, turn);
+    vr_vec3 at = vr_quat_rotate(turn, vr_v3(m[3] - (float)lp[0], m[7] - (float)lp[1], m[11] - (float)lp[2]));
+    m[3] = (float)lp[0] + at.x, m[7] = (float)lp[1] + at.y, m[11] = (float)lp[2] + at.z;
+    for (int i = 0; i < 3; i++) {
+        vr_vec3 a = vr_quat_rotate(q, vr_v3(m[i], m[4 + i], m[8 + i]));
+        m[i] = a.x, m[4 + i] = a.y, m[8 + i] = a.z;
+    }
+    vr_vec3 v = vr_quat_rotate(q, vr_v3(vel[0], vel[1], vel[2]));
+    vel[0] = v.x, vel[1] = v.y, vel[2] = v.z;
+    memcpy(rods.way, vel, sizeof rods.way);
+    rods.aimed++;
 }
 
 void vr_weapon_attack(uint64_t weapon) {
@@ -1488,8 +1551,9 @@ void vr_weapon_attack(uint64_t weapon) {
             if (!said) LOG("[vr] the weapon's attack sensor turned on by a swing (power %.2f, x%.2f)\n", power, mult), said = true;
         }
         sw.on = true, sw.actor = weapon;
-        if (sw.element_id != id && power >= SWING_ELEMENT_POWER && swing_element() && GUEST_OK(*(uint64_t *)(w + 0xd38)))
-            sw.element = 1, sw.element_id = id;
+        if (sw.element_id != id && power >= SWING_ELEMENT_POWER && GUEST_OK(*(uint64_t *)(w + 0xd38)) &&
+            (k.hand[side].rod ? swing_rod() : swing_element()))
+            sw.element = 1, sw.element_id = id, sw.rod = k.hand[side].rod;
     } else if (sw.on && sw.actor == weapon) {
         *(int32_t *)(w + 0xc20) = 1;          // mode: off
         w[0xc4c] = 1, w[0xc48] = 0;

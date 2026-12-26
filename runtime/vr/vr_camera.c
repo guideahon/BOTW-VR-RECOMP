@@ -1289,6 +1289,20 @@ bool vr_view_heading(float *yaw) {
     return ok;
 }
 
+// ... and with its rise (a unit vector)
+bool vr_view_dir(float d[3]) {
+    pthread_mutex_lock(&lock);
+    bool ok = c.out_ok && c.fp_now;
+    float l = 0;
+    if (ok) {
+        for (int i = 0; i < 3; i++) d[i] = c.view_out[3 + i] - c.view_out[i], l += d[i] * d[i];
+        ok = l > 1e-8f;
+        if (ok) for (int i = 0; i < 3; i++) d[i] /= sqrtf(l);
+    }
+    pthread_mutex_unlock(&lock);
+    return ok;
+}
+
 // The scope (or the Camera rune) is up on the virtual screen: an aiming camera runs and the world is not in the eyes.
 // The right stick is its aim then (vr_input.c)
 bool vr_scope_up(void) {

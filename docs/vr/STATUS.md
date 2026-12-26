@@ -9,7 +9,7 @@ was done day by day: [DEVLOG.md](DEVLOG.md). The upstreams and what is pending f
 
 **Numbers:** 209 features; 193 implemented, 185 validated by the automated tests (fake_xr, the hand simulator), 4
 validated in the headset, 1 failing in the headset (O18, Multiview). The regression suite
-(`tools/vr/regress.py`, [TESTING.md](TESTING.md)) has 73 cases (27 for 2026.12.10.2); the whole suite 69 of 69 (2026-12-26, before the four newest, which pass on their own).
+(`tools/vr/regress.py`, [TESTING.md](TESTING.md)) has 74 cases (27 for 2026.12.10.2); the whole suite 69 of 69 (2026-12-26, before the five newest, which pass on their own).
 
 ## Where the code is
 
@@ -107,7 +107,6 @@ What is not built yet, by size. A row with an ID is in [FEATURES.md](FEATURES.md
 
 | ID | What | How |
 |---|---|---|
-| - | A magic rod casts when it is swung (found 2026-12-26: a swing only hits with it; the attack button casts) | the game casts from Link's attack: a swing of a rod could press it (`SAVAGEWIND_VR_SWING_ATTACK` does for every weapon, off by default) |
 | - | ~~Update installed in place, as Savage Wind does~~: **built 2026-12-10; the secret set 2026-12-10.** BOTW VR's own key (public half in `runtime/vr/botwvr_update_key.h`, private one kept by the maintainer), `vr-release.yml` signs each AppImage when the `BOTWVR_UPDATE_KEY` secret is set (and checks it is the built-in key); a release with the `.sig` is installed in place, one without opens its page | a release and an update from it in a real AppImage. Windows: SW Update in the VR zip with the same key (not done) |
 | H10 | Markers over enemies at the enemy's depth, not on the HUD panel | project each marker per eye from its world position (today: placed where the eyes' line crosses the panel, as BetterVR). Note (2026-12-10): the markers are drawn into the HUD's flat layer, so a marker at depth has to leave it (a layer or quad of its own per marker): closer to medium |
 
@@ -121,7 +120,7 @@ What is not built yet, by size. A row with an ID is in [FEATURES.md](FEATURES.md
 | O17 | ~~Synchronous stereo~~ | not needed: Multiview, the default, is one game frame a pair |
 | V15 | Depth for reprojection (on by default) | each eye's depth now in Stereo and Multiview (`test_vr_depth.py`, 2026-12-12); on by default needs a runtime that keeps the GPU (Virtual Desktop lost it): a headset test with SteamVR or Meta Link |
 | O07 | ~~Foveated rendering~~: **done 2026-12-12** (Options > VR, off by default) | left: a GPU-bound headset's verdict (Steam Frame: Turnip has the attachment rate on Adreno 7xx), whether Medium should be on by default there |
-| - | Automated checks for the rows with no AI check yet: A10 (a torch, ropes; the elemental blades are `swing-element`), S01 (DLC), S13 (amiibo), S16 (Discord). Done since: B07, R05, I01-I03, I05, H09 and I07's talks (`talk`, 2026-12-18), E05 (`events`, 2026-12-18) | fake_xr scenarios like the regression cases: cook at a pot, buy at a shop, light grass with a torch |
+| - | Automated checks for the rows with no AI check yet: A10 (a torch, ropes; the elemental blades are `swing-element`, the magic rods `swing-rod`), S01 (DLC), S13 (amiibo), S16 (Discord). Done since: B07, R05, I01-I03, I05, H09 and I07's talks (`talk`, 2026-12-18), E05 (`events`, 2026-12-18) | fake_xr scenarios like the regression cases: cook at a pot, buy at a shop, light grass with a torch |
 
 ### Large (game code to find: reverse engineering)
 
