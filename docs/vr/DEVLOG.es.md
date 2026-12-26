@@ -9,6 +9,21 @@ probar con el visor puesto, en [CHECKLIST.es.md](CHECKLIST.es.md); el estado de 
 
 ## 2026-12-26 (las espadas elementales y las varas mágicas hacen su magia con el gesto; la mira y la runa Cámara se abren hacia donde mirás y se apuntan; escala de render sobre 100% en Multiview; capturas 15 veces más rápidas)
 
+- **Los menús rápidos se abren sobre el mundo en 3D**, como BetterVR 1.0.3 (implementación propia). El juego no dibuja la
+  escena con uno abierto, solo una copia plana y borrosa de la ventana, que hasta ahora iba a la pantalla virtual. Los ojos
+  conservan sus últimas imágenes del mundo, nítidas, con profundidad y quietas en su lugar al girar la cabeza, y el menú solo
+  flota adelante, donde se abrió. El mundo es una imagen fija: girando mucho se ve su borde. En Multiview y en Estéreo.
+  `SAVAGEWIND_VR_QUICK_3D=0`: como antes. Casos `quickmenu-world` y `quickmenu-world-stereo`. Sin ver en un visor.
+- **Al abrir un menú aparecía por un cuadro la ventana entre barras, con HUD y todo, en los ojos**: un cuadro de juego dibujado
+  cuando el juego ya había salido no tenía imagen de los ojos y usaba la de la ventana. Ahora no se muestra.
+- **Las flechas que quedan, junto a la mano del arco** (el contador 3D de BetterVR 1.0.3, propio), en el color del tipo, en rojo
+  sin ninguna, con el arco en la mano en primera persona. Se leen del inventario; el mismo número que el HUD del juego.
+  `SAVAGEWIND_VR_ARROW_COUNT=0`: no se muestra. Caso `arrow-count`. Sin ver en un visor.
+- **La lista de capas del visor tenía lugar para seis**: la guía de los lugares del cuerpo siempre visible, con la viñeta y el
+  HUD, se pasaba y escribía sobre otra memoria. Ahora entran todas.
+- Pruebas: tres que pedían Multiview (`parry`, `scope-look`, `camera-rune`) corrían en Mono, porque ganaba el valor por defecto
+  del lanzador; ahora gana el modo pedido. `scope-look` y `supersample` fallaron una vez cada una por la propia prueba (una lectura
+  vacía; medir con la luz todavía subiendo). `ladder-real` falló una vez y no volvió a fallar; la causa no se conoce.
 - **Las espadas de fuego, hielo y rayo solo cortaban al agitarlas con la mano**: el elemento salía, y la carga se gastaba,
   solo con los ataques del botón. La IA del arma busca un ataque antes de su paso de ataque, que es donde se arma el gesto, y
   el juego lo borra al final de cada cuadro. Ahora el gesto se le muestra a la IA ahí, una vez por golpe y desde un tajo de

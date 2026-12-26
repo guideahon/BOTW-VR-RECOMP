@@ -27,6 +27,8 @@ def boot(save, out, env=None, script=None, runtime_json=None):
                                menu_rounds=0)
     os.makedirs(out, exist_ok=True)
     e = {'SAVAGEWIND_VR_STEREO': '0'}
+    if 'SAVAGEWIND_VR_RENDER' in (env or {}):
+        e.clear()   # (the mode asked for: STEREO=0, Mono, won over it, and three "Multiview" tests ran in Mono, 2026-12-26)
     e.update(env or {})
     game, proc, log = T.launch(targs, out, script or ['0 head 0 1.7 0 0 0 0'], frame_rate=0, extra_env=e)
     try:

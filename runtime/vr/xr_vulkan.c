@@ -87,7 +87,7 @@ static XrResult xr_queue_locked_end_session(XrSession s) {
 
 #define MAX_IMAGES 8
 enum {
-    SC_LEFT, SC_RIGHT, SC_SCREEN, SC_HUD, SC_VIGNETTE, SC_MARKER, SC_PERF, SC_LEFT2, SC_RIGHT2,
+    SC_LEFT, SC_RIGHT, SC_SCREEN, SC_HUD, SC_VIGNETTE, SC_MARKER, SC_PERF, SC_LEFT2, SC_RIGHT2, SC_ARROWS,
     SC_DEPTH_LEFT, SC_DEPTH_RIGHT, SC_COUNT
 };
 // (each eye has two swapchains: its picture comes in two formats, the scene's apart from the HUD and the window's;
@@ -130,6 +130,9 @@ static struct {
     float screen_w, screen_dist;  // the virtual screen: its width and distance (m)
     bool hud_on;                  // phase 4: the HUD apart from the scene, in front of the eyes (SAVAGEWIND_VR_HUD)
     float hud_w, hud_dist;        // ... its width and distance (m)
+    vr_view kept;                 // what the eyes' last pictures are of (a quick menu shows them on, quick_shown)
+    bool kept_ok;                 // ... of play, nothing else shown since
+    uint64_t quick_frames;        // headset frames with a quick menu over them
     bool hud_ready;               // the HUD's swapchain has an image released
     uint64_t frames, rendered, world_frames, presents;
     XrTime last_display;          // the last frame's predicted display time and the display's period
@@ -153,6 +156,7 @@ static struct {
     bool hud;                // ... and the HUD in front of them
     bool perf;               // ... and the performance overlay
     float perf_aspect;
+    bool quick, quick_hud;   // a quick menu over the eyes' last pictures; its own picture made since it opened
     int depth_eye;
     VkExtent2D depth_extent;
     float depth_near, depth_far;
@@ -273,6 +277,7 @@ void vr_vk_session_start(VkInstance vk, VkPhysicalDevice pd, VkDevice dev, uint3
 // they are copied as they are and the runtime reads them as sRGB) ----
 static void vig_dropped(void);
 static void marker_dropped(void);
+static void arrows_dropped(void);
 
 static void drop_swapchain(int i) {
     swapchain *s = &g.sc[i];
@@ -287,6 +292,7 @@ static void drop_swapchain(int i) {
     if (i == SC_HUD) g.hud_ready = false;
     if (i == SC_VIGNETTE) vig_dropped();
     if (i == SC_MARKER) marker_dropped();
+    if (i == SC_ARROWS) arrows_dropped();
 }
 
 static VkFormat srgb_twin(VkFormat f) {
@@ -727,7 +733,7 @@ static void marker_dropped(void) { mk.made = mk.ready = false; }
 
 static bool markers_wanted(void) {
     if (!vr_opt_on(VR_OPT_HAND_MARKERS) || !mk.ready || g.sc[SC_MARKER].h == XR_NULL_HANDLE) return false;
-    return !fr.view.world || !vr_first_person_now();   // (in first person play his arms follow the controllers)
+    return !fr.view.world || fr.quick || !vr_first_person_now();   // (in first person play his arms follow the controllers)
 }
 
 static void marker_image(VkCommandBuffer cb) {
@@ -788,6 +794,132 @@ static void marker_image(VkCommandBuffer cb) {
             VK_ACCESS_2_MEMORY_READ_BIT | VK_ACCESS_2_MEMORY_WRITE_BIT);
     fr.release[SC_MARKER] = true;
     mk.made = true;
+}
+
+// ---- the arrows left, by the bow hand (BetterVR 1.0.3's 3D arrow counter, our own): their number in the kind's colour, dark
+// rimmed, a quad at the hand's outer side turned to the head, while the bow is in Link's hand in first person. Drawn
+// when it changes, into the next of a few buffers (one before may still be read). SAVAGEWIND_VR_ARROW_COUNT=0: none ----
+#define ARR_W 128
+#define ARR_H 64
+#define ARR_BUFS 4
+static struct {
+    VkBuffer buf;          // ARR_BUFS images, RGBA
+    VmaAllocation mem;
+    uint8_t *map;
+    bool failed, ready;
+    uint32_t shown;        // what the swapchain has (vr_arrows_left; 0: nothing yet)
+    int next;
+    uint64_t frames;       // headset frames it was shown in
+} arr;
+uint32_t vr_arrows_left(void);   // quick_drop_action.c
+uint64_t vr_arrow_count_frames(void) { return arr.frames; }
+static void arrows_dropped(void) { arr.shown = 0, arr.ready = false; }
+
+static void arrows_paint(uint8_t *p, uint32_t state, bool bgr) {
+    static const uint8_t font[11][7] = {   // (5 x 7, the leftmost pixel the high bit)
+        {14, 17, 17, 17, 17, 17, 14}, {4, 12, 4, 4, 4, 4, 14}, {14, 17, 1, 2, 4, 8, 31}, {31, 2, 4, 2, 1, 17, 14},
+        {2, 6, 10, 18, 31, 2, 2}, {31, 16, 30, 1, 1, 17, 14}, {6, 8, 16, 30, 17, 17, 14}, {31, 1, 2, 4, 8, 8, 8},
+        {14, 17, 17, 14, 17, 17, 14}, {14, 17, 17, 15, 1, 2, 12}, {0, 17, 10, 4, 10, 17, 0}};   // (the last: x)
+    static const uint8_t tint[6][3] = {{255, 255, 255}, {255, 130, 70}, {130, 215, 255}, {255, 235, 90}, {255, 175, 60}, {90, 230, 255}};
+    int left = (int)(state & 0xffff) - 1, kind = (int)(state >> 16) % 6, g_[4], n = 0;
+    g_[n++] = 10;
+    if (left >= 100) g_[n++] = left / 100 % 10;
+    if (left >= 10) g_[n++] = left / 10 % 10;
+    g_[n++] = left % 10;
+    const float px = 5.0f;   // a font pixel's size; the rim 3 more
+    float x0 = (ARR_W - (n * 6 - 1) * px) / 2, y0 = (ARR_H - 7 * px) / 2;
+    const uint8_t *t = left ? tint[kind] : (const uint8_t[3]){255, 70, 70};   // (none left: red)
+    for (int y = 0; y < ARR_H; y++)
+        for (int x = 0; x < ARR_W; x++) {
+            float best = 1e9f;   // how far the nearest lit font pixel is (0 inside it)
+            for (int i = 0; i < n; i++)
+                for (int r = 0; r < 7; r++)
+                    for (int k = 0; k < 5; k++) {
+                        if (!(font[g_[i]][r] >> (4 - k) & 1)) continue;
+                        float ax = x0 + (i * 6 + k) * px, ay = y0 + r * px, cx = x + 0.5f, cy = y + 0.5f;
+                        float dx = cx < ax ? ax - cx : cx > ax + px ? cx - ax - px : 0;
+                        float dy = cy < ay ? ay - cy : cy > ay + px ? cy - ay - px : 0;
+                        float d = dx * dx + dy * dy;
+                        if (d < best) best = d;
+                    }
+            best = sqrtf(best);
+            float in = best > 1 ? 0 : 1 - best, a = best < 2.5f ? 1 : best > 4 ? 0 : (4 - best) / 1.5f;
+            uint8_t *q = p + 4 * (y * ARR_W + x);
+            for (int k = 0; k < 3; k++) q[bgr ? 2 - k : k] = (uint8_t)(t[k] * in + 12 * (1 - in));
+            q[3] = (uint8_t)(a * 255);
+        }
+}
+
+static void arrows_image(VkCommandBuffer cb) {
+    static int on = -1;
+    if (on < 0) on = !(getenv("SAVAGEWIND_VR_ARROW_COUNT") && *getenv("SAVAGEWIND_VR_ARROW_COUNT") == '0');
+    uint32_t state = on && vr_first_person_now() ? vr_arrows_left() : 0;
+    if (!state || state == arr.shown || arr.failed) return;
+    if (!arr.buf) {
+        VkBufferCreateInfo bi = {VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO, .size = ARR_BUFS * ARR_W * ARR_H * 4,
+                                 .usage = VK_BUFFER_USAGE_TRANSFER_SRC_BIT, .sharingMode = VK_SHARING_MODE_EXCLUSIVE};
+        VmaAllocationCreateInfo ai = {.usage = VMA_MEMORY_USAGE_AUTO,
+                                      .flags = VMA_ALLOCATION_CREATE_HOST_ACCESS_SEQUENTIAL_WRITE_BIT | VMA_ALLOCATION_CREATE_MAPPED_BIT};
+        VmaAllocationInfo info;
+        if (vmaCreateBuffer(g_vk.vma, &bi, &ai, &arr.buf, &arr.mem, &info) != VK_SUCCESS || !info.pMappedData) {
+            arr.failed = true, arr.buf = VK_NULL_HANDLE;
+            return;
+        }
+        arr.map = info.pMappedData;
+    }
+    swapchain *s = &g.sc[SC_ARROWS];
+    if (s->h == XR_NULL_HANDLE && !make_swapchain(SC_ARROWS, (VkExtent2D){ARR_W, ARR_H}, VK_FORMAT_R8G8B8A8_UNORM) &&
+        !make_swapchain(SC_ARROWS, (VkExtent2D){ARR_W, ARR_H}, VK_FORMAT_B8G8R8A8_UNORM)) {
+        arr.failed = true;
+        return;
+    }
+    uint32_t idx = 0;
+    if (!vr_xr_ok(xr_queue_locked_acquire(s->h, &idx), "xrAcquireSwapchainImage")) return;
+    XrSwapchainImageWaitInfo wi = {XR_TYPE_SWAPCHAIN_IMAGE_WAIT_INFO, NULL, XR_INFINITE_DURATION};
+    if (!vr_xr_ok(XRQ(xrWaitSwapchainImage(s->h, &wi)), "xrWaitSwapchainImage")) return;
+    VkDeviceSize off = (VkDeviceSize)arr.next * ARR_W * ARR_H * 4;
+    arr.next = (arr.next + 1) % ARR_BUFS;
+    arrows_paint(arr.map + off, state, s->format == VK_FORMAT_B8G8R8A8_UNORM || s->format == VK_FORMAT_B8G8R8A8_SRGB);
+    vmaFlushAllocation(g_vk.vma, arr.mem, off, ARR_W * ARR_H * 4);
+    VkImage dst = s->images[idx];
+    barrier(cb, dst, VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, VK_PIPELINE_STAGE_2_NONE, 0,
+            VK_PIPELINE_STAGE_2_COPY_BIT, VK_ACCESS_2_TRANSFER_WRITE_BIT);
+    VkBufferImageCopy rg = {.bufferOffset = off, .imageSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1}, .imageExtent = {ARR_W, ARR_H, 1}};
+    rec_CmdCopyBufferToImage(cb, arr.buf, dst, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &rg);
+    barrier(cb, dst, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,
+            VK_PIPELINE_STAGE_2_COPY_BIT, VK_ACCESS_2_TRANSFER_WRITE_BIT, VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT,
+            VK_ACCESS_2_MEMORY_READ_BIT | VK_ACCESS_2_MEMORY_WRITE_BIT);
+    fr.release[SC_ARROWS] = true;
+    arr.shown = state;
+}
+
+// where it goes: beside the bow hand, 9 cm to its outer side as the head sees it and a little under it, upright
+static bool arrows_quad(XrCompositionLayerQuad *q) {
+    extern int vr_skel_held(int hand);
+    if (!arr.ready || !arr.shown || !vr_arrows_left() || !vr_first_person_now()) return false;
+    int bow = vr_skel_held(0) == 2 ? 0 : vr_skel_held(1) == 2 ? 1 : -1;
+    if (bow < 0) return false;
+    int h = vr_opt(VR_OPT_LEFT_HANDED) == 1 ? 1 - bow : bow;   // (the player's hand that plays Link's)
+    XrSpace sp = vr_hand_space(h);
+    XrSpaceLocation hl = {XR_TYPE_SPACE_LOCATION}, vl = {XR_TYPE_SPACE_LOCATION};
+    const XrSpaceLocationFlags ok = XR_SPACE_LOCATION_POSITION_VALID_BIT;
+    if (sp == XR_NULL_HANDLE || XR_FAILED(xrLocateSpace(sp, g.local, fr.display, &hl)) ||
+        XR_FAILED(xrLocateSpace(g.view, g.local, fr.display, &vl)) || !(hl.locationFlags & ok) || !(vl.locationFlags & ok)) return false;
+    float dx = vl.pose.position.x - hl.pose.position.x, dz = vl.pose.position.z - hl.pose.position.z;
+    float l = sqrtf(dx * dx + dz * dz);
+    if (l < 0.05f) return false;
+    float yaw = atan2f(dx, dz), side = h ? 0.09f : -0.09f;   // (the quad's +z toward the head; its +x to the head's right)
+    *q = (XrCompositionLayerQuad){XR_TYPE_COMPOSITION_LAYER_QUAD};
+    q->layerFlags = XR_COMPOSITION_LAYER_BLEND_TEXTURE_SOURCE_ALPHA_BIT | XR_COMPOSITION_LAYER_UNPREMULTIPLIED_ALPHA_BIT;
+    q->space = g.local;
+    q->eyeVisibility = XR_EYE_VISIBILITY_BOTH;
+    q->pose = (XrPosef){{0, sinf(yaw * 0.5f), 0, cosf(yaw * 0.5f)},
+                        {hl.pose.position.x + dz / l * side, hl.pose.position.y - 0.03f, hl.pose.position.z - dx / l * side}};
+    q->size = (XrExtent2Df){0.08f, 0.04f};
+    q->subImage.swapchain = g.sc[SC_ARROWS].h;
+    q->subImage.imageRect = (XrRect2Di){{0, 0}, {ARR_W, ARR_H}};
+    arr.frames++;
+    return true;
 }
 
 // src (in layout src_layout: COLOR_ATTACHMENT_OPTIMAL for the window image, GENERAL for exec.c's images) into
@@ -892,6 +1024,13 @@ static bool put_depth_into(int i, VkCommandBuffer cb, VkImage src, uint32_t laye
 bool vk_vr_images(VkImage *scene, VkFormat *scene_fmt, VkImage *hud, VkFormat *hud_fmt, VkExtent2D *ext);
 bool vk_vr_depth(VkImage *depth, uint32_t *layer, VkFormat *depth_fmt, VkExtent2D *ext, float *near_z, float *far_z);
 
+// a quick menu's frame shown over the eyes' last pictures: they are of play, up to the menu (no screen shown since)
+static bool quick_shown(void) {
+    return !pres.world && pres.quick && g.hud_on && g.kept_ok && g.eye_ready[0] && (g.kept.eye < 0 || g.eye_ready[1]);
+}
+bool vr_presenting_quick(void) { return quick_shown(); }
+uint64_t vr_quick_frames(void) { return g.quick_frames; }
+
 bool vr_hud_wanted(void) { return g.hud_on && vr_world_view(); }
 
 // the floating HUD panel as the head sees it (vr_camera.c vr_ui_project): its distance and width (m) and its height over
@@ -948,6 +1087,14 @@ static void record(VkCommandBuffer cb, VkImage src, VkExtent2D ext, VkFormat fmt
     // (the HUD on the picture: exec.c gives the game's image, HUD and all, with no HUD image - the eyes take it, not the
     // window, which can be another size)
     bool game_img = pres.world && vk_vr_images(&scene, &scene_fmt, &hud, &hud_fmt, &sext);
+    // a frame of play translated once the game had left it (a menu opened meanwhile): exec.c made no eyes' picture, and
+    // the window's - the HUD on it, 16:9 between bars - flashed in the eyes for a frame, and stayed there under a quick
+    // menu (2026-12-26). Not shown: the headset keeps the one before
+    if (pres.world && !game_img && !vr_world_view()) {
+        static unsigned late;
+        if (late++ < 20) LOG("[vr] a frame of play without its eyes' picture not shown: a menu came up (%u)\n", late);
+        return;
+    }
     bool split = game_img && g.hud_on && hud != VK_NULL_HANDLE;
     if (game_img) sl = VK_IMAGE_LAYOUT_GENERAL;
     else scene = src, scene_fmt = fmt, sext = ext;
@@ -994,11 +1141,29 @@ static void record(VkCommandBuffer cb, VkImage src, VkExtent2D ext, VkFormat fmt
         if (pres.world) skip = 0;
         else if (vr_stereo_mode() && !framepace_event_held() && (skip++ & 1) == 0) return;
     }
+    bool quick = quick_shown();
     if (!begin_headset_frame()) return;
     marker_image(cb);
+    if (quick) {
+        // the world as the eyes last had it, the menu (what the game drew over its blurred copy) on the HUD's layer; a
+        // frame without that copy keeps the menu's last picture
+        fr.view = g.kept;
+        fr.kind = 2, fr.quick = true, fr.perf = false;
+        vk_vr_images(&scene, &scene_fmt, &hud, &hud_fmt, &sext);
+        if (hud && put_into(SC_HUD, cb, hud, VK_IMAGE_LAYOUT_GENERAL, sext, hud_fmt)) {
+            fr.hud_aspect = (float)sext.height / (float)sext.width;
+            hud_aspect_seen = fr.hud_aspect;
+            fr.quick_hud = true;
+        }
+        fr.hud = fr.quick_hud;
+        g.quick_frames++;
+        return;
+    }
+    fr.quick = fr.quick_hud = false;
     if (pres.world) {  // the right frame (stereo) or the only one (mono: both eyes see the left swapchain's picture)
         if (put_into(pres.eye == 1 ? SC_RIGHT : SC_LEFT, cb, scene, sl, sext, scene_fmt)) fr.kind = 2;
         vignette(cb);
+        arrows_image(cb);
         if (split && put_into(SC_HUD, cb, hud, VK_IMAGE_LAYOUT_GENERAL, sext, hud_fmt)) {
             fr.hud = true;
             fr.hud_aspect = (float)sext.height / (float)sext.width;
@@ -1024,6 +1189,7 @@ static void record(VkCommandBuffer cb, VkImage src, VkExtent2D ext, VkFormat fmt
         g.world_frames++;
     } else if (put_into(SC_SCREEN, cb, src, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL, ext, fmt)) {
         fr.kind = 1;
+        g.kept_ok = false;
     }
 }
 
@@ -1036,6 +1202,7 @@ static void end_frame(void *arg) {
         if (eye_of(i) >= 0) {
             int e = eye_of(i);
             g.eye_view[e] = fr.view;
+            g.kept = fr.view, g.kept_ok = true;
             g.eye_ready[e] = true;
             g.eye_pair[e] = fr.view.pair_id;
             g.eye_sc[e] = i;
@@ -1052,20 +1219,23 @@ static void end_frame(void *arg) {
         if (i == SC_HUD) g.hud_ready = true;
         if (i == SC_VIGNETTE) vig.ready = true;
         if (i == SC_MARKER) mk.ready = true;
+        if (i == SC_ARROWS) arr.ready = true;
     }
     if (fr.active) {
         XrCompositionLayerQuad quad = {XR_TYPE_COMPOSITION_LAYER_QUAD}, hudq = {XR_TYPE_COMPOSITION_LAYER_QUAD},
                                vigq = {XR_TYPE_COMPOSITION_LAYER_QUAD}, mkq[2], perfq = {XR_TYPE_COMPOSITION_LAYER_QUAD},
-                               slq[5];
+                               slq[5], arrq;
         XrCompositionLayerProjection proj = {XR_TYPE_COMPOSITION_LAYER_PROJECTION};
         XrCompositionLayerProjectionView views[2];
         XrCompositionLayerDepthInfoKHR depths[2];
-        const XrCompositionLayerBaseHeader *layers[6];
+        // (the scene, the vignette, the HUD, the performance overlay, five body slots, the arrows, two controllers: 12.
+        // There was room for 6, and the slots' guide always on with the vignette wrote past it, 2026-12-26)
+        const XrCompositionLayerBaseHeader *layers[16];
         uint32_t n = 0;
         bool mono = fr.view.world && fr.view.eye < 0;
         bool pair_ready = mono ? g.eye_ready[0]
-                               : g.eye_ready[0] && g.eye_ready[1] && g.eye_pair[0] == fr.view.pair_id &&
-                                     g.eye_pair[1] == fr.view.pair_id;
+                               : g.eye_ready[0] && g.eye_ready[1] && (fr.quick ||   // (Stereo's pair cut by the menu: a frame apart)
+                                     (g.eye_pair[0] == fr.view.pair_id && g.eye_pair[1] == fr.view.pair_id));
         if (fr.kind == 2 && pair_ready) {
             bool depth_pair_ready = mono ? g.eye_depth_ready[0]
                                          : g.eye_depth_ready[0] && g.eye_depth_ready[1] &&
@@ -1077,7 +1247,7 @@ static void end_frame(void *arg) {
                 LOG("[vr] composition depth attached to both projection views\n");
                 depth_reported = true;
             }
-            pose_lead_mark(fr.display, g.eye_view[0].located);
+            if (!fr.quick) pose_lead_mark(fr.display, g.eye_view[0].located);
             for (int i = 0; i < 2; i++) {
                 int sc = mono ? 0 : i;  // (mono: the left swapchain's picture, at the head's pose, for both)
                 views[i] = (XrCompositionLayerProjectionView){XR_TYPE_COMPOSITION_LAYER_PROJECTION_VIEW};
@@ -1103,7 +1273,7 @@ static void end_frame(void *arg) {
             proj.viewCount = 2;
             proj.views = views;
             layers[n++] = (const XrCompositionLayerBaseHeader *)&proj;
-            if (vig.ready && vig.shown > 0) {   // the comfort vignette: over the scene, under the HUD
+            if (vig.ready && vig.shown > 0 && !fr.quick) {   // the comfort vignette: over the scene, under the HUD
                 vigq.layerFlags = XR_COMPOSITION_LAYER_BLEND_TEXTURE_SOURCE_ALPHA_BIT |
                                   XR_COMPOSITION_LAYER_UNPREMULTIPLIED_ALPHA_BIT;
                 vigq.space = g.view;
@@ -1124,7 +1294,25 @@ static void end_frame(void *arg) {
                 float dist = hd ? hd / 100.0f : g.hud_dist, w = g.hud_w * (hs ? hs / 100.0f : 1.25f);
                 float heading;
                 extern bool vr_neutral_heading(float *heading);
-                if (vr_opt_on(VR_OPT_HUD_GAZE) || !vr_neutral_heading(&heading)) {
+                // a quick menu's stays where it opened, before the head, as the world under it does
+                static XrPosef quick_at;
+                static bool quick_placed;
+                if (!fr.quick) quick_placed = false;
+                else if (!quick_placed) {
+                    XrSpaceLocation hl = {XR_TYPE_SPACE_LOCATION};
+                    const XrSpaceLocationFlags okl = XR_SPACE_LOCATION_POSITION_VALID_BIT | XR_SPACE_LOCATION_ORIENTATION_VALID_BIT;
+                    if (XR_SUCCEEDED(xrLocateSpace(g.view, g.local, fr.display, &hl)) && (hl.locationFlags & okl) == okl) {
+                        vr_quat q = {hl.pose.orientation.x, hl.pose.orientation.y, hl.pose.orientation.z, hl.pose.orientation.w};
+                        vr_vec3 ahead = vr_quat_rotate(q, vr_v3(0, -0.05f, -dist));
+                        quick_at = (XrPosef){hl.pose.orientation, {hl.pose.position.x + ahead.x, hl.pose.position.y + ahead.y,
+                                                                   hl.pose.position.z + ahead.z}};
+                        quick_placed = true;
+                    }
+                }
+                if (fr.quick && quick_placed) {
+                    hudq.space = g.local;
+                    hudq.pose = quick_at;
+                } else if (vr_opt_on(VR_OPT_HUD_GAZE) || !vr_neutral_heading(&heading)) {
                     hudq.space = g.view;
                     hudq.pose = (XrPosef){{0, 0, 0, 1}, {0, -0.05f, -dist}};
                 } else {
@@ -1217,6 +1405,7 @@ static void end_frame(void *arg) {
             }
             if (k) guide_frames++;
         }
+        if (n && fr.kind == 2 && fr.view.world && !fr.quick && arrows_quad(&arrq)) layers[n++] = (const XrCompositionLayerBaseHeader *)&arrq;
         if (n && markers_wanted()) {   // the controllers, over everything
             for (int h = 0; h < 2; h++) {
                 XrSpace sp = vr_hand_space(h);

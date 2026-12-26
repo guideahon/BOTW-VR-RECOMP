@@ -366,10 +366,12 @@ native build):
   are guarded since 2026-12-25 (the wrist's spin); the game's own crash, if it has one here, not looked at.
 - The world moving with the head inside a Divine Beast.
 - ~~**Flurry rush by swinging the sword** (a gesture)~~: done 2026-12-25, our own implementation (A11).
-- Shadow cascades blended, so the line between them stays put when the head tilts.
-- The (X) 3D guide shows held items and a long-held equipment slot; a new bow crosshair and a **3D arrow counter** by the
-  bow hand.
-- The weapon/rune quick selection shows the 3D world (time still frozen) and the HUD stays put while looking around.
+- ~~Shadow cascades blended, so the line between them stays put when the head tilts~~: Savage Wind's own blend (#1282), on by
+  default, is in the shaders Stereo and Multiview draw with (the log says so in both, 2026-12-26); not looked at tilting.
+- The (X) 3D guide shows held items and a long-held equipment slot; a new bow crosshair and ~~a **3D arrow counter** by the
+  bow hand~~ (2026-12-26, H15).
+- ~~The weapon/rune quick selection shows the 3D world (time still frozen) and the HUD stays put while looking around~~
+  (2026-12-26, H14: a still of it, as the game draws none).
 - ~~Bow back on the shoulder brings back the sword and shield~~ (2026-12-25, G15); parry a bit more forgiving in first person
   (2026-12-26: the raised hand's guard parries too, which it never did; the shove's own thresholds as they were).
 - ~~Scope and Camera rune open where you look~~ (2026-12-26, P12), ~~and the inventory and map open from them~~ (the game

@@ -249,6 +249,8 @@ All the settings, as environment variables:
 | `SAVAGEWIND_VR_CLIMB_EYE`, `_CLIMB_BACK` | 1, 0.15 | first person, climbing: move the eye behind Link's head in the direction his body faces, away from the wall; the backoff is 0.15 m by default (0.05–0.5 m), eased in and out over 0.2 s; `0` for `CLIMB_EYE` disables it |
 | `SAVAGEWIND_VR_DEADZONE` | 12 | the sticks' dead zone, percent (Options > VR > Stick dead zone) |
 | `SAVAGEWIND_VR_ANGULAR_FIX` | auto | `on`: the hands' angular velocity turned back into the tracking space (BetterVR's fix: Meta's Oculus runtime reports it in the controller's frame, tilted 45 degrees); `off`; `auto`: on with the runtime named "Oculus" (Options > VR > Fix controller rotation) |
+| `SAVAGEWIND_VR_QUICK_3D` | 1 | a quick menu floats before the eyes' last pictures of the world (the game draws no scene meanwhile); 0: on the virtual screen, over the game's blurred copy of the window |
+| `SAVAGEWIND_VR_ARROW_COUNT` | 1 | the arrows left beside the hand with the bow, in first person (0: none) |
 | `SAVAGEWIND_VR_SLOT_GUIDE` | near | the body slots shown as pale discs (BetterVR's world guide; Options > VR > Body slot guide): `near`, a slot within 35 cm of a hand (larger with the hand over it); `always`; `off` |
 | `SAVAGEWIND_VR_ARROW_ON_BOW` | 1 | first person: the nocked arrow laid on the line from the string hand to the bow hand while drawing (its model, not only its flight); `0`: as the string hand's wrist turns it. `SAVAGEWIND_VR_LOG_ARROWS=1` logs its angle |
 | `SAVAGEWIND_VR_BOW_AIM` | hand | first person: arrows fly along the line from the string hand to the bow hand; `head`: where the view looks (the game's aim) |

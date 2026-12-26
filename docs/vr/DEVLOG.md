@@ -7,6 +7,21 @@ engineering: [re-notes.md](re-notes.md); the state of every feature: [FEATURES.m
 
 ## 2026-12-26 (elemental blades and magic rods do their magic when swung; the scope and the Camera rune open where you look and are aimed; render scale over 100% in Multiview; captures 15 times faster)
 
+- **The quick menus open over the world in 3D**, as BetterVR 1.0.3 (our own implementation). The game draws no scene while
+  one is up, only a flat blurred copy of the window, shown until now on the virtual screen. The eyes keep their last
+  pictures of the world, sharp, in depth and where they were as the head turns, and the menu alone floats before them where
+  it opened. The world is a still: turned far, its edge shows. In Multiview and Stereo. `SAVAGEWIND_VR_QUICK_3D=0`: as
+  before. Cases `quickmenu-world`, `quickmenu-world-stereo`. Not seen in a headset.
+- **A frame of the window between bars, HUD and all, flashed in the eyes as a menu opened**: a frame of play drawn once the
+  game had already left it had no eyes' picture, and took the window's. It is not shown now.
+- **The arrows left, by the bow hand** (BetterVR 1.0.3's 3D counter, our own), in the kind's colour, red with none, while the
+  bow is out in first person. Read from the inventory; the same number as the game's HUD. `SAVAGEWIND_VR_ARROW_COUNT=0`:
+  none. Case `arrow-count`. Not seen in a headset.
+- **The headset's list of layers had room for six**: the body slots' guide always on, with the vignette and the HUD, went
+  past it, over other memory. Room for all of them now.
+- Tests: three that asked for Multiview (`parry`, `scope-look`, `camera-rune`) ran in Mono, as the launcher's own default won;
+  the mode asked for wins now. `scope-look` and `supersample` failed once each for the test's own reasons (one empty
+  reading; measured with the light still coming up). `ladder-real` failed once and has not since; its cause is not known.
 - **The Flameblade, Frostblade and Thunderblade only cut when swung by hand**: their element came out, and their charge
   was spent, in the attack button's attacks alone. The weapon's AI looks for an attack before its attack step, where a swing
   is armed, and the game clears it at the end of every frame. A swing is now shown to the AI there, once each, from a real

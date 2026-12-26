@@ -13,7 +13,7 @@ En español: [FEATURES.es.md](FEATURES.es.md).
   the game window and `savagewind.log` if you can.
 - **Origin**: BVR from BetterVR, Mod this mod's own, SW Savage Wind's.
 
-Summary: 210 features; implemented 194, AI validated 186, human validated 4, failing in the headset 1.
+Summary: 212 features; implemented 196, AI validated 188, human validated 4, failing in the headset 1.
 
 ## V. Headset and picture
 
@@ -229,6 +229,8 @@ Summary: 210 features; implemented 194, AI validated 186, human validated 4, fai
 | H10 | Screen markers placed on the floating HUD (names, targets) | BVR | ✅ | 🟡 | ⬜ | Lock on to an enemy, pin a map marker: the marker sits over the thing, not nearer the centre (HUD following the gaze) |
 | H11 | The stamina wheel placed for the floating HUD (first person: upper left, right of the champions' abilities; test_vr_stamina.py) | BVR | ✅ | ✅ | ⬜ | Sprint or climb in first person with a save past the Divine Beasts: the wheel beside the champions' icons, not over Mipha's Grace |
 | H12 | UI blending fixes | BVR | ➖ | ✅ | ⬜ | Not needed here: the HUD is split another way; captures look right |
+| H14 | The quick menus (weapons, shields, bows, arrows, runes) over the world in 3D, a still of it (SAVAGEWIND_VR_QUICK_3D=0: on the virtual screen; test_vr_quickmenu_world.py) | BVR | ✅ | ✅ | ⬜ | Hold a shoulder slot: the menu floats before the world, which stays sharp, in depth and in its place as you look round |
+| H15 | The arrows left, by the bow hand (SAVAGEWIND_VR_ARROW_COUNT=0: none; test_vr_arrow_count.py) | BVR | ✅ | ✅ | ⬜ | Bow out: the number beside the hand, one less for a shot, in the colour of the kind of arrow |
 | H13 | VR loading tips: 16 tips of the headset's controls and gestures in the game's text language (SAVAGEWIND_VR_TIPS=0: the game's; test_vr_tips.py) | Mod | ✅ | ✅ | ⬜ | Load a save or warp: the loading screen shows a VR control tip in your language |
 
 ## E. Events and cutscenes

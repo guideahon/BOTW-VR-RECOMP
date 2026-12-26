@@ -30,6 +30,7 @@ typedef struct {
     XrPosef pose;
     XrFovf fov;
     XrTime located;   // the display time the pose (and the hands drawn with it) was located for
+    bool quick;       // a quick menu (weapons, runes) over play: the eyes keep their last pictures of the world under it
     bool hold;        // a screen frame the world latch kept off the eyes (the game's camera in it): not shown, the
                       // headset keeps the previous picture
 } vr_view;

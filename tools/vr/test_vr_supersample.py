@@ -70,6 +70,17 @@ def main():
         time.sleep(8)
         game.cmd('press', 'b', ok=False)
         time.sleep(4)
+        # the light still coming up after the trip (109 -> 143 over two rounds) was measured as the switch's, 2026-12-26:
+        # begun once two pictures 2 s apart are within 1%, 40 s at most
+        was = None
+        for i in range(20):
+            sh.shot('settle%d' % i, 'head 0 1.7 0 %g %g 0' % (YAW, PITCH))
+            now = [luma('settle%d' % i, eye).mean() for eye in (0, 1)]
+            if was and max(abs(n_ / w - 1) for n_, w in zip(now, was)) < 0.01:
+                break
+            was = now
+            time.sleep(2)
+        print('       the light settled after %d pictures: %.1f' % (i + 1, now[0]), flush=True)
         for r in range(ROUNDS):   # (each way in turn, the first one too: the clouds and leaves move on)
             for on in ((1, 0) if r % 2 == 0 else (0, 1)):
                 game.cmd('opt', 'scene_area_down', '0' if a.tap else str(on), ok=False)

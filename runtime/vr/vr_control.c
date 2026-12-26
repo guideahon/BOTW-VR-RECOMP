@@ -178,6 +178,9 @@ static void cmd_vr(int argc, char **argv, ControlReply *r) {
         control_field_int(r, "armor_checks", (int64_t)checks), control_field_int(r, "armor_off_frames", (int64_t)off);
     }
     { extern uint64_t vk_rune_aims(void); control_field_int(r, "rune_aims", (int64_t)vk_rune_aims()); }  // (exec.c: rune picks set by VR, the hand or the eye's axis)
+    { extern uint64_t vr_quick_frames(void); control_field_int(r, "quick_frames", (int64_t)vr_quick_frames()); }
+    { extern uint32_t vr_arrows_left(void); control_field_int(r, "arrows_left", (int64_t)(vr_arrows_left() & 0xffff) - 1); }
+    { extern uint64_t vr_arrow_count_frames(void); control_field_int(r, "arrow_count_frames", (int64_t)vr_arrow_count_frames()); }
     control_field_int(r, "arc_frames", (int64_t)vr_arc_frames());
     control_field_int(r, "weapons_moved", (int64_t)vr_weapons_moved());
     control_field_int(r, "swing_hits", (int64_t)vr_swing_hits());

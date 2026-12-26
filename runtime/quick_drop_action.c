@@ -508,7 +508,62 @@ bool quick_drop_action_hand_ready(Cpu *c, int category) {
     return false;
 }
 
+#ifdef SW_VR
+// How many of the equipped arrows are left, and their kind, for the count by the bow hand (runtime/vr/xr_vulkan.c):
+// the pouch's entry of type 2 with its equipped flag. The search through the pages (native calls, under its lock) at
+// most four times a second and only with the bow in Link's hand; in between the entry found is read as it is, as long as it is still
+// the same equipped arrows. Packed, for the headset's thread: the count + 1 (0: not known), its kind above
+static _Atomic uint32_t vr_arrow_state;
+static uint64_t vr_arrow_item, vr_arrow_searched_ns;
+RT_ON_RESET(vr_arrow_reset) { vr_arrow_item = 0, atomic_store(&vr_arrow_state, 0); }
+uint32_t vr_arrows_left(void) { return atomic_load(&vr_arrow_state); }
+static void vr_arrow_tick(Cpu *c) {
+    extern int vr_skel_held(int hand);
+    uint64_t item = vr_arrow_item, searched_ns = vr_arrow_searched_ns;
+    if (vr_skel_held(0) != 2 && vr_skel_held(1) != 2) {   // (VR_SKEL_BOW)
+        vr_arrow_item = 0;
+        atomic_store(&vr_arrow_state, 0);
+        return;
+    }
+    uint64_t now = plat_now_ns();
+    if (item && ((int32_t)LD32(item + 0x18) != 2 || !LD8(item + 0x24))) vr_arrow_item = item = 0, searched_ns = 0;   // (another kind chosen: at once)
+    if (now - searched_ns > 250000000ull) {
+        Cpu scratch;
+        if (!g_site.pouch_page_count || !g_site.pouch_page_item || !g_site.pouch_lock || !g_site.pouch_unlock ||
+            !g_site.replace_pouch_manager_slot || !drop_scratch(c, &scratch)) return;
+        vr_arrow_searched_ns = now, vr_arrow_item = item = 0;
+        uint64_t site = LD64(g_site.replace_pouch_manager_slot), mgr = drop_range(site, 8) ? LD64(site) : 0;
+        if (!drop_range(mgr, 0x45000)) return;
+        drop_call(&scratch, g_site.pouch_lock, mgr + 0x28, 0, 0);
+        int tabs = (int32_t)LD32(mgr + 0x44498);
+        for (int tab = 0; tab < tabs && tabs <= 50 && !item; tab++) {
+            int count = (int32_t)drop_call(&scratch, g_site.pouch_page_count, mgr, tab, 0);
+            for (int slot = 0; slot < count && count <= 20; slot++) {
+                uint64_t it = drop_call(&scratch, g_site.pouch_page_item, mgr, tab, slot);
+                if (drop_range(it, 0x38) && (int32_t)LD32(it + 0x18) == 2 && LD8(it + 0x24)) { item = it; break; }
+            }
+        }
+        drop_call(&scratch, g_site.pouch_unlock, mgr + 0x28, 0, 0);
+    }
+    char name[DROP_NAME_CAP];
+    if (!item || (int32_t)LD32(item + 0x18) != 2 || !LD8(item + 0x24) || !drop_name(item, name)) {
+        vr_arrow_item = 0;
+        atomic_store(&vr_arrow_state, 0);
+        return;
+    }
+    vr_arrow_item = item;
+    static const char *const kinds[] = {"NormalArrow", "FireArrow", "IceArrow", "ElectricArrow", "BombArrow_A", "AncientArrow"};
+    uint32_t kind = 0;
+    for (uint32_t i = 0; i < 6; i++) if (!strcmp(name, kinds[i])) kind = i;
+    int left = (int32_t)LD32(item + 0x20);
+    atomic_store(&vr_arrow_state, (uint32_t)(left < 0 ? 0 : left > 999 ? 999 : left) + 1 | kind << 16);
+}
+#endif
+
 void quick_drop_action_tick(Cpu *c) {
+#ifdef SW_VR
+    if (!strcmp(g_game_version, "1.9.0")) vr_arrow_tick(c);
+#endif
     if (!drop_ready || strcmp(g_game_version, "1.9.0")) return;
     // Remember this callback's native input before Menu::execute can admit a
     // request later in the same update. Admission clears these cached actions.

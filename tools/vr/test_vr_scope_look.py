@@ -108,6 +108,8 @@ def main():
             check(after.get('world_view') is True and off(after['view_yaw'], view) < 4,
                   'closed: the world, the same way as before (%.1f off)' % off(after.get('view_yaw', 999), view))
 
+    links = []   # (of each picture, where Link stands in his own: the clouds going by are not in it)
+
     def picture(name):   # the middle of the camera's picture, small
         path = os.path.join(out, name + '.png')
         if os.path.exists(path):
@@ -116,8 +118,10 @@ def main():
         for _ in range(60):
             time.sleep(0.1)
             try:
-                im = Image.open(path).convert('L')
+                im = Image.open(path).convert('RGB')
                 w, h = im.size
+                links.append(im.crop((int(w * .42), int(h * .45), int(w * .58), int(h * .85))).resize((48, 48), Image.BOX).tobytes())
+                im = im.convert('L')
                 return im.crop((w // 4, h // 4, w * 3 // 4, h * 3 // 4)).resize((96, 54), Image.BOX)
             except (OSError, SyntaxError):
                 pass
@@ -150,6 +154,11 @@ def main():
                 time.sleep(0.8)
             time.sleep(1.5)
             up, cam = game.cmd('vr', ok=False), game.cmd('camera', ok=False)
+            for _ in range(10):   # (its angles are told for a tenth of a second after its camera ran: a hitch at the
+                if 'aim_yaw' in cam:   # one moment asked gave none, and the test failed with it up, 2026-12-26)
+                    break
+                time.sleep(0.1)
+                cam = game.cmd('camera', ok=False)
             aim = (cam.get('aim_yaw', 999), cam.get('aim_pitch', 999))
             turned = 0   # (what the stick turned it: the game's camera, and so the view, keep it)
             if (yaw, pitch) in STICKS:   # (the right stick aims it: up was a jump, which put it away; sideways snap turning's)
@@ -228,8 +237,8 @@ def main():
                 time.sleep(1.5)
                 pics.append(picture('selfie_%d' % k))
                 st = game.cmd('state', ok=False)
-                d = difference(pics[-1], pics[2])
-                check(st.get('camera_rune') is True and st.get('game_menu') is False and (d > 2 * back and d > 8 if k == 0 else d < 8),
+                d = sum(abs(x - y) for x, y in zip(links[-1], links[2])) / len(links[2])   # (pics' order: the third, ahead)
+                check(st.get('camera_rune') is True and st.get('game_menu') is False and (d > 30 if k == 0 else d < 22),
                       'Y: the picture %s (%.1f from the one ahead)' % (what, d))
             for _ in range(3):
                 game.cmd('press', 'b', ok=False)
