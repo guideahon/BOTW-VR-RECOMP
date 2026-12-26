@@ -97,6 +97,12 @@ enum { VR_SLOT_NONE, VR_SLOT_RSHOULDER, VR_SLOT_LSHOULDER, VR_SLOT_LWAIST, VR_SL
 #define VR_G_PARRY_WINDOW 0.2
 #define VR_G_PARRY_SPEED 1.0f
 #define VR_G_PARRY_EVERY 0.6
+// The guard by the raised hand parries too (it only did with the trigger held: raising the shield and shoving it did
+// nothing, 2026-12-26). Raising the hand is itself a fast move away from the head, and so is lowering it: the hand has
+// to have come to rest up there (under VR_G_PARRY_REST m/s) and only a shove ahead since counts. The guard is held for
+// VR_G_PARRY_GUARD s from the shove: an arm stretched out is past the raised hand's reach, and A alone is no parry
+#define VR_G_PARRY_REST 0.5f
+#define VR_G_PARRY_GUARD 0.25
 
 static inline vr_g3 vr_g3v(float x, float y, float z) { vr_g3 r = {x, y, z}; return r; }
 static inline vr_g3 vr_g3sub(vr_g3 a, vr_g3 b) { return vr_g3v(a.x - b.x, a.y - b.y, a.z - b.z); }
@@ -185,6 +191,8 @@ typedef struct {
     double parry_t[48];
     int parry_i;
     double parry_next;          // no parry before then
+    double parry_rest;          // the raised hand came to rest then (0: not up, or not yet)
+    double parry_guard;         // the guard held until then
     int haptic[2];              // set when a slot is entered or a gesture fires: the caller pulses that hand
     int slot_now[2];
     // magnesis by hand (BetterVR's magnesis gestures): with a rune out, a grip held away from the slots moves what the
@@ -456,7 +464,10 @@ static inline uint64_t vr_gestures(vr_gesture_state *s, const vr_gesture_in *in)
     // parry: the left hand thrust ahead, fast, while guarding
     s->parry_i = (s->parry_i + 1) % 48;
     s->parry_pos[s->parry_i] = in->hand[0], s->parry_t[s->parry_i] = now;
-    if (in->trigger[0] && in->hand_speed[0] >= VR_G_PARRY_SPEED && now >= s->parry_next) {
+    if (!in->shield_up) s->parry_rest = 0;
+    else if (s->parry_rest <= 0 && in->hand_speed[0] < VR_G_PARRY_REST) s->parry_rest = now;
+    bool raised = !in->trigger[0] && in->shield_up && s->parry_rest > 0;
+    if ((in->trigger[0] || raised) && in->hand_speed[0] >= VR_G_PARRY_SPEED && now >= s->parry_next) {
         vr_g3 f = vr_g3v(in->fwd.x, 0, in->fwd.z);
         float fl = sqrtf(f.x * f.x + f.z * f.z);
         vr_g3 out = vr_g3sub(in->hand[0], in->head);   // (away from the head: the shield shoved out)
@@ -464,14 +475,19 @@ static inline uint64_t vr_gestures(vr_gesture_state *s, const vr_gesture_in *in)
         float most = 0;
         for (int i = 0; i < 48 && fl > 1e-4f; i++) {
             if (s->parry_t[i] <= 0 || now - s->parry_t[i] > VR_G_PARRY_WINDOW) continue;
+            if (raised && s->parry_t[i] < s->parry_rest) continue;
             vr_g3 d = vr_g3sub(in->hand[0], s->parry_pos[i]);
             float ahead = (d.x * f.x + d.z * f.z) / fl;
             float away = ol > 1e-3f ? vr_g3dot(d, out) / ol : 0;
             if (ahead > most) most = ahead;
-            if (away > most) most = away;
+            if (!raised && away > most) most = away;
         }
-        if (most >= VR_G_PARRY_THRUST) vr_g_tap(s, VRB_A, now), s->haptic[0] = 2, s->parry_next = now + VR_G_PARRY_EVERY;
+        if (most >= VR_G_PARRY_THRUST) {
+            vr_g_tap(s, VRB_A, now), s->haptic[0] = 2;
+            s->parry_next = now + VR_G_PARRY_EVERY, s->parry_guard = now + VR_G_PARRY_GUARD;
+        }
     }
+    if (now < s->parry_guard) b |= 1ull << VRB_ZL;
     // right A: grab (tap) / run (held: B, which also puts the weapon away). Climbing or gliding it lets go at once (B
     // while held); riding it is the game's A while held (spur, interact), the right grip away from the slots A too and
     // the left one B (brake): BetterVR 1.0.1

@@ -32,6 +32,15 @@ probar con el visor puesto, en [CHECKLIST.es.md](CHECKLIST.es.md); el estado de 
 - **El stick derecho no podía apuntar la mira ni la runa Cámara.** Hacia arriba era el salto (X), que cierra la mira; hacia
   los lados era el giro por pasos. Mientras una está abierta en la pantalla virtual el stick la apunta, y al cerrarla no hay
   salto ni paso de giro hasta que el stick vuelve al centro.
+- **Cubrirse levantando la mano nunca hacía la parada.** El empujón del escudo se miraba solo con el gatillo izquierdo apretado;
+  con la mano levantada (Opciones > VR) no hacía nada. Ahora sí, una vez que la mano se quedó quieta arriba: levantarla y
+  bajarla, que también son rápidos, no cuentan. La guardia se sostiene 0,25 s desde el empujón, porque el brazo estirado queda fuera
+  del alcance de la mano levantada y A sola no es una parada. Caso nuevo `parry`. Sin ver en un visor.
+- **El zoom y el autorretrato de la runa Cámara.** El zoom va en la cruceta, que ningún control de VR daba ahí, y el gatillo
+  derecho, el ataque, cerraba la cámara; el autorretrato es X, el stick derecho hacia arriba, que quedó tomado por la
+  puntería de arriba (nunca salió en una versión). Con la Cámara abierta el gatillo derecho acerca, el izquierdo aleja e Y da vuelta la
+  cámara; sus carteles muestran esos botones. Desde la mira se abren el inventario y el mapa, y desde la Cámara el
+  inventario y el álbum (X, lo propio del juego), como ya lo hacían. Caso `camera-rune`. Sin ver en un visor.
 - **La mira y la runa Cámara se abren hacia donde mirás**, como BetterVR 1.0.3 (implementación propia): se abrían hacia donde
   apunta la cámara del juego, que ni la cabeza ni el giro por pasos mueven, hasta 180 grados aparte. Se giran con la propia
   entrada de cámara del juego en 0,1 s, y se sostienen mientras el juego levanta la mira 7 grados al abrirla; al cerrarla la

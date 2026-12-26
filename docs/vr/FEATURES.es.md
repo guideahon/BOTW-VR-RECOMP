@@ -13,7 +13,7 @@ In English: [FEATURES.md](FEATURES.md).
   captura de la ventana del juego y el `savagewind.log` si podés.
 - **Origen**: BVR de BetterVR, Mod propio de este mod, SW de Savage Wind.
 
-Resumen: 209 features; implementadas 193, validadas por IA 185, validadas por humano 4, fallando en el visor 1.
+Resumen: 210 features; implementadas 194, validadas por IA 186, validadas por humano 4, fallando en el visor 1.
 
 ## V. Visor e imagen
 
@@ -56,6 +56,7 @@ Resumen: 209 features; implementadas 193, validadas por IA 185, validadas por hu
 | P10 | Escalando: el ojo afuera de la pared | BVR | ✅ | ✅ | ⬜ | Escalar una pared: nunca se ve el interior de la roca |
 | P11 | Nadando: el ojo arriba del agua | BVR | ✅ | ✅ | ⬜ | Nadar: el ojo justo sobre la superficie, siguiendo la cabeza de Link |
 | P12 | La mira (tableta sheikah) y la runa Cámara en la pantalla virtual, con zoom, abiertas hacia donde mirás; el stick derecho las apunta | BVR | ✅ | ✅ | ⬜ | Mirar a un costado, clic del stick derecho mantenido: la mira muestra lo que mirabas; el stick derecho la apunta arriba y a los lados; B: el mundo, hacia el mismo lado que antes |
+| P17 | El zoom de la runa Cámara en los gatillos y su autorretrato en Y; el inventario y el mapa (la Cámara: su álbum) se abren desde la mira y la Cámara | BVR | ✅ | ✅ | ⬜ | Con la runa Cámara abierta: gatillo derecho acerca, izquierdo aleja, Y el autorretrato y otra vez Y el paisaje; X el álbum; clic del stick derecho el inventario |
 | P13 | Puertas de santuario y actores LinkTag en estéreo | BVR | ✅ | ✅ | ⬜ | Entrar a un santuario: la puerta se abre normal |
 | P14 | Cámara de tercera persona a través de paredes (Opciones > VR > Cámara a través de paredes, apagada por defecto): cuando el juego acerca su cámara a Link por una pared, un árbol o el suelo detrás, mantiene su distancia libre (test_vr_through_walls.py: 2,1 m acercada por una roca, 6,8 m con la opción) | Mod | ✅ | ✅ | ⬜ | Tercera persona, de espaldas contra una pared o un acantilado: la cámara se queda donde estaba en vez de saltar a su espalda |
 | P15 | La cámara montando una foca de arena (el ojo sigue la cabeza de Link como a pie; el grip no agarra ahí - A lo haría saltar, como BetterVR; test_vr_gestures: solo unitario, una foca nunca está en el mismo lugar para probarla en el juego) | BVR | 🟡 | 🟡 | ⬜ | Agarrá el arnés de una foca de arena en el desierto Gerudo: la vista queda en la cabeza de Link, los grips no lo hacen saltar |
@@ -136,7 +137,7 @@ Resumen: 209 features; implementadas 193, validadas por IA 185, validadas por hu
 | G07 | Lanzar el arma: gatillo mantenido en el hombro, soltar | BVR | ✅ | ✅ | ⬜ | Arma afuera, gatillo en el hombro derecho, soltar: la tira |
 | G08 | Silbido: las dos manos en la boca + los dos gatillos | Mod | ✅ | ✅ | ⬜ | Viene el caballo; en la boca los gatillos no cubren ni atacan |
 | G09 | Silbido de BetterVR: los dos grips en la boca | BVR | ✅ | ✅ | ⬜ | Esquema bettervr: grips en la boca |
-| G10 | Parry físico: un empuje rápido de la mano izquierda cubriéndote | BVR | ✅ | ✅ | ⬜ | Escudo arriba, empujar la mano izquierda adelante: parry |
+| G10 | Parry físico: un empuje rápido de la mano izquierda cubriéndote, con el gatillo o la mano levantada (test_vr_parry.py) | BVR | ✅ | ✅ | ⬜ | Escudo arriba, empujar la mano izquierda adelante: parry |
 | G11 | Cubrirse levantando la mano del escudo | BVR | ✅ | ✅ | ⬜ | Opciones > VR > Levantar la mano izquierda para cubrirse; mano frente al pecho: se cubre |
 | G12 | Vibración al tocar cada lugar del cuerpo | BVR | ✅ | ✅ | ⬜ | Pasar la mano por el hombro: vibra |
 | G13 | Guía de los lugares del cuerpo | BVR | ✅ | ✅ | ⬜ | Opciones > VR > Guía de los lugares del cuerpo: discos celestes en hombros y caderas al acercar la mano (en la boca ya no, desde el 2026-11-29; el silbido sigue andando) |

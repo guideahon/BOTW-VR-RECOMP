@@ -201,7 +201,13 @@ CASES = [
      [PY, 'tools/vr/test_vr_torch.py', '--exe', '{exe}', '--save', '{save}', '--out', '{out}']),
     ('scope-look', True, 'the scope opens where the player looks (it opened the way the game\'s camera points), and the right '
      'stick aims it: up jumped, which put it away, and sideways was snap turning\'s (2026-12-26)',
-     [PY, 'tools/vr/test_vr_scope_look.py', '--exe', '{exe}', '--save', '{save}', '--out', '{out}']),
+     [PY, 'tools/vr/test_vr_scope_look.py', '--part', 'scope', '--exe', '{exe}', '--save', '{save}', '--out', '{out}']),
+    ('camera-rune', True, 'the Camera rune: its zoom (no control gave it, and the right trigger put the camera away) and its '
+     'picture of oneself (the stick\'s aim had taken its button), the inventory and the album from it (2026-12-26)',
+     [PY, 'tools/vr/test_vr_scope_look.py', '--part', 'rune', '--exe', '{exe}', '--save', '{save}', '--out', '{out}']),
+    ('parry', True, 'the shield shoved ahead parries with the guard by the raised hand too (only the trigger\'s guard was looked '
+     'at, 2026-12-26), and raising or lowering it does not',
+     [PY, 'tools/vr/test_vr_parry.py', '--exe', '{exe}', '--save', '{save}', '--out', '{out}']),
     ('supersample', True, 'Render scale over 100% in Multiview averaged over each pixel\'s area in both eyes, as flat and '
      'Stereo: it was one tap, and far detail flickered (2026-12-26)',
      [PY, 'tools/vr/test_vr_supersample.py', '--exe', '{exe}', '--save', '{save}', '--out', '{out}']),

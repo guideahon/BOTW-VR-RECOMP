@@ -100,6 +100,21 @@ static inline bool vr_pad_menu_update(vr_pad_state *s, bool down, double now) {
     return overlay;
 }
 
+// The Camera rune up, by the VR layouts: the right trigger brings it nearer and the left one further (the d-pad's up and
+// down: no control gave them, and the right trigger's attack put the camera away), and in the Quest layout Y is the game's
+// X, the picture of oneself (the right stick pushed up, X in play, aims the camera). Taken from *p, so that they are no
+// gesture; one still held when the camera is put away stays taken until it is let go. *taken: 1 the right trigger,
+// 2 the left one, 4 Y. Returns the game's buttons
+static inline uint64_t vr_pad_camera(uint32_t *taken, bool camera, bool quest, vr_pad_in *p) {
+    uint32_t down = (p->rtrigger >= VR_PAD_PRESS ? 1u : 0) | (p->ltrigger >= VR_PAD_PRESS ? 2u : 0) | (quest && p->y ? 4u : 0);
+    *taken = camera ? down : *taken & down;
+    if (*taken & 1) p->rtrigger = 0;
+    if (*taken & 2) p->ltrigger = 0;
+    if (*taken & 4) p->y = false;
+    if (!camera) return 0;
+    return (down & 1 ? 1ull << VRB_UP : 0) | ((down & 3) == 2 ? 1ull << VRB_DOWN : 0) | (down & 4 ? 1ull << VRB_X : 0);
+}
+
 static inline void vr_pad_map(vr_pad_state *s, const vr_pad_in *in, double now, vr_pad_out *out) {
     uint64_t b = 0;
     out->overlay = vr_pad_menu_update(s, in->menu, now);

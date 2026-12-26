@@ -193,6 +193,8 @@ static struct {
     uint32_t menus;        // times a menu mode began (for `vr`)
     int32_t raw_ry;        // the right stick's up-down as the player pushes it (before the gestures' magnesis)
     bool scope;            // the scope or the Camera rune is up (vr_camera.c vr_scope_up): the right stick aims it
+    bool camera;           // the Camera rune is up (framepace_camera_ui) ...
+    uint32_t camera_taken; // ... and has these (vr_input_map.h vr_pad_camera)
     _Atomic bool magnesis; // vr_magnesis.c drives what Magnesis holds by the hand: the right stick is its pull only
 } in = {.lock = PTHREAD_MUTEX_INITIALIZER, .turn_speed = 1};
 
@@ -872,6 +874,10 @@ static void update(void) {
         vr_pad_in sticks = p;   // (the sticks and snap turning from the classic map; the buttons from the gestures)
         sticks.a = sticks.b = sticks.x = sticks.y = sticks.lclick = sticks.rclick = false;
         sticks.ltrigger = sticks.rtrigger = sticks.lgrip = sticks.rgrip = 0;
+        extern bool framepace_camera_ui(void);
+        in.camera = framepace_camera_ui();
+        uint64_t camera = vr_pad_camera(&in.camera_taken, in.camera, in.quest, &p);
+        if (in.camera_taken & 1) in.drawing = false;
         uint64_t buttons = gestures(&p, now / 1e9);
         // a quick menu held open (a shoulder's grip, a trigger): the right stick picks in it, so snap turning lets its
         // sideways push through (it took it for turning, and the weapons could not be chosen; 2026-11-24)
@@ -879,7 +885,7 @@ static void update(void) {
         if (vr_g_quick_menu(&in.gest) || framepace_quick_ui()) in.pad.snap = false;
         vr_pad_map(&in.pad, &sticks, now / 1e9, &in.out);
         in.pad.snap = snap;
-        in.out.buttons = buttons;
+        in.out.buttons = buttons | camera;
         in.raw_ry = in.out.ry;
         if (in.magnesis) in.gest.stick_ry_set = false;   // (the object follows the hand: vr_magnesis.c)
         if (in.gest.stick_ry_set) in.out.ry = (int32_t)(in.gest.stick_ry * 32767);   // (magnesis by hand)
@@ -1154,9 +1160,10 @@ bool vr_hand_pose(int hand, vr_pose *out) {
 
 // nvn/glyphs.c: the game's button prompts as the Quest Touch controls - 0 not in use (no session, the controllers off or
 // not giving input), 1 BetterVR's controls in play, 3 the Quest layout's in play, 2 the buttons by their letters (a menu,
-// a dialogue: menu_mode; the classic map)
+// a dialogue: menu_mode; the classic map); + 4 with the Camera rune up (1 and 3: vr_input_map.h vr_pad_camera)
 int vr_touch_prompts(void) {
     if (!in.ready || !in.active || !vr_enabled() || !vr_session_running()) return 0;
+    if (in.bettervr && !in.menu_mode && in.camera) return in.quest ? 7 : 5;
     return in.bettervr && !in.menu_mode ? (in.quest ? 3 : 1) : 2;
 }
 

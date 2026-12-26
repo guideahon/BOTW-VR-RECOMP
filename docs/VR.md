@@ -117,6 +117,7 @@ below stay):
 | left grip (away from the slots) | grab / interact (A); with the bow out, held: the arrows' quick menu | left Y | the rune (L); held: the runes' menu |
 | left X | the map (-) | menu button | tap: pause (+); held 0.6 s: Savage Wind's overlay |
 | left stick click | crouch; held: run | right stick click | inventory; held: the scope |
+| the Camera rune up: right / left trigger | zoom in / out (d-pad up / down) | the Camera rune up: left Y | the picture of oneself (X) |
 | both hands at the mouth + both triggers | whistle | | |
 
 Held past 0.7 s the left trigger opens the shields' menu instead of guarding: for a long guard, raise the left hand
