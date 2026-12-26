@@ -17,6 +17,8 @@ probar con el visor puesto, en [CHECKLIST.es.md](CHECKLIST.es.md); el estado de 
   `SAVAGEWIND_VK_FEEDBACK_COPY=1` el suelo salía negro. `SAVAGEWIND_VR_MV_BOUND_READS=0`: como antes. Caso `modes-match`:
   Multiview contra Mono en Kakariko; difieren hasta 2% de los bloques de las tablas y 8% del borde de la orilla, y con la
   falla al menos 19% y 39%. Sin ver en un visor.
+- **Cocinar, comprobado (I07)**: el caso `cook` toma cinco manzanas del inventario, camina hasta la olla de un establo y
+  aprieta A; se ve en primera persona con la vista quieta, hasta la tarjeta del plato y de vuelta. Sin fallas.
 - La cámara del ojo derecho sale de la del izquierdo en doble precisión y en un solo paso (`vr_sync.c` `eye_step`): con los
   ojos en un mismo lugar los 538 bloques de cámara de un cuadro son idénticos. `SAVAGEWIND_VR_SYNC_FLOAT=1`: como antes.
 - **Guardar el arco sobre el hombro izquierdo devuelve el arma sobre la que se sacó (G15)**, como BetterVR 1.0.3.

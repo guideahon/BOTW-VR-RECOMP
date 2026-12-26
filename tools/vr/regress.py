@@ -184,6 +184,9 @@ CASES = [
      'Mono', [PY, 'tools/vr/test_vr_modes_match.py', '--exe', '{exe}', '--save', '{save}', '--out', '{out}']),
     ('weapon-back', True, 'the bow put away over the left shoulder brings back the weapon it was taken out over (G15; new, '
      '2026-12-25)', [PY, 'tools/vr/test_vr_weapon_back.py', '--exe', '{exe}', '--save', '{save}', '--out', '{out}']),
+    ('cook', True, 'cooking at a stable\'s pot: apples held from the inventory, A at the pot, seen in first person to the '
+     'dish\'s card and the world after it (I07; no bug yet, 2026-12-26)', [PY, 'tools/vr/test_vr_cook.py', '--exe', '{exe}',
+                                                                         '--save', '{save}', '--out', '{out}']),
     ('ladder-real', True, 'on a real ladder, forward climbs wherever the head looks: BetterVR\'s stick turn (on until '
      '2026-12-12) stopped the climb with the head 90 degrees aside (C34)', [PY, 'tools/vr/test_vr_ladder_real.py', '--exe',
                                                                            '{exe}', '--save', '{save}', '--out', '{out}']),

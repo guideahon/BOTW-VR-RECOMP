@@ -9,7 +9,7 @@ was done day by day: [DEVLOG.md](DEVLOG.md). The upstreams and what is pending f
 
 **Numbers:** 209 features; 193 implemented, 184 validated by the automated tests (fake_xr, the hand simulator), 4
 validated in the headset, 1 failing in the headset (O18, Multiview). The regression suite
-(`tools/vr/regress.py`, [TESTING.md](TESTING.md)) has 68 cases (27 for 2026.12.10.2); the whole suite 63 of 66 (2026-12-25), its three failures since fixed (one of them a real fault, Multiview's ground: DEVLOG).
+(`tools/vr/regress.py`, [TESTING.md](TESTING.md)) has 69 cases (27 for 2026.12.10.2); the whole suite 63 of 66 (2026-12-25), its three failures since fixed (one of them a real fault, Multiview's ground: DEVLOG).
 
 ## Where the code is
 
@@ -120,7 +120,7 @@ What is not built yet, by size. A row with an ID is in [FEATURES.md](FEATURES.md
 | O17 | ~~Synchronous stereo~~ | not needed: Multiview, the default, is one game frame a pair |
 | V15 | Depth for reprojection (on by default) | each eye's depth now in Stereo and Multiview (`test_vr_depth.py`, 2026-12-12); on by default needs a runtime that keeps the GPU (Virtual Desktop lost it): a headset test with SteamVR or Meta Link |
 | O07 | ~~Foveated rendering~~: **done 2026-12-12** (Options > VR, off by default) | left: a GPU-bound headset's verdict (Steam Frame: Turnip has the attachment rate on Adreno 7xx), whether Medium should be on by default there |
-| - | Automated checks for the rows with no AI check yet: A10 (fire, ropes), I07's cooking and shops, S01 (DLC), S13 (amiibo), S16 (Discord). Done since: B07, R05, I01-I03, I05, H09 and I07's talks (`talk`, 2026-12-18), E05 (`events`, 2026-12-18) | fake_xr scenarios like the regression cases: cook at a pot, buy at a shop, light grass with a torch |
+| - | Automated checks for the rows with no AI check yet: A10 (fire, ropes), I07's shops, S01 (DLC), S13 (amiibo), S16 (Discord). Done since: B07, R05, I01-I03, I05, H09 and I07's talks (`talk`, 2026-12-18), E05 (`events`, 2026-12-18) | fake_xr scenarios like the regression cases: cook at a pot, buy at a shop, light grass with a torch |
 
 ### Large (game code to find: reverse engineering)
 

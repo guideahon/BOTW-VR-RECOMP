@@ -15,6 +15,8 @@ engineering: [re-notes.md](re-notes.md); the state of every feature: [FEATURES.m
   attachment feedback loops (older AMD, Intel) carry the right eye too: with `SAVAGEWIND_VK_FEEDBACK_COPY=1` the ground
   was black. `SAVAGEWIND_VR_MV_BOUND_READS=0`: as before. Case `modes-match`: Multiview against Mono at
   Kakariko: up to 2% of the planks' blocks and 8% of the bank's rim differ, at least 19% and 39% with the fault. Not seen in a headset.
+- **Cooking checked (I07)**: case `cook` holds five apples from the inventory, walks to a stable's pot and presses A; it is
+  seen in first person with the view still, to the dish's card and back. No fault found.
 - The right eye's camera is made from the left one's in double, as one step (`vr_sync.c` `eye_step`): with the eyes in one
   place all 538 camera blocks of a frame are the same bytes. `SAVAGEWIND_VR_SYNC_FLOAT=1`: as before.
 - **The bow put away over the left shoulder brings back the melee weapon it was taken out over (G15)**, as BetterVR 1.0.3.
