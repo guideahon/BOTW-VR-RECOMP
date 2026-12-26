@@ -5,6 +5,21 @@
 What was done, how it was tested and what is left, newest first. Settings and tests: [../VR.md](../VR.md); reverse
 engineering: [re-notes.md](re-notes.md); the state of every feature: [FEATURES.md](FEATURES.md).
 
+## 2026-12-26 (the scope and the Camera rune open where you look and are aimed; render scale over 100% in Multiview; captures 15 times faster)
+
+- **The right stick could not aim the scope or the Camera rune.** Pushed up it was the jump (X), which put the scope away;
+  sideways it was snap turning's. While either is up on the virtual screen the stick is its aim, and neither a jump nor a
+  step of turning comes after it until the stick has come back.
+- **The scope and the Camera rune open where you look**, as BetterVR 1.0.3 (our own implementation): they opened the way the
+  game's camera points, which neither the head nor snap turning moves, up to 180 degrees off. Turned there through the
+  game's own camera input in 0.1 s and held while the game raises the scope 7 degrees on opening; put away, the view is the
+  way it was, and as far as the stick turned it. `SAVAGEWIND_VR_SCOPE_LOOK=0`: as before. Case `scope-look`: five ways of
+  the head and the Camera rune, 0.0 degrees off. Not seen in a headset.
+- **Render scale over 100% in Multiview** is averaged over each pixel's area in both eyes, as flat and Stereo: it was one
+  bilinear tap, and far detail flickered. The finest detail's flicker over a fifth of a pixel: 8-10 to 6-7 grey levels at 125% and 150%;
+  0.12 ms a frame more on this machine (159 to 156 fps at 150%). Live: `opt scene_area_down 0|1`. Case `supersample`.
+- fake_xr's captures read the picture from memory the CPU caches: a shot took 4.5 s, now 0.3.
+
 ## 2026-12-25 (Savage Wind b418bd1; a flurry rush by swinging; fog, occlusion, debanding and outlines in Multiview; five tests that failed by chance)
 
 - **In Multiview, the default mode, the ground did not blend over what stands in it.** Planks and stones had hard edges on

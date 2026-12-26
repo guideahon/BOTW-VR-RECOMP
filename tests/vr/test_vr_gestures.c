@@ -489,6 +489,20 @@ int main(void) {
         qi.quick_ui = false;
         CHECK(run(&q, qi, 0.8, 0.9) & BIT(VRB_X));
     }
+    VR_TEST("the scope's aim on the right stick: no jump, nor after it until the stick comes back");
+    {
+        vr_gesture_state q = {0};
+        vr_gesture_in qi = base(0);
+        qi.quest = qi.scope = true;
+        qi.ry = 0.9f;
+        CHECK(!(run(&q, qi, 0, 0.5) & BIT(VRB_X)));
+        qi.scope = false;
+        CHECK(!(run(&q, qi, 0.5, 1) & BIT(VRB_X)));
+        qi.ry = 0;
+        run(&q, qi, 1, 1.1);
+        qi.ry = 0.9f;
+        CHECK(run(&q, qi, 1.1, 1.2) & BIT(VRB_X));
+    }
     {
         vr_gesture_state q = {0};
         vr_gesture_in qi = base(0);

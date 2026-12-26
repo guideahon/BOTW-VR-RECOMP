@@ -187,6 +187,12 @@ CASES = [
     ('cook', True, 'cooking at a stable\'s pot: apples held from the inventory, A at the pot, seen in first person to the '
      'dish\'s card and the world after it (I07; no bug yet, 2026-12-26)', [PY, 'tools/vr/test_vr_cook.py', '--exe', '{exe}',
                                                                          '--save', '{save}', '--out', '{out}']),
+    ('scope-look', True, 'the scope opens where the player looks (it opened the way the game\'s camera points), and the right '
+     'stick aims it: up jumped, which put it away, and sideways was snap turning\'s (2026-12-26)',
+     [PY, 'tools/vr/test_vr_scope_look.py', '--exe', '{exe}', '--save', '{save}', '--out', '{out}']),
+    ('supersample', True, 'Render scale over 100% in Multiview averaged over each pixel\'s area in both eyes, as flat and '
+     'Stereo: it was one tap, and far detail flickered (2026-12-26)',
+     [PY, 'tools/vr/test_vr_supersample.py', '--exe', '{exe}', '--save', '{save}', '--out', '{out}']),
     ('ladder-real', True, 'on a real ladder, forward climbs wherever the head looks: BetterVR\'s stick turn (on until '
      '2026-12-12) stopped the climb with the head 90 degrees aside (C34)', [PY, 'tools/vr/test_vr_ladder_real.py', '--exe',
                                                                            '{exe}', '--save', '{save}', '--out', '{out}']),

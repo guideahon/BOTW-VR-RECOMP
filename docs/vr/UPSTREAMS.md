@@ -370,8 +370,8 @@ native build):
 - The (X) 3D guide shows held items and a long-held equipment slot; a new bow crosshair and a **3D arrow counter** by the
   bow hand.
 - The weapon/rune quick selection shows the 3D world (time still frozen) and the HUD stays put while looking around.
-- Bow back on the shoulder brings back the sword and shield; parry a bit more forgiving in first person.
-- Scope and Camera rune open where you look, and the inventory and map open from them.
+- ~~Bow back on the shoulder brings back the sword and shield~~ (2026-12-25, G15); parry a bit more forgiving in first person.
+- ~~Scope and Camera rune open where you look~~ (2026-12-26, P12), and the inventory and map open from them.
 - Horse: the camera turns again while sitting in first person; climbing: Link's body lower and further back.
 - Shop menus no longer freeze the world; movies and subtitles no longer cut off; a smoothing option for recording
   (with O08).

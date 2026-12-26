@@ -492,6 +492,16 @@ void input_cam_frame(float ratio) {
     if ((dx != 0 || dy != 0) && cam_log_left())
         LOG("[mouse] frame: %.1f %.1f counts, ratio %.3f, held %d/%d\n", dx, dy, ratio, (int)mouse_held, (int)test_mouse);
     extern bool bench_active(void);  // (a benchmark's camera is its own, #1330)
+#ifdef SW_VR
+    extern bool vr_scope_look(float *right, float *up);  // (vr_camera.c: the scope opens where the player looks)
+    float right, up;
+    if (cam_native_on() && vr_scope_look(&right, &up)) {
+        float r = ratio > 0.05f ? ratio : 0.05f;
+        cam_vx = (float)(right / (CAM_DEG_PER_TILT * r)), cam_vy = (float)(up * CAM_YAW_PER_PITCH / (CAM_DEG_PER_TILT * r));
+        cam_mouse = true;
+        return;
+    }
+#endif
     if (!cam_native_on() || !(mouse_held || test_mouse) || !g_settings.mouse_camera || tilt_held || (dx == 0 && dy == 0) || bench_active()) {
         cam_mouse = false;
         return;

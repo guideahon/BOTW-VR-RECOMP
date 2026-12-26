@@ -211,6 +211,14 @@ static uint32_t fxvk_memory_type(fxvk *v, uint32_t bits, VkMemoryPropertyFlags w
     return UINT32_MAX;
 }
 
+// ... for a buffer the CPU reads: cached if there is one (a picture read a byte at a time from memory that is not took
+// seconds: a shot of both eyes and two panels 4.5 s, 2026-12-26)
+static uint32_t fxvk_read_memory_type(fxvk *v, uint32_t bits) {
+    const uint32_t want = VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT;
+    uint32_t i = fxvk_memory_type(v, bits, want | VK_MEMORY_PROPERTY_HOST_CACHED_BIT);
+    return i != UINT32_MAX ? i : fxvk_memory_type(v, bits, want);
+}
+
 // ---- swapchains ----
 static const int64_t swapchain_formats[] = {VK_FORMAT_B8G8R8A8_SRGB, VK_FORMAT_R8G8B8A8_SRGB, VK_FORMAT_B8G8R8A8_UNORM,
                                             VK_FORMAT_R8G8B8A8_UNORM, VK_FORMAT_D32_SFLOAT};
@@ -436,9 +444,7 @@ static void fxvk_capture_one(session *s, const XrSwapchainSubImage *si, const ch
     VkMemoryRequirements mr;
     v->f.GetBufferMemoryRequirements(v->dev, buf, &mr);
     VkMemoryAllocateInfo mai = {.sType = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO, .allocationSize = mr.size,
-                                .memoryTypeIndex = fxvk_memory_type(v, mr.memoryTypeBits,
-                                                                    VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT |
-                                                                        VK_MEMORY_PROPERTY_HOST_COHERENT_BIT)};
+                                .memoryTypeIndex = fxvk_read_memory_type(v, mr.memoryTypeBits)};
     VkDeviceMemory mem;
     if (mai.memoryTypeIndex == UINT32_MAX || v->f.AllocateMemory(v->dev, &mai, NULL, &mem) != VK_SUCCESS) {
         v->f.DestroyBuffer(v->dev, buf, NULL);
@@ -549,9 +555,7 @@ static void fxvk_capture_depth(session *s, const XrSwapchainSubImage *si, const 
     VkMemoryRequirements mr;
     v->f.GetBufferMemoryRequirements(v->dev, buf, &mr);
     VkMemoryAllocateInfo mai = {.sType = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO, .allocationSize = mr.size,
-                                .memoryTypeIndex = fxvk_memory_type(v, mr.memoryTypeBits,
-                                                                    VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT |
-                                                                        VK_MEMORY_PROPERTY_HOST_COHERENT_BIT)};
+                                .memoryTypeIndex = fxvk_read_memory_type(v, mr.memoryTypeBits)};
     VkDeviceMemory mem;
     if (mai.memoryTypeIndex == UINT32_MAX || v->f.AllocateMemory(v->dev, &mai, NULL, &mem) != VK_SUCCESS) {
         v->f.DestroyBuffer(v->dev, buf, NULL);

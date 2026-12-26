@@ -8209,7 +8209,9 @@ static void texture_info_(int stage, ShaderInfo *si, int i, VkDescriptorImageInf
             glyph_sheet = et->backend && ((TexBackend *)et->backend)->glyph_scale;
             if (et == scene_up.t && stage == 1) {  // (with the texture's own swizzle: BOTW draws its weapon wheel's
                 // blurred capture of the scene, whose alpha is 0, with alpha forced to 1)
-                view = vk_image_view(scene_up.img, VK_IMAGE_VIEW_TYPE_2D, scene_up.img->format, 0, 1, 0, 1,
+                bool eyes = st_->type == TEXTYPE_2D_ARRAY && scene_up.img->stereo;   // (multiview: mv_scene_down's)
+                view = vk_image_view(scene_up.img, eyes ? VK_IMAGE_VIEW_TYPE_2D_ARRAY : VK_IMAGE_VIEW_TYPE_2D,
+                                     scene_up.img->format, 0, 1, 0, eyes ? 2 : 1,
                                      vk_sample_swizzle(et, e->has_view ? &e->view : NULL), VK_IMAGE_ASPECT_COLOR_BIT);
                 sc[0] = scene_up.sx; sc[1] = scene_up.sy;
             }
@@ -12874,6 +12876,67 @@ static bool mv_scene_post(Prog *pr, CmdRec *r, bool grade, VkImageView lut, cons
                                        fog ? " fog" : "", lines ? " outlines" : "");
     return true;
 }
+// Multiview: Render scale over 100%'s average over each pixel's area (scene_post's `down`, area_down.frag), each eye's
+// layer of the scene into its own of a two-layer image, which the composite, a multiview draw, then samples in place of
+// the scene (scene_up). Without it Multiview took the larger scene down with the composite's one bilinear tap, as flat
+// before #1720. After mv_scene_post, whose passes work at the scene's size. True when the composite reads that image.
+static bool mv_scene_down(Prog *pr, CmdRec *r) {
+    if (scene_up.t || !OPT_ON(SCENE_AREA_DOWN) || render_scale_now() <= RSCALE_100) return false;
+    NvnTexture *t = scene_composite_(pr, r, true), *rt = st.rt.ncolor ? st.rt.color[0] : NULL;
+    TexBackend *b = t ? vk_tex(t, false) : NULL;
+    if (!b || !rt || !b->stereo || b->layers != 2 || !b->image) return false;
+    float osx, osy;
+    renderer_texture_scale(rt, &osx, &osy);
+    uint32_t w = b->width, h = b->height;
+    uint32_t ow = (uint32_t)lroundf(st.viewport[0][2] * osx), oh = (uint32_t)lroundf(st.viewport[0][3] * osy);
+    // (as scene_post's: not at exactly twice the size, where the tap is the 2x2 average already)
+    if (!ow || !oh || w < ow || h < oh || (w <= ow + 1 && h <= oh + 1) || (w == 2 * ow && h == 2 * oh)) return false;
+    VkFormatProperties fp;
+    vkGetPhysicalDeviceFormatProperties(g_vk.phys, b->format, &fp);
+    if (!(fp.optimalTilingFeatures & VK_FORMAT_FEATURE_COLOR_ATTACHMENT_BIT)) return false;
+    vk_end_pass();
+    VkCommandBuffer cb = vk_cmd();
+    static TexBackend img;
+    TexBackend *d = &img;
+    if (d->image && (d->width != ow || d->height != oh || d->format != b->format)) {
+        vk_views_forget(d);
+        vk_defer_image(d->image, d->mem);
+        d->image = VK_NULL_HANDLE;
+        d->mem = VK_NULL_HANDLE;
+    }
+    if (!d->image) {
+        VkImageCreateInfo ci = {.sType = VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO, .imageType = VK_IMAGE_TYPE_2D, .format = b->format,
+                                .extent = {ow, oh, 1}, .mipLevels = 1, .arrayLayers = 2, .samples = VK_SAMPLE_COUNT_1_BIT,
+                                .tiling = VK_IMAGE_TILING_OPTIMAL,
+                                .usage = VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT};
+        VmaAllocationCreateInfo ai = {.usage = VMA_MEMORY_USAGE_AUTO_PREFER_DEVICE};
+        if (vmaCreateImage(g_vk.vma, &ci, &ai, &d->image, &d->mem, NULL) != VK_SUCCESS) {  // (no room: the tap, as before)
+            d->image = VK_NULL_HANDLE;
+            d->mem = VK_NULL_HANDLE;
+            return false;
+        }
+        d->format = b->format; d->width = ow; d->height = oh; d->depth = 1; d->layers = 2; d->levels = 1; d->stereo = true;
+        d->samples = 1; d->aspect = VK_IMAGE_ASPECT_COLOR_BIT; d->base_type = VK_IMAGE_VIEW_TYPE_2D;
+        vk_image_init_layout(cb, d->image, d->aspect);
+        LOG("[post] multiview: the scene %ux%u averaged down to %ux%u per eye\n", w, h, ow, oh);
+    }
+    gp_mark(cb, "scene area down (both eyes)");
+    vk_full_barrier(cb);
+    int keep = vk_eye_layer;
+    float pd[8] = {(float)w / (float)ow, (float)h / (float)oh, 0, 0, (float)w, (float)h};
+    for (int e = 0; e < 2; e++) {
+        vk_eye_layer = e;   // (post_view of a per-eye image: the eye's layer)
+        VkImageView src = post_view(b);
+        post_pass(cb, "area_down.frag", &src, 1, d, pd, false);
+    }
+    vk_eye_layer = keep;
+    vk_full_barrier(cb);
+    scene_up.t = t;
+    scene_up.img = d;
+    scene_up.sx = (float)ow / (float)t->width;
+    scene_up.sy = (float)oh / (float)t->height;
+    return true;
+}
 static float fg_ysign(void);
 static bool invert4(const double *m, double *o);
 static int cam_best(uint32_t w, uint32_t h);
@@ -12909,10 +12972,17 @@ static void scene_post(Prog *pr, CmdRec *r) {
         grade = grade_wanted(&lut, gpc);
     }
     if (mvec_enabled() && mvec_scene_view(pr, r, &taa_t, &taa)) {
-        if (mv_on()) mv_scene_post(pr, r, grade, lut, gpc, cas, true);   // (multiview: TAA per eye done, in place)
+        if (mv_on()) {   // (multiview: TAA per eye done, in place)
+            mv_scene_post(pr, r, grade, lut, gpc, cas, true);
+            mv_scene_down(pr, r);
+        }
         return;
     }
-    if (mv_on() && (grade || cas || ao || fog || deband || outlines_on()) && mv_scene_post(pr, r, grade, lut, gpc, cas, false)) return;
+    if (mv_on() && (grade || cas || ao || fog || deband || outlines_on()) && mv_scene_post(pr, r, grade, lut, gpc, cas, false)) {
+        mv_scene_down(pr, r);
+        return;
+    }
+    if (mv_on() && mv_scene_down(pr, r)) return;
     bool mirror = rt_mirror();
     bool dlss = dlss_wanted();
     bool fsr = fsr_on && g_settings.upscaler == UPSCALE_FSR1;

@@ -1289,6 +1289,68 @@ bool vr_view_heading(float *yaw) {
     return ok;
 }
 
+// The scope (or the Camera rune) is up on the virtual screen: an aiming camera runs and the world is not in the eyes.
+// The right stick is its aim then (vr_input.c)
+bool vr_scope_up(void) {
+    extern bool aim_camera_angles(double *yaw, double *pitch);  // (hle/freecam.c)
+    double yaw, pitch;
+    return vr_paces() && aim_camera_angles(&yaw, &pitch) && !vr_world_view();
+}
+
+// The Sheikah Slate's scope opens the way the player looks (BetterVR 1.0.3). It opens the way the game's camera points,
+// which neither the head nor snap turning moves: with the head at the side, or after a few snaps, it showed somewhere
+// else. While it is up (on the virtual screen) it is turned to the last view of the world drawn before it, through the
+// game's own camera input, as the mouse turns it (hle/input.c input_cam_frame, the game's thread, once a frame); the
+// turn is taken from the view, so that putting the scope away leaves the player looking where he did. The scope has a
+// speed of its own: part of the way each frame, until it is there - half a second at least: the game raises it 7 degrees
+// in its first third - or for a second; the right stick takes over.
+// SAVAGEWIND_VR_SCOPE_LOOK=0: as before. True: turn by *right, *up (degrees) now
+bool vr_scope_look(float *right, float *up) {
+    extern bool control_camera_angles(double *yaw, double *pitch), vr_turn_stick_recent(void);
+    extern bool aim_camera_angles(double *yaw, double *pitch);
+    static int on = -1;
+    if (on < 0) on = !(getenv("SAVAGEWIND_VR_SCOPE_LOOK") && *getenv("SAVAGEWIND_VR_SCOPE_LOOK") == '0');
+    if (!on || !vr_paces()) return false;
+    static struct { bool up, going; float want_yaw, want_pitch, from; uint64_t seen, ns; int frames; } s;
+    uint64_t now = plat_now_ns();
+    double yaw, pitch, game_yaw, game_pitch;
+    if (!vr_scope_up()) {   // (the view of play, kept: the scope's first frames have none)
+        s.up = s.going = false;
+        if (!vr_world_view()) return false;
+        pthread_mutex_lock(&lock);
+        float dx = c.view_out[3] - c.view_out[0], dy = c.view_out[4] - c.view_out[1], dz = c.view_out[5] - c.view_out[2];
+        bool ok = c.out_ok && c.fp_now;
+        pthread_mutex_unlock(&lock);
+        float flat = sqrtf(dx * dx + dz * dz);
+        if (!ok || flat < 1e-3f) return false;
+        s.want_yaw = atan2f(dx, dz) * 57.29578f, s.want_pitch = atan2f(dy, flat) * 57.29578f, s.seen = now;
+        return false;
+    }
+    if (!aim_camera_angles(&yaw, &pitch) || !control_camera_angles(&game_yaw, &game_pitch)) return false;
+    if (!s.up) {
+        s.up = true;
+        if (!s.seen || now - s.seen > 1000000000ull) return false;   // (third person, a menu before it)
+        s.want_pitch = s.want_pitch > 60 ? 60 : s.want_pitch < -60 ? -60 : s.want_pitch;   // (well inside the scope's own limits)
+        s.from = (float)game_yaw, s.ns = now, s.frames = 0, s.going = true;
+    }
+    if (!s.going) return false;
+    float ey = remainderf(s.want_yaw - (float)yaw, 360), ep = s.want_pitch - (float)pitch;
+    bool there = fabsf(ey) < 0.7f && fabsf(ep) < 0.7f;
+    if ((there && now - s.ns > 500000000ull) || now - s.ns > 1000000000ull || (s.frames && vr_turn_stick_recent())) {
+        s.going = false;
+        float by = remainderf((float)game_yaw - s.from, 360);
+        pthread_mutex_lock(&lock);
+        c.turn = remainderf(c.turn - by / 57.29578f, 2 * VR_PI);
+        pthread_mutex_unlock(&lock);
+        LOG("[vr] the scope turned %.0f degrees to where the player looks, %s: %.1f, %.1f degrees off after %d frames\n", by,
+            there ? "there" : "not all the way", ey, ep, s.frames);
+        return false;
+    }
+    s.frames++;
+    *right = -ey * 0.6f, *up = ep * 0.6f;
+    return true;
+}
+
 // The anchor is the last camera's; Link's skeleton and the actors are calculated before this frame's camera, after
 // his move, so on the move his arms (and what they hold) were placed one step behind the eye - at a run, on a horse,
 // the hands slid away from where the controllers are. The anchor is carried along by how far Link has moved since

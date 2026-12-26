@@ -158,6 +158,7 @@ typedef struct {
                                 // grip's A would make him jump; the horse's spur, brake, pat and soothing are not for it)
     bool quest;                 // the Quest layout (above)
     bool quick_ui;              // the game's quick selector is open (including the rune menu)
+    bool scope;                 // the scope (or the Camera rune) is up: the right stick is its aim, not the jump's
     bool trigger_menus;         // ... its triggers held open the hands' quick menus (off: BetterVR's triggers, the menus
                                 // the shoulders' grips only; SAVAGEWIND_VR_TRIGGER_MENUS=1)
     float ry;                   // the right stick's up-down (-1..1)
@@ -190,6 +191,7 @@ typedef struct {
     // rune holds by the hand's motion from where the grip went down
     bool mag[2];
     vr_g3 mag_from[2];
+    bool stick_aimed;           // the right stick aims the scope, or has not come back since
     float stick_ry;             // out: the right stick's up-down to give the game (valid when stick_ry_set)
     bool stick_ry_set;
     double menu_t0[2];          // when each hand's quick menu opened
@@ -502,7 +504,10 @@ static inline uint64_t vr_gestures(vr_gesture_state *s, const vr_gesture_in *in)
     if (in->quest) {   // (B a tap: held it would run, which is the left stick's click held here)
         if (in->b && !s->b_was) vr_g_tap(s, VRB_B, now);
         s->b_was = in->b;
-        if (in->ry > VR_G_JUMP_STICK && !in->magnesis && !in->quick_ui && !in->y && !vr_g_quick_menu(s))
+        // (the stick up aimed the scope: no jump until it has come back)
+        if (in->scope) s->stick_aimed = true;
+        else if (in->ry < VR_G_JUMP_STICK / 2) s->stick_aimed = false;
+        if (in->ry > VR_G_JUMP_STICK && !in->magnesis && !in->quick_ui && !in->y && !s->stick_aimed && !vr_g_quick_menu(s))
             b |= 1ull << VRB_X;
     } else if (in->b) {
         b |= 1ull << VRB_X;

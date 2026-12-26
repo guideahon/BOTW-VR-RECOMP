@@ -192,6 +192,7 @@ static struct {
     uint32_t masked;       // buttons down when the mode changed (bits: A B X Y, the clicks, menu, triggers, grips), left out until let go
     uint32_t menus;        // times a menu mode began (for `vr`)
     int32_t raw_ry;        // the right stick's up-down as the player pushes it (before the gestures' magnesis)
+    bool scope;            // the scope or the Camera rune is up (vr_camera.c vr_scope_up): the right stick aims it
     _Atomic bool magnesis; // vr_magnesis.c drives what Magnesis holds by the hand: the right stick is its pull only
 } in = {.lock = PTHREAD_MUTEX_INITIALIZER, .turn_speed = 1};
 
@@ -618,7 +619,7 @@ static uint64_t gestures(const vr_pad_in *p, double now) {
     g.a = p->a, g.b = p->b, g.x = p->x, g.y = p->y, g.lclick = p->lclick, g.rclick = p->rclick;
     extern bool framepace_quick_ui(void);
     g.quest = in.quest, g.ry = p->ry, g.magnesis = in.magnesis, g.shield_up = in.shield;
-    g.quick_ui = framepace_quick_ui();
+    g.quick_ui = framepace_quick_ui(), g.scope = in.scope;
     {
         static int tm = -1;
         if (tm < 0) tm = getenv("SAVAGEWIND_VR_TRIGGER_MENUS") && *getenv("SAVAGEWIND_VR_TRIGGER_MENUS") == '1';
@@ -861,6 +862,12 @@ static void update(void) {
         rumble_tick(now);
         return;
     }
+    // The scope and the Camera rune, on the virtual screen: the right stick aims them. Pushed up it jumped (X, which puts
+    // the scope away) and sideways it was snap turning's, so neither could be aimed (test_vr_scope_look.py, 2026-12-26)
+    extern bool vr_scope_up(void);
+    in.scope = vr_scope_up();
+    bool snapping = in.pad.snap;
+    if (in.scope) in.pad.snap = in.pad.snap_armed = false;
     if (in.bettervr) {
         vr_pad_in sticks = p;   // (the sticks and snap turning from the classic map; the buttons from the gestures)
         sticks.a = sticks.b = sticks.x = sticks.y = sticks.lclick = sticks.rclick = false;
@@ -881,6 +888,7 @@ static void update(void) {
         vr_pad_map(&in.pad, &p, now / 1e9, &in.out);
         in.raw_ry = in.out.ry;
     }
+    in.pad.snap = snapping;
     if (in.out.overlay) menu_request_overlay_toggle();
     bool quick = vr_g_quick_menu(&in.gest) || framepace_quick_ui();
     if (in.magnesis && !quick) in.out.rx = in.out.ry = 0, in.out.snap = 0;   // (the right stick pulls or pushes it)
@@ -977,7 +985,7 @@ void vr_input_apply(uint64_t *b, int32_t *lx, int32_t *ly, int32_t *rx, int32_t 
     walking = walking < 0.15f ? 0 : walking > 1 ? 1 : walking;   // (the sticks' rest: none)
     turning = turning < 0.15f ? 0 : turning;
     moving.stick = walking > turning ? walking : turning;
-    if (turning > 0) moving.turned_ns = plat_now_ns();
+    if (turning > 0 || (in.scope && abs(*ry) > 4915)) moving.turned_ns = plat_now_ns();
 }
 
 // Savage Wind Configuration in the headset (ui/launcher.mm): the controllers as they are, none of the game's mapping or
