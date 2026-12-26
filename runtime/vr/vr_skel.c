@@ -167,7 +167,8 @@ static struct {
     // first person: his body's turn to the head's way this frame (body_turn), for the models hanging from him
     bool body_ok;
     vr_quat body_q;
-    vr_vec3 body_pivot;
+    vr_vec3 body_pivot;      // (he is turned about it ...)
+    vr_vec3 body_to;         // (... and it is put here: behind the eye, vr_body_offset)
     float body_turned;       // (radians, the last turn: the log)
     uint64_t body_frame;     // (k.frames after the Link calc that made it)
     float body_pre[160][3];  // his bones' places before the turn (what hangs from him is near one of them)
@@ -229,6 +230,9 @@ bool vr_skel_facing(float *yaw) {
     memcpy(yaw, &b, 4);
     return true;
 }
+
+// his body is drawn turned to the view now (body_turn; not while he climbs, swims, rides or glides)
+bool vr_body_follows(void) { return k.body_ok && k.body_frame + 2 >= k.frames; }
 
 // Link's head bone in the world as last animated (the `vr` command: how far the eye is from it); false when not seen
 bool vr_skel_head_world(float out[3]) {
@@ -649,6 +653,12 @@ static void body_turn(uint64_t world, const skel_info *s, bool arms, const doubl
     float d = remainderf(view - body, 2 * 3.14159265f);
     k.body_q = vr_quat_yaw(d);
     k.body_pivot = vr_v3((float)lp[0], r[13], (float)lp[2]);
+    {
+        extern void vr_body_offset(float *x, float *z);
+        float ox, oz;
+        vr_body_offset(&ox, &oz);
+        k.body_to = vr_v3_add(k.body_pivot, vr_v3(ox, 0, oz));
+    }
     k.body_ok = true;
     k.body_turned = d;
     {
@@ -660,7 +670,7 @@ static void body_turn(uint64_t world, const skel_info *s, bool arms, const doubl
     k.body_frame = k.frames + 1;
     k.body_npre = s->n < 160 ? s->n : 160;
     for (int i = 0; i < k.body_npre; i++) memcpy(k.body_pre[i], bone_m(world, i) + 12, sizeof k.body_pre[i]);
-    for (int i = 0; i < s->n; i++) vr_bm_turn(bone_m(world, i), k.body_q, k.body_pivot, k.body_pivot);
+    for (int i = 0; i < s->n; i++) vr_bm_turn(bone_m(world, i), k.body_q, k.body_pivot, k.body_to);
 }
 
 // the same turn on a model that hangs from him (an armor piece, a weapon on his back): its root near one of his bones
@@ -731,7 +741,7 @@ static void body_turn_other(uint64_t world, uint64_t skel, const char *name) {
     }
     if (!on) return;
     int nb = bone_count(skel);
-    for (int i = 0; i < nb; i++) vr_bm_turn(bone_m(world, i), k.body_q, k.body_pivot, k.body_pivot);
+    for (int i = 0; i < nb; i++) vr_bm_turn(bone_m(world, i), k.body_q, k.body_pivot, k.body_to);
 }
 
 static void hide_head(uint64_t world, const skel_info *s, bool every) {
@@ -1199,6 +1209,22 @@ static void skel_calc(uint64_t model) {
             break;
         }
         if (!in_hand && arms) body_turn_other(world, skel, n);   // (on his back, his hip: turned with his body)
+        return;
+    }
+    // the quiver on his back and the Sheikah Slate at his hip (Item_Conductor), drawn as themselves: turned with his body
+    // too - with the head turned they stayed where the game's body has them, hanging in the air (until 2026-12-26). The
+    // Slate in a hand is carried by the hand
+    bool slate = !strcmp(n, "Item_Conductor");
+    if (slate || !strncmp(n, "Weapon_", 7)) {
+        if (!arms) return;
+        vr_vec3 p = vr_bm_pos(bone_m(world, 0));
+        for (int side = 0; slate && side < 2; side++) {
+            if (!k.hand[side].ok || vr_v3_len(vr_v3_sub(p, vr_bm_pos(k.hand[side].before))) > 0.05f) continue;
+            int nb = bone_count(skel);
+            for (int i = 0; i < nb; i++) vr_bm_mul(k.hand[side].delta, bone_m(world, i), bone_m(world, i));
+            return;
+        }
+        body_turn_other(world, skel, n);
         return;
     }
     if (strncmp(n, "Armor_", 6)) return;

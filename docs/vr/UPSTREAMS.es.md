@@ -325,7 +325,7 @@ pueden no pasar en la build nativa):
   2026-12-25). Stereo sin definir: ese registro muestrea muy pocos cuadros para distinguir sus ojos.
 - Crash en Magnesis o Stasis cuando desaparece el objeto apuntado (también Savage Wind #1829). Lo que escribimos nosotros
   en el objeto (el giro de la muñeca) está protegido desde el 2026-12-25; el crash del propio juego, si acá lo hay, sin mirar.
-- El mundo que se mueve con la cabeza dentro de una Bestia Divina.
+- ~~El mundo que se mueve con la cabeza dentro de una Bestia Divina~~: hecho 2026-12-26, propio: las cámaras del paisaje de afuera se dejan como están y el ojo queda quieto al girar la cabeza (caso `world-still`).
 - ~~**Ráfaga de golpes al blandir la espada** (un gesto)~~: hecho el 2026-12-25, implementación propia (A11).
 - Cascadas de sombras mezcladas, para que la línea entre ellas no se mueva al inclinar la cabeza.
 - La guía 3D (X) muestra los objetos en mano y un espacio de equipo mantenido; nueva mira del arco y un **contador de

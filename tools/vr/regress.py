@@ -265,6 +265,13 @@ CASES = [
      [PY, 'tools/vr/test_vr_two_hands.py', '--save', '{save}', '--out', '{out}']),
     ('window', False, 'the monitor\'s window shows one eye in Stereo, not both in turn (a test the suite did not have until 2026-12-26)',
      [PY, 'tools/vr/test_vr_window.py', '--save', '{save}', '--out', '{out}']),
+    ('air-slices', False, 'the light shafts\' veil over the air stopped short of the left edge of Stereo\'s left eye, a band of '
+     'bluer sky: it reaches every edge, both modes (2026-12-26)',
+     [PY, 'tools/vr/test_vr_air_slices.py', '--exe', '{exe}', '--save', '{save}', '--out', '{out}']),
+    ('world-still', False, 'the world moving or turning by itself inside the Divine Beasts, the land outside from the wrong place: '
+     'the pictures turned back by the head\'s turn match, in the four and on the Plateau; the eye going round 22 cm as '
+     'the head turned, and the quiver and the Slate left in the air (2026-12-26)',
+     [PY, 'tools/vr/test_vr_world_still.py', '--exe', '{exe}', '--save', '{save}', '--out', '{out}']),
     ('supersample', True, 'Render scale over 100% in Multiview averaged over each pixel\'s area in both eyes, as flat and '
      'Stereo: it was one tap, and far detail flickered (2026-12-26)',
      [PY, 'tools/vr/test_vr_supersample.py', '--exe', '{exe}', '--save', '{save}', '--out', '{out}']),
