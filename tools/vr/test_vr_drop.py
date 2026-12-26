@@ -8,38 +8,14 @@ item dropped and completed, and its model then lies away from Link's hand, lower
 import argparse
 import os
 import re
+import subprocess
 import sys
 import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import re_run  # noqa: E402
-import perf_routes  # noqa: E402
+import handsim  # noqa: E402
 
 WAIST = '0.25 1.0 0.05'
-
-
-def script(item):
-    hand = 'left' if item == 'bow' else 'right'
-    grip = '/user/hand/%s/input/squeeze/value' % hand
-    shoulder = '-0.15 1.65 0.12' if item == 'bow' else '0.15 1.65 0.12'
-    rest = '-0.25 1.3 -0.4' if item == 'bow' else '0.25 1.3 -0.4'
-    lines = ['0 head 0 1.7 0 0 0 0', '0 hand left -0.25 1.0 -0.35 0 0 0']
-    for k in range(1, 40):
-        t = 40.0 * k
-        lines += ['%.2f hand %s %s 0 0 0' % (t, hand, rest), '%.2f value %s 0' % (t, grip),
-                  '%.2f hand %s %s 0 0 0' % (t + 4, hand, rest),
-                  '%.2f hand %s %s 0 0 0' % (t + 4.5, hand, shoulder),
-                  '%.2f value %s 1' % (t + 5, grip), '%.2f value %s 0' % (t + 5.2, grip),
-                  '%.2f hand %s %s 0 0 0' % (t + 6, hand, shoulder),
-                  '%.2f hand %s %s 0 0 0' % (t + 7, hand, rest),
-                  '%.2f hand %s %s 0 0 0' % (t + 9, hand, rest),
-                  '%.2f hand %s %s 0 0 0' % (t + 9.5, hand, WAIST),
-                  '%.2f value %s 0' % (t + 10, grip), '%.2f value %s 1' % (t + 10.1, grip),
-                  '%.2f value %s 0' % (t + 12, grip),
-                  '%.2f hand %s %s 0 0 0' % (t + 12.5, hand, WAIST),
-                  '%.2f hand %s %s 0 0 0' % (t + 13, hand, rest)]
-    lines.sort(key=lambda l: float(l.split()[0]))
-    return lines
 
 
 def main():
@@ -50,23 +26,36 @@ def main():
     a = ap.parse_args()
     env = {'SAVAGEWIND_VR_TRACE_GESTURES': '1', 'SAVAGEWIND_VR_LOG_MODELS': 'Weapon_', 'FAKE_XR_CAPTURE_EVERY': '0',
            'SAVAGEWIND_VR_TRACE_DROP': '1'}
+    # (a weapon of the kind in hand: the 100% save's own is the Master Sword, which cannot be dropped and is one-handed)
+    save = os.path.abspath(a.out) + '_save'
+    subprocess.run([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'save_equip.py'), a.save, save,
+                    'Weapon_Sword_001'], check=True)
     logpath = os.path.join(a.out, 'game.log')
-    game, proc, log = re_run.boot(a.save, a.out, env, script(a.item))
+    # (live: the headset's clock runs faster than the real one here, and a scripted hold was too short)
+    sim = handsim.Sim(save, a.out, env)
+    game, proc = sim.game, sim.proc
+    hand, x = ('left', -1) if a.item == 'bow' else ('right', 1)
     try:
-        # The first scripted cycle can finish during boot. Stop after its native drop instead of waiting for another
-        # cycle, which could act on different equipment left in the copied save.
-        deadline = time.monotonic() + 90
-        while time.monotonic() < deadline:
-            text = open(logpath, 'rb').read().decode('utf-8', 'replace')
-            if re.search(r'\[quick-drop\] equipped native drop completed name=Weapon_', text):
-                time.sleep(1)  # let the dropped actor settle on the ground
+        sim.run('head 0 1.7 0 0 0 0')
+        sim.run('pose ahead')
+        done = False
+        for _ in range(3):   # (the weapon out: a short grip over the shoulder; then dropped: the grip held at the right waist)
+            sim.run('move %s %.2f 1.65 0.12 0 0 0 0.4' % (hand, 0.15 * x))
+            sim.run('tap grip ' + hand)
+            sim.run('move %s %.2f 1.35 -0.40 0 0 0 0.4' % (hand, 0.2 * x))
+            time.sleep(2)
+            sim.run('move %s %s 0 0 0 0.5' % (hand, WAIST))
+            sim.run('grip %s 1' % hand)
+            time.sleep(2)
+            sim.run('grip %s 0' % hand)
+            sim.run('move %s %.2f 1.35 -0.40 0 0 0 0.4' % (hand, 0.2 * x))
+            time.sleep(1.5)   # (the dropped weapon settles on the ground)
+            done = b'equipped native drop completed name=Weapon_' in open(logpath, 'rb').read()
+            if done or proc.poll() is not None:
                 break
-            if proc.poll() is not None:
-                break
-            time.sleep(0.2)
         pos = game.cmd('pos', ok=False) if proc.poll() is None else {}
     finally:
-        perf_routes.stop_game(game, proc, log)
+        sim.stop()
     text = open(logpath, 'rb').read().decode('utf-8', 'replace')
     first = re.search(r'\[quick-drop\] equipped native drop pending', text)
     mark = first.start() if first else len(text)

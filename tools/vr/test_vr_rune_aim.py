@@ -17,20 +17,9 @@ import sys
 import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import re_run  # noqa: E402
-import perf_routes  # noqa: E402
+import handsim  # noqa: E402
 
-PITCH = {'ahead': 0, 'up': 35, 'down': -35}
-
-
-def script():
-    lines = ['0 head 0 1.7 0 0 0 0', '0 hand left -0.25 1.2 -0.3 0 0 0']
-    for k in range(300):   # ahead, up, down: 4 s each, over and over (the game's boot takes a while)
-        for i, ph in enumerate(('ahead', 'up', 'down')):
-            t = 12.0 * k + 4 * i
-            for dt in (0.01, 3.99):
-                lines.append('%.2f hand right 0.25 1.3 -0.3 0 %d 0' % (t + dt, PITCH[ph]))
-    return sorted(lines, key=lambda line: float(line.split()[0]))
+Y = '/user/hand/left/input/y/click'
 
 
 def main():
@@ -43,18 +32,30 @@ def main():
     if a.stereo:
         env['SAVAGEWIND_VR_STEREO'] = '1'
     out = a.out
-    game, proc, log = re_run.boot(a.save, out, env, script())
+    sim = handsim.Sim(a.save, out, env)
+    game, r = sim.game, sim.run
     try:
+        r('head 0 1.7 0 0 0 0')
+        r('move left -0.25 1.2 -0.3 0 0 0 0.1')
+        r('move right 0.25 1.3 -0.3 0 0 0 0.1')
+        r('button %s 1' % Y)   # (the rune menu: Magnesis, one push right from its row's start; the save's own is the bombs)
+        time.sleep(1.0)
+        for _ in range(6):
+            r('stick right -1 0'); time.sleep(0.15); r('stick right 0 0'); time.sleep(0.25)
+        r('stick right 1 0'); time.sleep(0.05); r('stick right 0 0'); time.sleep(0.6)
+        r('button %s 0' % Y); time.sleep(1.5)
         game.cmd('hold', 'l', ok=False)
         time.sleep(3.0)
         mark = os.path.getsize(os.path.join(out, 'game.log'))
-        time.sleep(14.0)
+        for pitch in (0, 35, -35, 0, 35, -35):   # the hand ahead, up, down
+            r('move right 0.25 1.3 -0.3 0 %d 0 0.1' % pitch)
+            time.sleep(1.5)
         v = game.cmd('vr', ok=False, timeout=60)
         aims, dots = int(v.get('rune_aims', 0)), int(v.get('arc_frames', 0))
-        game.cmd('shot', os.path.relpath(os.path.join(os.path.abspath(out), 'aim.png'), re_run.T.TREE), ok=False)
+        r('shot aim')
     finally:
         game.cmd('release', 'l', ok=False)
-        perf_routes.stop_game(game, proc, log)
+        sim.stop()
     text = open(os.path.join(out, 'game.log'), 'rb').read().decode('utf-8', 'replace')
     first = re.findall(r'\[vr-rune\] pick at ([\d.]+) ([\d.]+)', text)
     later = re.findall(r'\[vr-rune\] pick at ([\d.]+) ([\d.]+)', text[mark:])

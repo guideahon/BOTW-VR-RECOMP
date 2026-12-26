@@ -103,12 +103,39 @@ try:
         print('pats seen', text.count('[vr] riding: L (pet the horse)'), 'flags %x' % flags(), flush=True)
         sim.run('shot pat')
         sim.run('xshot mounted_eye')
-        p0 = g.cmd('pos', ok=False)
+        # the view turned by the right stick on the horse (BetterVR 1.0.3 mended it there), standing and, below, walking;
+        # early, while it is calm: after the brake a wild one had thrown him off
+        def turn_view(how):
+            def yaw():
+                return float(g.cmd('vr', ok=False, timeout=60).get('view_yaw', 999))
+            y0 = yaw()
+            sim.run('stick right 1 0')
+            time.sleep(0.4)
+            sim.run('stick right 0 0')
+            time.sleep(0.2)
+            y1 = yaw()
+            time.sleep(0.8)
+            print('view %s turned %.1f then %.1f flags %x' % (how, math.remainder(y1 - y0, 360), math.remainder(yaw() - y0, 360),
+                                                              flags()), flush=True)
+        time.sleep(1)
+        turn_view('standing')
+        g.cmd('press', 'l', '4', ok=False)
         A = '/user/hand/right/input/a/click'
-        sim.run('stick left 0 1')                 # walk the horse
-        time.sleep(3)
+        # walk the horse where the view looks; another way if it has a rock or the river before it (2026-12-26: caught at
+        # the river's edge in both runs, 0.2 m)
+        for way in range(4):
+            p0 = g.cmd('pos', ok=False)
+            sim.run('stick left 0 1')
+            time.sleep(3)
+            p1 = g.cmd('pos', ok=False)
+            w = math.hypot(p1['x'] - p0['x'], p1['z'] - p0['z'])
+            print('walked', round(w, 2), flush=True)
+            if w > 2:
+                break
+            sim.run('stick left 0 0')
+            turn_view('blocked')
+        turn_view('walking')
         p1 = g.cmd('pos', ok=False)
-        print('walked', round(math.hypot(p1['x'] - p0['x'], p1['z'] - p0['z']), 2), flush=True)
         sim.run('button %s 1' % A)                # spur (right A on a horse)
         time.sleep(0.3)
         sim.run('button %s 0' % A)

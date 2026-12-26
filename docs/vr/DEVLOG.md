@@ -7,6 +7,20 @@ engineering: [re-notes.md](re-notes.md); the state of every feature: [FEATURES.m
 
 ## 2026-12-26 (elemental blades and magic rods do their magic when swung; the scope and the Camera rune open where you look and are aimed; render scale over 100% in Multiview; captures 15 times faster)
 
+- **The drop gesture dropped nothing since 2026-12-10** (release 2026.12.10.2 too): Savage Wind 0.7.2 moved the quick selector's
+  drop from Y to X, with Y to sort, and the gesture went on pressing Y. It presses X now, and a build fails if the two part
+  again. Found by a test that was in no suite: case `drop`.
+- **A fire hardly lit the ground about it in Multiview, and what it lit changed as the head tilted**: upside down, the inside of
+  the pot over it. The lighting makes each pixel's place from its depth and the view's centre, which the game's function for
+  those constants (main+0x1238e6c) read from its own projection: 0, while the eyes' field is off-centre. Every point was 0.4 m
+  off at 3 m in fake_xr. The two loads there now give the field's centre (sites `view_offset_ctx`, `view_offset_scene`: the
+  game code is generated again). It replaces the 2026-11-27 fix, which mended the block as it was bound and in Stereo alone
+  (`SAVAGEWIND_VR_RAY_FIX`, gone). `SAVAGEWIND_VR_LIGHT_OFFSET=0`: as before. Cases `fire-ground`, `fire-ground-stereo`. Not
+  seen in a headset.
+- **Flames stay upright in the world with the head tilted 45 degrees**: BetterVR 1.0.3's particle fix is not needed for fire.
+  The far fog has not been checked.
+- **Tests that had gone stale**: 21 VR tests were in no suite, and 11 of them failed.
+  Ten were stale; `drop` had found a real fault. They are cases now.
 - **The quick menus open over the world in 3D**, as BetterVR 1.0.3 (our own implementation). The game draws no scene while
   one is up, only a flat blurred copy of the window, shown until now on the virtual screen. The eyes keep their last
   pictures of the world, sharp, in depth and where they were as the head turns, and the menu alone floats before them where

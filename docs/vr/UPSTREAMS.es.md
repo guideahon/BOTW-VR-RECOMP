@@ -318,7 +318,8 @@ Revisado el 2026-12-23: **1.0.3** (59f6193, publicado el 2026-12-19, "Fog, flurr
 para BETTERVR-GAP.es.md (todavía sin agregar: cada una pide mirar FEATURES.es.md y el visor primero, porque varias
 pueden no pasar en la build nativa):
 - **Las partículas y la niebla lejana miran a la posición del jugador en el mundo**, no a la rotación de la cabeza
-  (cada partícula con un shader nuevo). Acá: ver si los billboards giran con la cabeza en el visor.
+  (cada partícula con un shader nuevo). Acá: las llamas de un fuego quedan verticales con la cabeza inclinada 45 grados (fake_xr,
+  2026-12-26); la niebla lejana, sin revisar.
 - ~~**El cel-shading difiere entre ojos** porque la exposición se mide por ojo~~: no en Multiview, el modo por defecto (un
   cuadro del juego por par, cada textura de exposición leída una vez para los dos ojos, `SAVAGEWIND_LOG_EXPOSURE=1`,
   2026-12-25). Stereo sin definir: ese registro muestrea muy pocos cuadros para distinguir sus ojos.

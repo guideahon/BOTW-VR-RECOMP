@@ -1108,6 +1108,18 @@ def _persp_matrix_offset(gen, a):
             f'  /* {a:#x}: ldp s4, s5, [x0, #0xb4] (perspective matrix: offset) */')
 
 
+# The lighting passes' constants of the view (1.9.0 0x7001238e6c): tan(fovy / 2) x aspect, the tangent itself and the
+# centre of the view, from the projection's own offset, twice. In VR each eye's frustum is off-centre by an offset the
+# runtime gives to the matrix alone: a pixel's place made from its depth was off by the centre
+# (runtime/nvn/output_scale.c rt_view_offset).
+
+def _view_offset(gen, a):
+    assert _word(gen, a) == 0x2d568d02, hex(_word(gen, a))  # ldp s2, s3, [x8, #0xb4]
+    return ('{ extern void rt_view_offset(uint64_t, uint32_t *, uint32_t *); uint32_t x = LD32(c->x[8] + 0xb4), '
+            'y = LD32(c->x[8] + 0xb8); rt_view_offset(c->x[8], &x, &y); c->v[2] = x; c->v[3] = y; }'
+            f'  /* {a:#x}: ldp s2, s3, [x8, #0xb4] (the view\'s centre for the lighting) */')
+
+
 # Perspective projections' screen position to camera position (their vtable +0x68; 1.8.2 0x7000da14c0): the game
 # places some things on screen with it (the menus' cursor corners), so it takes the same widened view as the matrix.
 
@@ -2662,6 +2674,8 @@ PATCHES = {
     'fx_shader_step': _fx_shader_step,
     'persp_matrix': _persp_matrix,
     'persp_matrix_offset': _persp_matrix_offset,
+    'view_offset_ctx': _view_offset,
+    'view_offset_scene': _view_offset,
     'persp_unproject_y': _persp_unproject_y,
     'persp_unproject_x': _persp_unproject_x,
     'persp_own_begin': _persp_own(1),

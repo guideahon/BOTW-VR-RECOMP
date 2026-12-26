@@ -358,7 +358,7 @@ Reviewed 2026-12-23: **1.0.3** (59f6193, released 2026-12-19, "Fog, flurry rushe
 BETTERVR-GAP.md (not added yet: each needs a look at FEATURES.md and the headset first, as several may not happen in the
 native build):
 - **Particles and far fog face the player's position in the world**, not the head's rotation (every particle gets a new
-  shader). Here: check whether the billboards turn with the head in the headset.
+  shader). Here: a fire's flames stay upright with the head tilted 45 degrees (fake_xr, 2026-12-26); the far fog not checked.
 - ~~**Cel-shading differs between the eyes** because exposure is measured per eye~~: not in Multiview, the default (one game
   frame a pair, each exposure target read back once for both eyes, `SAVAGEWIND_LOG_EXPOSURE=1`, 2026-12-25). Stereo not
   settled: that log samples too few frames to tell its eyes apart.

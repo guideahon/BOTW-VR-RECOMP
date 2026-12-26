@@ -957,6 +957,27 @@ static float halton(uint32_t i, uint32_t b) {
     return r;
 }
 
+// The world view's offset as the lighting passes' constants take it (tools/patches.py _view_offset; x, y as float bits).
+// VR: with the eye's off-centre frustum, as its matrix has it. Those passes make a pixel's place from its depth with it
+// (the light volumes' cbuf 3 row 13: tan x, -tan y, the centre). With 0 there every point was off by the centre's
+// tangent - 0.4 m at 3 m in fake_xr -, and a fire no longer lit the ground about it, or lit the inside of the pot over
+// it with the head upside down (2026-12-26). SAVAGEWIND_VR_LIGHT_OFFSET=0: as before
+void rt_view_offset(uint64_t proj, uint32_t *x, uint32_t *y) {
+#ifdef SW_VR
+    static int on = -1;
+    if (on < 0) on = !(getenv("SAVAGEWIND_VR_LIGHT_OFFSET") && *getenv("SAVAGEWIND_VR_LIGHT_OFFSET") == '0');
+    float zfar, ox, oy;
+    memcpy(&zfar, (const void *)(uintptr_t)(proj + 0x9c), 4);
+    if (!on || !(zfar > 10001)) return;
+    memcpy(&ox, x, 4), memcpy(&oy, y, 4);
+    extern bool vr_persp_offset(float *, float *);
+    vr_persp_offset(&ox, &oy);
+    memcpy(x, &ox, 4), memcpy(y, &oy, 4);
+#else
+    (void)proj, (void)x, (void)y;
+#endif
+}
+
 // A perspective view's offset (x, y: fractions of its width and height, as float bits; tools/patches.py
 // _persp_matrix_offset), for a view rt_persp widens: the same distance in its 16:9 part (x / shape; on a taller window
 // y x shape), so what the game moves to a side lines up with the 16:9 layout around it. The world camera's also gets

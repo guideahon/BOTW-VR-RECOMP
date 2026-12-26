@@ -37,7 +37,7 @@ Resumen: 212 features; implementadas 196, validadas por IA 188, validadas por hu
 | V16 | Si se pierde la sesión sigue en plano | Mod | ✅ | ✅ | ⬜ | Cerrar Virtual Desktop jugando: el juego sigue en el monitor |
 | V17 | Upscaler Snapdragon GSR (una pasada, sin historia; test_vr_video.py) | Mod | ✅ | ✅ | ⬜ | Video avanzado > Upscaler: Snapdragon GSR y una escala de render menor: bordes nítidos, sin fantasmas |
 | V18 | Filas de rendimiento en la página VR (overlay de FPS, escala de render, upscaler, su modo o Dinámico, anti-aliasing) | Mod | ✅ | 🟡 | ⬜ | Opciones > VR: cambiarlas jugando con el overlay de FPS y ver cómo se mueven los fps |
-| V19 | Estéreo: la luz de antorchas y fuego en el mismo lugar en los dos ojos (el campo descentrado de cada ojo dado a las luces locales; SAVAGEWIND_VR_RAY_FIX=0: como el juego) | Mod | ✅ | ✅ | ⬜ | Kakariko de noche: los faroles iluminan el mismo lado en cada ojo |
+| V19 | La luz de antorchas y fuego en su lugar, igual en los dos ojos y con la cabeza inclinada (el campo descentrado de los ojos dado a la iluminación; SAVAGEWIND_VR_LIGHT_OFFSET=0: como el juego) | Mod | ✅ | ✅ | ⬜ | Kakariko de noche: los faroles iluminan el mismo lado en cada ojo |
 | V20 | Niebla volumétrica, Oclusión ambiental más fina, Debanding y Contornos en cada ojo, también en Multiview (test_vr_scene_post.py) | SW | ✅ | ✅ | ⬜ | Video avanzado y Accesibilidad > Contornos: prender cada uno jugando; igual en los dos ojos, sin parpadeo, y mirar los fps |
 
 ## P. Vista y cámara

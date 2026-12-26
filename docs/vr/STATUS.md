@@ -9,7 +9,7 @@ was done day by day: [DEVLOG.md](DEVLOG.md). The upstreams and what is pending f
 
 **Numbers:** 212 features; 196 implemented, 188 validated by the automated tests (fake_xr, the hand simulator), 4
 validated in the headset, 1 failing in the headset (O18, Multiview). The regression suite
-(`tools/vr/regress.py`, [TESTING.md](TESTING.md)) has 80 cases (27 for 2026.12.10.2); each of the 80 has passed (2026-12-26: 65 of the 68 run before the last whole run was cut short, then the other three and the nine left run again on the same build; `quickmenu-world`, `quickmenu-world-stereo` and `arrow-count` added after it; the whole suite has not yet run on the code with them).
+(`tools/vr/regress.py`, [TESTING.md](TESTING.md)) has 103 cases (27 for 2026.12.10.2). Each has passed at some point, on different builds (2026-12-26: 21 that were in no suite, `fire-ground` and `fire-ground-stereo` added); the whole suite has not yet run on this code.
 
 ## Where the code is
 

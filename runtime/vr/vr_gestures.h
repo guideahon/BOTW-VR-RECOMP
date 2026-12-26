@@ -217,6 +217,9 @@ typedef struct {
     bool drop_done[2];
 } vr_gesture_state;
 
+// the quick selector's drop button (runtime/quick_drop.h QUICK_DROP_BUTTON). It was Y until Savage Wind 0.7.2 made Y
+// sort and X drop: the gesture went on pressing Y and dropped nothing (2026-12-10 to 26)
+#define VR_G_DROP_BUTTON VRB_X
 #define VR_G_DROP_PRESS 0.9      // s into a drop: the quick menu is open, the drop button is tapped
 #define VR_G_DROP_END 1.4        // s: the d-pad let go, the menu closes
 
@@ -335,7 +338,7 @@ static inline uint64_t vr_gestures(vr_gesture_state *s, const vr_gesture_in *in)
             double t = now - s->drop_t0[h];
             if (t < VR_G_DROP_END) {
                 b |= 1ull << s->drop_button[h];
-                if (t >= VR_G_DROP_PRESS && t < VR_G_DROP_PRESS + VR_G_TAP) b |= 1ull << VRB_Y;
+                if (t >= VR_G_DROP_PRESS && t < VR_G_DROP_PRESS + VR_G_TAP) b |= 1ull << VR_G_DROP_BUTTON;
             } else {
                 s->drop_t0[h] = 0, s->drop_done[h] = true;
                 if ((h == 1 && s->held == VR_HELD_MELEE) || (h == 0 && s->held == VR_HELD_BOW))

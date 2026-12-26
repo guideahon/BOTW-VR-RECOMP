@@ -22,6 +22,8 @@
 #include "vr_melee.h"
 #include "vr_options.h"
 #include "vr_gestures.h"
+#include "../quick_drop.h"
+_Static_assert(1 << VR_G_DROP_BUTTON == QUICK_DROP_BUTTON, "the drop gesture presses the quick selector's drop button");
 
 #define VR_THROW_SAMPLES 16   // the right hand's last velocities kept for a throw by hand
 
