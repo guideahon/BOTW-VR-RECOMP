@@ -13,7 +13,7 @@ In English: [FEATURES.md](FEATURES.md).
   captura de la ventana del juego y el `savagewind.log` si podés.
 - **Origen**: BVR de BetterVR, Mod propio de este mod, SW de Savage Wind.
 
-Resumen: 209 features; implementadas 193, validadas por IA 184, validadas por humano 4, fallando en el visor 1.
+Resumen: 209 features; implementadas 193, validadas por IA 185, validadas por humano 4, fallando en el visor 1.
 
 ## V. Visor e imagen
 
@@ -55,7 +55,7 @@ Resumen: 209 features; implementadas 193, validadas por IA 184, validadas por hu
 | P09 | Sin volteretas de la vista con golpes fuertes | BVR | ➖ | ➖ | ⬜ | Un golpe fuerte: la vista se mueve pero no da vueltas (acá el ojo siempre está derecho) |
 | P10 | Escalando: el ojo afuera de la pared | BVR | ✅ | ✅ | ⬜ | Escalar una pared: nunca se ve el interior de la roca |
 | P11 | Nadando: el ojo arriba del agua | BVR | ✅ | ✅ | ⬜ | Nadar: el ojo justo sobre la superficie, siguiendo la cabeza de Link |
-| P12 | La mira (tableta sheikah) en la pantalla virtual, con zoom | BVR | ✅ | ✅ | ⬜ | Clic del stick derecho mantenido: la mira en la pantalla plana; soltar: el mundo |
+| P12 | La mira (tableta sheikah) y la runa Cámara en la pantalla virtual, con zoom, abiertas hacia donde mirás; el stick derecho las apunta | BVR | ✅ | ✅ | ⬜ | Mirar a un costado, clic del stick derecho mantenido: la mira muestra lo que mirabas; el stick derecho la apunta arriba y a los lados; B: el mundo, hacia el mismo lado que antes |
 | P13 | Puertas de santuario y actores LinkTag en estéreo | BVR | ✅ | ✅ | ⬜ | Entrar a un santuario: la puerta se abre normal |
 | P14 | Cámara de tercera persona a través de paredes (Opciones > VR > Cámara a través de paredes, apagada por defecto): cuando el juego acerca su cámara a Link por una pared, un árbol o el suelo detrás, mantiene su distancia libre (test_vr_through_walls.py: 2,1 m acercada por una roca, 6,8 m con la opción) | Mod | ✅ | ✅ | ⬜ | Tercera persona, de espaldas contra una pared o un acantilado: la cámara se queda donde estaba en vez de saltar a su espalda |
 | P15 | La cámara montando una foca de arena (el ojo sigue la cabeza de Link como a pie; el grip no agarra ahí - A lo haría saltar, como BetterVR; test_vr_gestures: solo unitario, una foca nunca está en el mismo lugar para probarla en el juego) | BVR | 🟡 | 🟡 | ⬜ | Agarrá el arnés de una foca de arena en el desierto Gerudo: la vista queda en la cabeza de Link, los grips no lo hacen saltar |
@@ -156,7 +156,7 @@ Resumen: 209 features; implementadas 193, validadas por IA 184, validadas por hu
 | A08 | Perfil de tajos fáciles | BVR | ✅ | ✅ | ⬜ | Opciones > VR > Tajos fáciles |
 | A09 | Armas a dos manos con las dos manos | BVR | ✅ | ✅ | ⬜ | Opciones > VR > Agarre a dos manos; mandoble afuera, grip izquierdo en el mango: la hoja apunta a la otra mano |
 | A11 | Ráfaga con el gesto: después de una esquiva perfecta un tajo la arranca y da cada golpe (test_vr_flurry.py) | BVR | ✅ | ✅ | ⬜ | Fijar a un enemigo y esquivar un golpe en el último momento: vibran las dos manos; dar un tajo: Link se lanza, y cada tajo es un golpe (Y también sirve) |
-| A10 | Prender fuego, cortar cuerdas con movimiento | BVR | ✅ | ⬜ | ⬜ | Antorcha al pasto; cortar una cuerda |
+| A10 | Prender fuego, cortar cuerdas con movimiento (test_vr_swing_element.py: la espada de fuego quema el pasto, y las tres espadas elementales gastan su carga, con el gesto igual que con el ataque del juego; las varas mágicas lanzan hacia donde se mira; la antorcha y las cuerdas todavía sin test) | BVR | ✅ | 🟡 | ⬜ | Antorcha al pasto; cortar una cuerda; las espadas de fuego, hielo y rayo: un tajo suelta el elemento, la vuelta no; una vara mágica agitada lanza hacia donde mirás |
 
 ## R. Arco
 
@@ -194,7 +194,7 @@ Resumen: 209 features; implementadas 193, validadas por IA 184, validadas por hu
 | I04 | Las ventanas de objetos: el del cofre, el objeto nuevo, la descripción del inventario | Mod | ✅ | ✅ | ✅ | Abrir un cofre; abrir el inventario: los cuadros del tamaño y en el lugar del juego |
 | I05 | Montar a caballo | SW | ✅ | ✅ | ⬜ | Subir y andar: la vista acompaña |
 | I06 | Planear, escalar, nadar (escalar: test_vr_climb.py; nadar: test_vr_ride_swim.py; planear: test_vr_glide.py, el salto en el aire (stick derecho arriba) lo abre, ~3 m/s de bajada, el stick lo dirige, el ojo en su cabeza) | SW | ✅ | ✅ | ⬜ | Probar cada uno |
-| I07 | Cocinar, hablar, comprar (test_vr_talk.py: hablar con el pintor de Kakariko en la pantalla virtual desde el principio, hasta el final con A, el mundo de vuelta; test_vr_cook.py: cinco manzanas cocinadas en la olla de un establo en primera persona; las tiendas todavía sin test) | SW | ✅ | 🟡 | ⬜ | Cocinar en una olla, comprar en una tienda |
+| I07 | Cocinar, hablar, comprar (test_vr_talk.py: hablar con el pintor de Kakariko en la pantalla virtual desde el principio, hasta el final con A, el mundo de vuelta; test_vr_cook.py: cinco manzanas cocinadas en la olla de un establo en primera persona; test_vr_shop.py: flechas de fuego compradas dos veces en Kakariko) | SW | ✅ | ✅ | ⬜ | Cocinar en una olla, comprar en una tienda |
 | I08 | Calmar al caballo: montado y con la mano vacía, el gatillo derecho (BetterVR 1.0.2) | BVR | ✅ | ✅ | ⬜ | Montar sin arma afuera y apretar el gatillo derecho: el caballo se calma, no saca el arma; con un arma afuera ataca |
 | I09 | Acariciar al caballo: palmear con la mano vacía bajo y adelante (su cuello) | Mod | ✅ | ✅ | ⬜ | Montado, palmear el aire bajo y adelante: Link acaricia al caballo |
 

@@ -141,6 +141,23 @@ swing analysis says an attack is going. On 1.9.0:
 - Checked by tools/vr/test_vr_swing_hits.py with the game's attack press off (SAVAGEWIND_VR_SWING_ATTACK=0): + 0xd09 on in
   a fast cut, off before and after; never with SAVAGEWIND_VR_SWING_HITS=0.
 
+## An elemental weapon's element, let out by a swing (2026-12-26): done
+
+- An elemental weapon has a charge object at + 0xd38 (+ 0x14 the charge, 4000 for the blades and 400 for a rod; + 0x10 the frames
+  before it fills again, 60; + 0x18 flags, bit 0 empty). Two nodes of the weapon's own AI look for an attack each frame:
+  - main+0x6401cc spends the charge (main+0x7b47d8, 1000) when + 0xc4c is set with the mode + 0xc20 at 0 or 2;
+  - main+0x80be90 (and its twin main+0x81ecdc) lets the element out (main+0x80bce8, a second sensor) when the mode is 0 or 2
+    and the charge is enough, until the attack sensor in use goes off.
+- The AI runs before the attack step (main+0x7b1670), and main+0x7ab30c, at the end of every weapon's frame, takes the mode
+  back to -1. So the mode a swing sets in the attack step is never there for the AI to see.
+- The site: main+0x7ab340 (`str w8, [x0, #0xc20]`) -> `rt_weapon_mode_reset` -> `vr_weapon_swing_element`: once a swing, from
+  power 0.6 on, mode 2 and + 0xc4c are left for the AI; the next attack step takes + 0xc4c away again (no second hit).
+- A magic rod's node (main+0x6416a8, its tests main+0x6427b0 and main+0x6428cc) casts when it finds + 0xc4c with the mode at 0
+  and the sensor in use (+ 0xd09) off; at 2 it only spends. `vr_weapon_swing_element` leaves that for one frame.
+- Its spell's matrix (main+0x641b08: ahead of the wielder) and velocity (main+0x64212c: the matrix's z by the speed, + an
+  offset, m a frame) are both made at main+0x642278 -> `rt_magic_aim` -> `vr_magic_aim`: turned from Link's facing to the view.
+  Wizzrobes' rods come by there too; + 0xaf8 is 9 in a thrown one.
+
 ## The held weapon's hits at the hand (2026-11-11): done
 
 BetterVR rewrites the held weapon's matrix where the game binds an actor to its holder's bone (Wii U 0x0312587C ->

@@ -7,6 +7,42 @@ en [../VR.md](../VR.md) (variables, tests) y la ingeniería inversa en [re-notes
 probar con el visor puesto, en [CHECKLIST.es.md](CHECKLIST.es.md); el estado de cada feature, en
 [FEATURES.es.md](FEATURES.es.md).
 
+## 2026-12-26 (las espadas elementales y las varas mágicas hacen su magia con el gesto; la mira y la runa Cámara se abren hacia donde mirás y se apuntan; escala de render sobre 100% en Multiview; capturas 15 veces más rápidas)
+
+- **Las espadas de fuego, hielo y rayo solo cortaban al agitarlas con la mano**: el elemento salía, y la carga se gastaba,
+  solo con los ataques del botón. La IA del arma busca un ataque antes de su paso de ataque, que es donde se arma el gesto, y
+  el juego lo borra al final de cada cuadro. Ahora el gesto se le muestra a la IA ahí, una vez por golpe y desde un tajo de
+  verdad (6 rad/s): 1000 de los 4000 de carga por tajo, igual que el ataque del juego, y nada por la vuelta a guardia. Sitio
+  nuevo `weapon_mode_reset` (hay que regenerar el código del juego). `SAVAGEWIND_VR_SWING_ELEMENT=0`: como antes. Caso `swing-element`: el
+  pasto quemado y la carga comparada con el ataque del juego. Sin ver en un visor.
+- **Las varas mágicas lanzan al agitarlas, y hacia donde mirás.** Solo lanzaba el botón de ataque, con la animación de Link por
+  encima del brazo del jugador, y el hechizo salía hacia donde mira Link: a un costado con la cabeza girada. Ahora un tajo le
+  muestra a la IA de la vara un ataque al final del cuadro, como con las espadas pero en el modo en que ella lanza, así que
+  el hechizo sale sin ningún ataque de Link; uno por tajo, 100 de los 400 de carga como con el botón, y nada por la vuelta.
+  El hechizo, también el del botón, se gira hacia la vista, arriba y abajo incluidos (sitio nuevo `magic_aim`: hay que
+  regenerar el código del juego). `SAVAGEWIND_VR_SWING_ROD=0`: el gesto solo golpea. Caso `swing-rod` (vara de fuego y vara
+  meteoro, la cabeza 40 grados al costado); las otras cuatro varas también pasan, corridas una vez. Sin ver en un visor.
+- **La prueba del arco miraba el tiro equivocado** (`bow-multishot` y `mod-code` fallaron en la corrida entera: faltaba el
+  arco de puntería). Sus manos siguen un guion por reloj, una vuelta cada 40 s; una ya había pasado antes de que el juego
+  estuviera listo y dejó el arco en la mano, así que el gesto de la vuelta siguiente lo guardó. La puntería se dibujaba (1500
+  píxeles en la vuelta anterior). Ahora la prueba toma una vuelta con el arco en la mano. El juego no cambió.
+- **El stick derecho no podía apuntar la mira ni la runa Cámara.** Hacia arriba era el salto (X), que cierra la mira; hacia
+  los lados era el giro por pasos. Mientras una está abierta en la pantalla virtual el stick la apunta, y al cerrarla no hay
+  salto ni paso de giro hasta que el stick vuelve al centro.
+- **La mira y la runa Cámara se abren hacia donde mirás**, como BetterVR 1.0.3 (implementación propia): se abrían hacia donde
+  apunta la cámara del juego, que ni la cabeza ni el giro por pasos mueven, hasta 180 grados aparte. Se giran con la propia
+  entrada de cámara del juego en 0,1 s, y se sostienen mientras el juego levanta la mira 7 grados al abrirla; al cerrarla la
+  vista queda como estaba, más lo que la giró el stick. `SAVAGEWIND_VR_SCOPE_LOOK=0`: como antes. Caso `scope-look`: cinco
+  posiciones de la cabeza y la runa Cámara, 0,0 grados de error. Sin ver en un visor.
+- **Escala de render sobre 100% en Multiview**: se promedia el área de cada píxel en los dos ojos, como en plano y en
+  Stereo; era una sola muestra bilineal y el detalle lejano parpadeaba. El parpadeo del detalle más fino al moverse un quinto
+  de píxel baja de 8-10 a 6-7 niveles de gris con 125% y 150%; cuesta 0,12 ms por cuadro en esta máquina (de 159 a 156 fps con
+  150%). En vivo: `opt scene_area_down 0|1`. Caso `supersample`.
+- **Comprar, comprobado (I07)**: el caso `shop` compra dos veces flechas de fuego en el mostrador de Kakariko con A: en la
+  pantalla virtual, 20 rupias menos cada vez, y el mundo de vuelta hacia el mismo lado. Sin fallas. El comando `rupees`
+  ahora lee la billetera al preguntarle.
+- Las capturas de fake_xr leen la imagen desde memoria con caché del CPU: una toma tardaba 4,5 s y ahora 0,3.
+
 ## 2026-12-25 (Savage Wind b418bd1; ráfaga con el gesto; niebla, oclusión, debanding y contornos en Multiview; cinco pruebas que fallaban por azar)
 
 - **En Multiview, el modo por defecto, el suelo no se fundía con lo que tiene encima.** Tablas y piedras con bordes duros

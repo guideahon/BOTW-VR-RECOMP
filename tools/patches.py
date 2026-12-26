@@ -2171,6 +2171,30 @@ def _weapon_attack(gen, a):
             f'  /* {a:#x}: ldrb w8, [x19, #0xc4c] (the attack sensor of a weapon, about to be set up) */')
 
 
+# A weapon at the end of its frame (main+0x7ab340, x0 the weapon): the mode of its attack sensor (+0xc20) goes back to
+# none (w8, -1), so its AI finds one in the next frame only while Link attacks: the action of the elemental weapons
+# (main+0x80be90 fire and ice, main+0x81ecdc) lets their element out when it reads 0 or 2 there
+# (docs/vr/re-notes.md). The runtime may set another (rt_weapon_mode_reset, runtime/hle/weapon.c; the VR mode does when
+# the held elemental weapon is swung). Replaces the str w8, [x0, #0xc20].
+def _weapon_mode_reset(gen, a):
+    assert _word(gen, a) == 0xb90c2008, hex(_word(gen, a))  # str w8, [x0, #0xc20]
+    return ('{ extern uint32_t rt_weapon_mode_reset(uint64_t, uint32_t);'
+            ' ST32(c->x[0] + 0xc20, rt_weapon_mode_reset(c->x[0], (uint32_t)c->x[8])); }'
+            f'  /* {a:#x}: str w8, [x0, #0xc20] (a weapon\'s attack mode, back to none) */')
+
+
+# A magic rod's spell about to leave (main+0x642278, the end of main+0x64212c of the rod's AI): x21 the rod, x22 the matrix
+# the spell is made at (3x4, row-major, about its wielder), x19 its velocity (m a frame), z still in s0. The runtime may
+# turn both (rt_magic_aim, runtime/hle/weapon.c; the VR mode sends it where the player looks). Before the
+# mov w0, #1; s0 is stored next.
+def _magic_aim(gen, a):
+    assert _word(gen, a) == 0x52800020, hex(_word(gen, a))  # mov w0, #1
+    return ('{ extern void rt_magic_aim(uint64_t, float *, float *); ST32(c->x[19] + 8, (uint32_t)c->v[0]);'
+            ' rt_magic_aim(c->x[21], (float *)(uintptr_t)c->x[22], (float *)(uintptr_t)c->x[19]);'
+            ' c->v[0] = LD32(c->x[19] + 8); c->x[0] = 1; }'
+            f'  /* {a:#x}: mov w0, #1 (a magic rod\'s spell: its velocity made) */')
+
+
 # An actor's update (main+0x1525f3c, x20 the actor): its bind to a parent's bone ([actor + 0x4d0], the weapon in
 # Link's hand from his Weapon_ bone) has just made its matrix (actor + 0x398), which its model and its physics (the
 # weapon's attack sensor) take next (docs/vr/re-notes.md). The runtime may move it (rt_weapon_bind,
@@ -2523,6 +2547,8 @@ PATCHES = {
     'ui_project': _ui_project,
     'weapon_bind': _weapon_bind,
     'weapon_attack': _weapon_attack,
+    'weapon_mode_reset': _weapon_mode_reset,
+    'magic_aim': _magic_aim,
     'job_push_skip': _job_push_skip,
     'aim_angles': _aim_angles(20),
     'aim_offset': _aim_offset,

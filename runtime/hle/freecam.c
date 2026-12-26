@@ -69,6 +69,7 @@ static void log_cameras(uint64_t cam) {
 // The aiming camera's direction (the scope's, the Camera rune's) at full precision (tools/patches.py _aim_angles,
 // _aim_offset): the last eye - at it computed, before it was rounded to the world coordinates of its two points.
 static float aim_off[3];
+static _Atomic uint64_t aim_ns;  // (when it was computed: an aiming camera runs)
 
 // Whether v, the difference of two points near p, is that offset after the rounding (a few steps of a float there)
 static bool aim_matches(const float *v, const float *p, const float *off) {
@@ -80,6 +81,18 @@ static bool aim_matches(const float *v, const float *p, const float *off) {
 void rt_aim_offset(uint32_t x, uint32_t y, uint32_t z) {
     uint32_t v[3] = { x, y, z };
     memcpy(aim_off, v, sizeof aim_off);
+    aim_ns = plat_now_ns();
+}
+
+// The way the aiming camera looks, in degrees as control_camera_angles (that one has the camera behind it, whose pitch
+// is not the scope's); false: none ran in the last tenth of a second
+bool aim_camera_angles(double *yaw, double *pitch) {
+    uint64_t t = aim_ns;
+    if (!t || plat_now_ns() - t > 100000000) return false;
+    double x = -aim_off[0], y = -aim_off[1], z = -aim_off[2], flat = sqrt(x * x + z * z);
+    if (flat < 1e-6) return false;
+    *yaw = atan2(x, z) * 57.29577951308232, *pitch = atan2(y, flat) * 57.29577951308232;
+    return true;
 }
 
 // v = eye - at, which the camera is about to turn into angles; obj: the game's camera, its at is at +0x86c

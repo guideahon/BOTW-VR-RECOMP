@@ -224,6 +224,8 @@ static void cmd_camera(int argc, char **argv, ControlReply *r) {
     control_field_num(r, "dx", fwd[0]); control_field_num(r, "dy", fwd[1]); control_field_num(r, "dz", fwd[2]);
     control_field_num(r, "yaw", yaw);
     control_field_num(r, "pitch", pitch);
+    extern bool aim_camera_angles(double *yaw, double *pitch);  // (runtime/hle/freecam.c: the scope's, the Camera rune's)
+    if (aim_camera_angles(&yaw, &pitch)) { control_field_num(r, "aim_yaw", yaw); control_field_num(r, "aim_pitch", pitch); }
 }
 
 // ---- gameopt <id> [value]: one of the game's own options (runtime/game_flags.h GOPT_*), read or set as the F1

@@ -5,6 +5,40 @@
 What was done, how it was tested and what is left, newest first. Settings and tests: [../VR.md](../VR.md); reverse
 engineering: [re-notes.md](re-notes.md); the state of every feature: [FEATURES.md](FEATURES.md).
 
+## 2026-12-26 (elemental blades and magic rods do their magic when swung; the scope and the Camera rune open where you look and are aimed; render scale over 100% in Multiview; captures 15 times faster)
+
+- **The Flameblade, Frostblade and Thunderblade only cut when swung by hand**: their element came out, and their charge
+  was spent, in the attack button's attacks alone. The weapon's AI looks for an attack before its attack step, where a swing
+  is armed, and the game clears it at the end of every frame. A swing is now shown to the AI there, once each, from a real
+  slash on (6 rad/s): 1000 of the charge's 4000 a slash, as the game's attack, nothing for the way back to guard. New
+  site `weapon_mode_reset` (the game code is generated again). `SAVAGEWIND_VR_SWING_ELEMENT=0`: as before. Case `swing-element`: the grass
+  burnt, the charge of the blades against the game's attack. Not seen in a headset.
+- **Magic rods cast when they are swung, and where you look.** Only the attack button cast, with Link's own attack played over
+  the player's arm, and the spell left where Link faces: off to a side with the head turned. A slash now shows the rod's AI
+  an attack at the end of the frame, as with the blades but in the mode it casts on, so the spell leaves with no attack of
+  Link's; one a slash, 100 of the 400 of charge as the button's, none for the way back. The spell, from the button too, is
+  turned to the view, up and down as well (new site `magic_aim`: the game code is generated again).
+  `SAVAGEWIND_VR_SWING_ROD=0`: a swing only hits. Case `swing-rod` (Fire Rod and Meteor Rod, the head 40 degrees aside);
+  the other four rods pass too, run once. Not seen in a headset.
+- **The bow test looked at the wrong draw** (`bow-multishot` and `mod-code` failed in the whole run: the arc missing). Its
+  hands follow a script by the clock, one round every 40 s; one had gone by before the game was ready and left the bow out,
+  so the next round's gesture put it away. The arc was drawn (1500 pixels in the round before). The test now takes a round
+  with the bow out. The game did not change.
+- **The right stick could not aim the scope or the Camera rune.** Pushed up it was the jump (X), which put the scope away;
+  sideways it was snap turning's. While either is up on the virtual screen the stick is its aim, and neither a jump nor a
+  step of turning comes after it until the stick has come back.
+- **The scope and the Camera rune open where you look**, as BetterVR 1.0.3 (our own implementation): they opened the way the
+  game's camera points, which neither the head nor snap turning moves, up to 180 degrees off. Turned there through the
+  game's own camera input in 0.1 s and held while the game raises the scope 7 degrees on opening; put away, the view is the
+  way it was, and as far as the stick turned it. `SAVAGEWIND_VR_SCOPE_LOOK=0`: as before. Case `scope-look`: five ways of
+  the head and the Camera rune, 0.0 degrees off. Not seen in a headset.
+- **Render scale over 100% in Multiview** is averaged over each pixel's area in both eyes, as flat and Stereo: it was one
+  bilinear tap, and far detail flickered. The finest detail's flicker over a fifth of a pixel: 8-10 to 6-7 grey levels at 125% and 150%;
+  0.12 ms a frame more on this machine (159 to 156 fps at 150%). Live: `opt scene_area_down 0|1`. Case `supersample`.
+- **Buying checked (I07)**: case `shop` buys fire arrows twice at Kakariko's counter with A: on the virtual screen, 20 rupees paid
+  each time, the world back the same way. No fault found. The `rupees` command now reads the wallet when asked.
+- fake_xr's captures read the picture from memory the CPU caches: a shot took 4.5 s, now 0.3.
+
 ## 2026-12-25 (Savage Wind b418bd1; a flurry rush by swinging; fog, occlusion, debanding and outlines in Multiview; five tests that failed by chance)
 
 - **In Multiview, the default mode, the ground did not blend over what stands in it.** Planks and stones had hard edges on

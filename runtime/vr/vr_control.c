@@ -26,6 +26,7 @@ uint64_t vr_swing_hits(void);     // runtime/vr/vr_skel.c
 uint64_t vr_two_hand_frames(void); // runtime/vr/vr_skel.c
 bool vr_two_hand_latched(void);    // runtime/vr/vr_skel.c
 int vr_swing_sensor(void);         // runtime/vr/vr_skel.c
+uint64_t vr_held_melee(void);
 uint64_t vr_swing_sensor_steps(void);   // runtime/vr/vr_skel.c
 void vr_motion_state(uint32_t *attacks, uint32_t *slashes, uint32_t *stabs, float *power, bool *shield, bool *on);
 
@@ -229,6 +230,13 @@ static void cmd_vr(int argc, char **argv, ControlReply *r) {
     control_field_int(r, "two_hand_frames", (int64_t)vr_two_hand_frames());
     control_field_int(r, "two_hands", vr_two_hand_latched() ? 1 : 0);
     control_field_int(r, "swing_sensor", (int64_t)vr_swing_sensor());
+    char melee[20];
+    snprintf(melee, sizeof melee, "%#llx", (unsigned long long)vr_held_melee());
+    { extern uint32_t vr_rod_swings(void), vr_rod_aimed(float way[3]);
+      float way[3];
+      control_field_int(r, "rod_swings", (int64_t)vr_rod_swings()), control_field_int(r, "rod_aimed", (int64_t)vr_rod_aimed(way));
+      control_field_num(r, "rod_way_x", way[0]), control_field_num(r, "rod_way_y", way[1]), control_field_num(r, "rod_way_z", way[2]); }
+    control_field_str(r, "melee_weapon", melee);
     control_field_int(r, "swing_sensor_steps", (int64_t)vr_swing_sensor_steps());
     control_text(r, "VR %s: %s; session %s, %llu frames (%llu with an image)", vr_enabled() ? "on" : "off",
                  vr_status_text(), state_name(st), (unsigned long long)frames, (unsigned long long)rendered);

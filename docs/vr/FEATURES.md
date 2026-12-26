@@ -13,7 +13,7 @@ En español: [FEATURES.es.md](FEATURES.es.md).
   the game window and `savagewind.log` if you can.
 - **Origin**: BVR from BetterVR, Mod this mod's own, SW Savage Wind's.
 
-Summary: 209 features; implemented 193, AI validated 184, human validated 4, failing in the headset 1.
+Summary: 209 features; implemented 193, AI validated 185, human validated 4, failing in the headset 1.
 
 ## V. Headset and picture
 
@@ -55,7 +55,7 @@ Summary: 209 features; implemented 193, AI validated 184, human validated 4, fai
 | P09 | No tumbling view on strong hits (BetterVR: prevent ragdoll) | BVR | ➖ | ➖ | ⬜ | A strong hit: the view moves but never tumbles (here the eye is always upright) |
 | P10 | Climbing: the eye off the wall | BVR | ✅ | ✅ | ⬜ | Climb a wall: you never see inside the rock |
 | P11 | Swimming: the eye above the water | BVR | ✅ | ✅ | ⬜ | Swim: the eye just above the surface, following Link's head |
-| P12 | The scope (Sheikah Slate) on the virtual screen, with its zoom | BVR | ✅ | ✅ | ⬜ | Right stick click held: the scope on the flat screen; let go: the world |
+| P12 | The scope (Sheikah Slate) and the Camera rune on the virtual screen, with their zoom, opening where you look; the right stick aims them | BVR | ✅ | ✅ | ⬜ | Look to a side, right stick click held: the scope shows what you were looking at; the right stick aims it up and sideways; B: the world, the same way as before |
 | P13 | Shrine doors and LinkTag actors in stereo | BVR | ✅ | ✅ | ⬜ | Enter a shrine: the door opens normally |
 | P14 | Third-person camera through walls (Options > VR > Camera through walls, off by default): when the game pulls its camera in toward Link for a wall, a tree or the ground behind him, it keeps its free distance (test_vr_through_walls.py: 2.1 m pulled in by a rock, 6.8 m with it on) | Mod | ✅ | ✅ | ⬜ | Third person, back up against a wall or a cliff: the camera stays where it was instead of jumping to his back |
 | P15 | The camera riding a sand seal (the eye follows Link's head as on foot; the grip does not grab there - A would jump, as BetterVR; test_vr_gestures: unit only, a seal is never in the same place to test in the game) | BVR | 🟡 | 🟡 | ⬜ | Grab a sand seal's harness in the Gerudo Desert: the view stays in Link's head, the grips do not make him jump |
@@ -156,7 +156,7 @@ Summary: 209 features; implemented 193, AI validated 184, human validated 4, fai
 | A08 | Easy swings profile | BVR | ✅ | ✅ | ⬜ | Options > VR > Easy swings |
 | A09 | Two-handed weapons held with both hands | BVR | ✅ | ✅ | ⬜ | Options > VR > Two-handed grip; a claymore out, left grip on the hilt: the blade points at the other hand |
 | A11 | Flurry rush by swinging: after a perfect dodge a swing starts it and gives each blow (test_vr_flurry.py) | BVR | ✅ | ✅ | ⬜ | Lock on, dodge a blow at the last moment: both hands vibrate; swing the weapon: Link rushes, and each swing is a blow (Y works too) |
-| A10 | Lighting fires, cutting ropes by motion | BVR | ✅ | ⬜ | ⬜ | A torch to the grass; cut a rope |
+| A10 | Lighting fires, cutting ropes by motion (test_vr_swing_element.py: the Flameblade burns the grass, and the three elemental blades spend their charge, swung as in the game's attack; magic rods cast where the player looks; a torch and ropes not yet driven by a test) | BVR | ✅ | 🟡 | ⬜ | A torch to the grass; cut a rope; the Flameblade, Frostblade and Thunderblade swung: a slash lets the element out, the way back does not; a magic rod swung casts where you look |
 
 ## R. Bow
 
@@ -194,7 +194,7 @@ Summary: 209 features; implemented 193, AI validated 184, human validated 4, fai
 | I04 | The item windows: a chest's item, a new item, the inventory's description | Mod | ✅ | ✅ | ✅ | Open a chest; open the inventory: the boxes at the game's size and place |
 | I05 | Riding a horse (test_vr_ride_swim.py) | SW | ✅ | ✅ | ⬜ | Mount and ride: the view follows |
 | I06 | Gliding, climbing, swimming (climbing: test_vr_climb.py; swimming: test_vr_ride_swim.py; gliding: test_vr_glide.py, the jump in the air (the right stick up) opens it, ~3 m/s down, the stick steers, the eye in his head) | SW | ✅ | ✅ | ⬜ | Try each |
-| I07 | Cooking, talking, shopping (test_vr_talk.py: talking to Kakariko's painter on the virtual screen from its start, through with A, the world back; test_vr_cook.py: five apples cooked at a stable's pot in first person; shops not yet driven by a test) | SW | ✅ | 🟡 | ⬜ | Cook at a pot, buy at a shop |
+| I07 | Cooking, talking, shopping (test_vr_talk.py: talking to Kakariko's painter on the virtual screen from its start, through with A, the world back; test_vr_cook.py: five apples cooked at a stable's pot in first person; test_vr_shop.py: fire arrows bought twice in Kakariko) | SW | ✅ | ✅ | ⬜ | Cook at a pot, buy at a shop |
 | I08 | Soothing the horse: on horseback with nothing in hand, the right trigger (BetterVR 1.0.2) | BVR | ✅ | ✅ | ⬜ | Ride with no weapon out and pull the right trigger: the horse calms down, no weapon is drawn; with a weapon out it attacks |
 | I09 | Petting the horse: an empty hand patting low ahead (its neck) | Mod | ✅ | ✅ | ⬜ | Riding, pat the air low in front of you: Link pets the horse |
 
