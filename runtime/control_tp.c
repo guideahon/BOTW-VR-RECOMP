@@ -63,8 +63,14 @@ static char why[200];
 static _Atomic int hold_on;                 // the game's ground question is answered "ready" (and Link is kept at the target)
 static _Atomic int ready_run;               // updates in a row in which the game itself said the ground is ready
 static _Atomic uint64_t hold_updates;       // updates seen while holding
+static bool direct;                         // the address in use came from path_addr() (it checks against pos: useless once written to)
 static bool want_hold;                      // this teleport is a far one
 static uint64_t hold_t0;
+// Climbing, the wall takes Link back every update, and every update the hold sends him off again: the game's physics then
+// follow a move of kilometres each time (36 ms a frame) for as long as the hold lasts. Away from the target this long, it ends.
+#define HOLD_AWAY_NS 1000000000ull
+#define HOLD_PULL_NS 2000000000ull          // ... and this long to get him there at first
+static uint64_t hold_away_t0;               // since when he is not at the target (0: he is there)
 static _Atomic uint64_t hold_cell;                  // where the hold writes Link's position (the teleport's address)
 static __thread int in_gate;
 static float cam_off[3];                    // the camera target's offset from Link before the jump (kept during the hold)
@@ -181,7 +187,10 @@ void control_tp_frame(uint64_t frame) {
         if (!pp) { finish(FAILED, "World unloaded"); return; }
         hold_write();
         uint64_t now = plat_now_ns();
-        if (atomic_load(&ready_run) >= HOLD_READY_UPDATES && now - hold_t0 >= HOLD_MIN_NS) { finish(DONE, "Arrived"); return; }
+        if (near_pos(pp, target, HOLD_DIST / 2)) hold_away_t0 = 0;
+        else if (!hold_away_t0) hold_away_t0 = now;
+        else if (now - hold_away_t0 >= HOLD_AWAY_NS) { finish(FAILED, "Link is held where he is"); return; }
+        if (!hold_away_t0 && atomic_load(&ready_run) >= HOLD_READY_UPDATES && now - hold_t0 >= HOLD_MIN_NS) { finish(DONE, "Arrived"); return; }
         if (now - hold_t0 >= HOLD_TIMEOUT_NS) {
             char m[200];
             snprintf(m, sizeof m, "The ground around the target did not load in %d s (%llu updates, ground ready %d in a row)", (int)(HOLD_TIMEOUT_NS / 1000000000ull), (unsigned long long)atomic_load(&hold_updates), atomic_load(&ready_run));
@@ -210,8 +219,15 @@ void control_tp_frame(uint64_t frame) {
     }
     if (near_pos(pp, target, ttol)) {
         if (state == TEST) cache = cand[0];
-        if (want_hold) { atomic_store(&hold_cell, cache); hold_t0 = plat_now_ns(); state = HOLD; why[0] = 0; return; }
+        if (want_hold) { atomic_store(&hold_cell, cache); hold_t0 = plat_now_ns(); hold_away_t0 = 0; state = HOLD; why[0] = 0; return; }
         finish(DONE, "Arrived");
+        return;
+    }
+    // a far jump, and the address is the one PlayerInfo leads to: it is right, and something holds Link (he climbs). The hold's
+    // writes go on for a moment - they mostly get him off the wall - and then it is given up
+    if (state == VERIFY && want_hold && direct) {
+        if (plat_now_ns() - wrote_ns < HOLD_PULL_NS) { hold_write(); return; }
+        finish(FAILED, "Link is held where he is");
         return;
     }
     // the address is not the real position (TEST), or went stale (VERIFY): put it back
@@ -220,6 +236,7 @@ void control_tp_frame(uint64_t frame) {
     if (control_mem_peek(a, v, sizeof v) && !memcmp(v, target, sizeof v)) control_mem_poke(a, orig[0], sizeof orig[0]);
     if (state == TEST) { finish(FAILED, "Position verification failed"); return; }
     cache = 0;
+    atomic_store(&hold_cell, 0);
     if (!control_mem_find_vec3_start(pp, 0.001f)) { finish(FAILED, "Position search failed to start"); return; }
     state = SCAN; why[0] = 0;
 }
@@ -270,6 +287,7 @@ static bool tp_begin(const float t[3], uint64_t frame, char *err, size_t nerr) {
     }  // (before the write: the next update must not see the far position first)
     float at[3];
     uint64_t pa = path_addr();
+    direct = pa != 0;
     if (pa) cache = pa;  // (the direct route: no search)
     if (cache && control_mem_peek(cache, at, sizeof at) && near_pos(at, pp, 1.0f)) {
         memcpy(orig[0], at, sizeof at);

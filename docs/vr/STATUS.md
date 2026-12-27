@@ -9,7 +9,7 @@ was done day by day: [DEVLOG.md](DEVLOG.md). The upstreams and what is pending f
 
 **Numbers:** 213 features; 197 implemented, 188 validated by the automated tests (fake_xr, the hand simulator), 4
 validated in the headset, 1 failing in the headset (O18, Multiview). The regression suite
-(`tools/vr/regress.py`, [TESTING.md](TESTING.md)) has 116 cases (27 for 2026.12.10.2). The whole suite last ran on 2026-12-27 on 2026.12.27.4's code: 112 of 116. Of the other four, `swmm` (asked while still loading) and `runes` (it passed before with no bomb) were the tests' own, mended; `window` failed on the virtual display only and passed twice on the monitor's; `head-shadow` had no sun, then failed once more with the head missing from one picture, **not explained**: 7 of 7 since, and 120 pictures of the head hidden and shown with none wrong.
+(`tools/vr/regress.py`, [TESTING.md](TESTING.md)) has 117 cases (27 for 2026.12.10.2). The whole suite last ran on 2026-12-27 on 2026.12.27.4's code: 112 of 116. Of the other four, `swmm` (asked while still loading) and `runes` (it passed before with no bomb) were the tests' own, mended; `window` failed on the virtual display only and passed twice on the monitor's; `head-shadow` had no sun, then failed once more with the head missing from one picture, **not explained**: 7 of 7 since, and 120 pictures of the head hidden and shown with none wrong.
 
 ## Where the code is
 
