@@ -205,6 +205,8 @@ CASES = [
     ('camera-rune', True, 'the Camera rune: its zoom (no control gave it, and the right trigger put the camera away) and its '
      'picture of oneself (the stick\'s aim had taken its button), the inventory and the album from it (2026-12-26)',
      [PY, 'tools/vr/test_vr_scope_look.py', '--part', 'rune', '--exe', '{exe}', '--save', '{save}', '--out', '{out}']),
+    ('rune-stays', True, 'the runes\' menu opened with the left hand up went back to the first rune by itself: the raised guard\'s ZL (2026-12-27)',
+     [PY, 'tools/vr/test_vr_rune_stays.py', '--exe', '{exe}', '--save', '{save}', '--out', '{out}']),
     ('parry', True, 'the shield shoved ahead parries with the guard by the raised hand too (only the trigger\'s guard was looked '
      'at, 2026-12-26), and raising or lowering it does not',
      [PY, 'tools/vr/test_vr_parry.py', '--exe', '{exe}', '--save', '{save}', '--out', '{out}']),

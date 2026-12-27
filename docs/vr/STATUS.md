@@ -9,7 +9,7 @@ was done day by day: [DEVLOG.md](DEVLOG.md). The upstreams and what is pending f
 
 **Numbers:** 212 features; 196 implemented, 188 validated by the automated tests (fake_xr, the hand simulator), 4
 validated in the headset, 1 failing in the headset (O18, Multiview). The regression suite
-(`tools/vr/regress.py`, [TESTING.md](TESTING.md)) has 106 cases (27 for 2026.12.10.2). The whole suite last ran on 2026-12-26: 101 of 105. `map-close-stereo` led to a bug, mended; `bow-multishot` and `arm-rig` were the tests' own; `mv-vectors` led to another, an arm off its controller for a frame, mended (`arm-steady`).
+(`tools/vr/regress.py`, [TESTING.md](TESTING.md)) has 107 cases (27 for 2026.12.10.2). The whole suite last ran on 2026-12-27, 106 cases then: 105 passed. `camera-rune` led to a bug, mended: the runes' menu opened with the left hand up went back to the bombs (`rune-stays`). It was not run whole again after that; the cases the change touches were.
 
 ## Where the code is
 

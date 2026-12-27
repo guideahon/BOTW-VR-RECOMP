@@ -9,7 +9,7 @@ día: [DEVLOG.es.md](DEVLOG.es.md). Los upstreams y lo pendiente de ellos: [UPST
 
 **Números:** 212 features; 196 implementadas, 188 validadas por los tests automáticos (fake_xr, el simulador de
 manos), 4 validadas en el visor, 1 fallando en el visor (O18, Multiview). La suite de regresión
-(`tools/vr/regress.py`, [TESTING.es.md](TESTING.es.md)) tiene 106 casos (27 para 2026.12.10.2). La suite entera corrió por última vez el 2026-12-26: 101 de 105. `map-close-stereo` llevó a una falla real, arreglada; `bow-multishot` y `arm-rig` eran de las pruebas; `mv-vectors` llevó a otra, un brazo suelto de su control durante un cuadro, arreglada (`arm-steady`).
+(`tools/vr/regress.py`, [TESTING.es.md](TESTING.es.md)) tiene 107 casos (27 para 2026.12.10.2). La suite entera corrió por última vez el 2026-12-27, con 106 casos: pasaron 105. `camera-rune` llevó a una falla real, arreglada: el menú de runas abierto con la mano izquierda en alto volvía a las bombas (`rune-stays`). Después de eso no se repitió entera, sí los casos que toca el cambio.
 
 ## Dónde está el código
 

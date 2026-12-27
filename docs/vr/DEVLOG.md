@@ -5,6 +5,15 @@
 What was done, how it was tested and what is left, newest first. Settings and tests: [../VR.md](../VR.md); reverse
 engineering: [re-notes.md](re-notes.md); the state of every feature: [FEATURES.md](FEATURES.md).
 
+## 2026-12-27 (the runes' menu went back to the bombs by itself)
+
+- **The runes' quick menu, opened with the left hand raised, went back to the first rune half a second later**: with the
+  menu open Link is not drawn, so what he holds is not known, and the guard by the raised hand took that for a yes, with
+  no shield out too. Its ZL takes the choice to the row's first. No guard by the hand in a quick menu now; the left
+  trigger is as it was. New case `rune-stays` (the old code fails it).
+- The whole suite on alpha 2026.12.27.1's first build, 106 cases: 105 passed; `camera-rune` failed for the above (it
+  failed 2 of 4 runs). It also pushed the stick so long that the row went on two or three runes at a time: one now.
+
 ## 2026-12-26 (elemental blades and magic rods do their magic when swung; the scope and the Camera rune open where you look and are aimed; render scale over 100% in Multiview; captures 15 times faster)
 
 - **An arm hung by Link's side for a frame, off its controller, about one frame in a hundred**: the game

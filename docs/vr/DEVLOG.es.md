@@ -7,6 +7,15 @@ en [../VR.md](../VR.md) (variables, tests) y la ingeniería inversa en [re-notes
 probar con el visor puesto, en [CHECKLIST.es.md](CHECKLIST.es.md); el estado de cada feature, en
 [FEATURES.es.md](FEATURES.es.md).
 
+## 2026-12-27 (el menú de runas volvía solo a las bombas)
+
+- **El menú de runas, abierto con la mano izquierda en alto, volvía a la primera runa medio segundo después**: con el menú
+  abierto Link no se dibuja, así que no se sabe qué tiene en las manos, y la guardia de la mano levantada lo tomaba por un sí,
+  también sin escudo. Su ZL lleva la elección al principio de la fila. En un menú rápido ya no hay guardia con la mano; el
+  gatillo izquierdo sigue igual. Caso nuevo `rune-stays` (el código viejo no lo pasa).
+- La suite entera sobre la primera compilación de alpha 2026.12.27.1, 106 casos: pasaron 105; `camera-rune` falló por lo de
+  arriba (en 2 de 4 corridas). Además empujaba el stick tanto que la fila seguía de a dos o tres runas: ahora de a una.
+
 ## 2026-12-26 (las espadas elementales y las varas mágicas hacen su magia con el gesto; la mira y la runa Cámara se abren hacia donde mirás y se apuntan; escala de render sobre 100% en Multiview; capturas 15 veces más rápidas)
 
 - **Un brazo colgaba al costado de Link durante un cuadro, suelto de su control, más o menos uno de cada cien cuadros**: el

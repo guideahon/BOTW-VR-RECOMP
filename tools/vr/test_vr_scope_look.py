@@ -192,14 +192,15 @@ def main():
         # the Camera rune, the same: the runes gone through (Y held, the stick a step to the right) until its camera runs
         yaw, pitch, cam = 60, 10, {}
         head = 'head 0 1.7 0 %g %g 0' % (yaw, pitch)
-        for step in range(7 if a.part != 'scope' else 0):
+        # (a short push, one rune: held longer the row goes on by itself, two or three at a time, over the Camera's)
+        for step in range(9 if a.part != 'scope' else 0):
             send(head)
             time.sleep(1)
             before = game.cmd('vr', ok=False)
             send(head, 'button %s 1' % RUNES)
             time.sleep(1.2)
-            send(head, 'button %s 1' % RUNES, 'stick %s 1 0' % STICK)
-            time.sleep(0.45)
+            send(head, 'button %s 1' % RUNES, 'stick %s %d 0' % (STICK, 1 if step < 6 else -1))
+            time.sleep(0.08)
             send(head, 'button %s 1' % RUNES, 'stick %s 0 0' % STICK)
             time.sleep(0.7)
             send(head, 'button %s 0' % RUNES)
