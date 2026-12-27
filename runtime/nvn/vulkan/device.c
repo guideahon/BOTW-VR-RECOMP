@@ -3896,8 +3896,46 @@ bool vk_hdr_pq_pass(VkCommandBuffer cb, VkImageView src, VkImageView dst, uint32
 }
 
 uint64_t g_present_split[6];  // (VK_PROF) acquire, end pass, draw + menu, submit, present, slot wait
-typedef struct { uint32_t image; VkSemaphore acquired; bool ok; bool hdr_game, menu; } Frame;
+typedef struct { uint32_t image; VkSemaphore acquired; bool ok; bool hdr_game, menu, own; } Frame;
 static Frame cur_frame;
+// VR with the monitor's window hidden (Options > VR, the default): a frame of the virtual screen (a menu, the map, the
+// scope, loading) is drawn into an image of ours, not the window's. Nobody sees that window, and X11 kept its first
+// present for 0.3 s each time play gave way to a menu, the game stopped behind it (38 in 98 s of the scope opened and
+// closed, 2026-12-27); play itself already leaves the window alone (xr_vulkan.c vr_headless_frame).
+// SAVAGEWIND_VR_WINDOW_EVERY=1: the window's, as before
+static VkImage own_image;
+static VkImageView own_view;
+static VmaAllocation own_mem;
+static VkExtent2D own_extent;
+static VkFormat own_format;
+static bool frame_own(void) {
+#ifdef SW_VR
+    extern bool vr_enabled(void);
+    static int every = -1;
+    if (every < 0) every = getenv("SAVAGEWIND_VR_WINDOW_EVERY") && *getenv("SAVAGEWIND_VR_WINDOW_EVERY") == '1';
+    if (every || g_hdr || !vr_enabled() || !(SDL_GetWindowFlags(window) & SDL_WINDOW_HIDDEN)) return false;
+    VkExtent2D e = g_vk.sc_extent;
+    if (own_image && own_extent.width == e.width && own_extent.height == e.height && own_format == g_vk.sc_format) return true;
+    if (own_image) vk_defer_view(own_view), vk_defer_image(own_image, own_mem);
+    own_image = VK_NULL_HANDLE;
+    VkImageCreateInfo ci = {.sType = VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO, .imageType = VK_IMAGE_TYPE_2D,
+                            .format = g_vk.sc_format, .extent = {e.width, e.height, 1}, .mipLevels = 1,
+                            .arrayLayers = 1, .samples = VK_SAMPLE_COUNT_1_BIT, .tiling = VK_IMAGE_TILING_OPTIMAL,
+                            .usage = VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT |
+                                     VK_IMAGE_USAGE_TRANSFER_DST_BIT | VK_IMAGE_USAGE_SAMPLED_BIT};
+    VmaAllocationCreateInfo ai = {.usage = VMA_MEMORY_USAGE_AUTO_PREFER_DEVICE};
+    if (vmaCreateImage(g_vk.vma, &ci, &ai, &own_image, &own_mem, NULL) != VK_SUCCESS) return own_image = VK_NULL_HANDLE, false;
+    VkImageViewCreateInfo vi = {.sType = VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO, .image = own_image,
+                                .viewType = VK_IMAGE_VIEW_TYPE_2D, .format = g_vk.sc_format,
+                                .subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1}};
+    VK_CHECK(vkCreateImageView(g_vk.dev, &vi, NULL, &own_view));
+    own_extent = e, own_format = g_vk.sc_format;
+    LOG("[vr] the monitor's window is hidden: menus drawn without it (%ux%u)\n", e.width, e.height);
+    return true;
+#else
+    return false;
+#endif
+}
 // macOS gives a window it has covered completely (another app in front of a fullscreen one, another Space) no more
 // drawables: MoltenVK's first submission drawing into the next one waited its full second for it, a 1 s freeze each
 // time the game was switched away from. Nothing is drawn to the window while it is covered (as when minimised).
@@ -3906,9 +3944,11 @@ static _Atomic bool window_occluded;  // (set in window_event_log)
 // The image the frame is drawn into: the game's float picture for an HDR frame, else the 8-bit window image (game
 // frames without a float source: menus, movies, the start screen; it is also where the overlay menu is drawn).
 static VkImage frame_image(void) {
+    if (cur_frame.own) return own_image;
     return cur_frame.hdr_game ? hdr_game_images[cur_frame.image] : g_vk.sc_images[cur_frame.image];
 }
 static VkImageView frame_view(void) {
+    if (cur_frame.own) return own_view;
     return cur_frame.hdr_game ? hdr_game_views[cur_frame.image] : g_vk.sc_views[cur_frame.image];
 }
 static VkFormat frame_format(void) {
@@ -3922,7 +3962,7 @@ bool vk_frame_hdr(void) { return cur_frame.hdr_game; }
 static bool frame_begin(const float clear[4], bool hdr_game) {
     cur_frame.ok = false;
     cur_frame.hdr_game = false;
-    cur_frame.menu = false;
+    cur_frame.menu = cur_frame.own = false;
     // (exit) nothing is presented any more, so no image comes back: each acquire would wait its 250 ms with the GPU lock held
     if (atomic_load_explicit(&g_closing, memory_order_acquire)) return false;
     int w, h;
@@ -3957,6 +3997,10 @@ static bool frame_begin(const float clear[4], bool hdr_game) {
     uint64_t tw = SDL_GetTicksNS();
     { SW_ZONE("present/slot_wait"); vk_wait_seq(slot_seq[slot]); }
     g_present_split[5] += SDL_GetTicksNS() - tw;
+    if (frame_own()) {
+        cur_frame.own = true, cur_frame.image = 0;
+        goto begin;
+    }
     uint64_t ta = SDL_GetTicksNS();
     VkResult r;
     { SW_ZONE("present/acquire"); r = acquire_image(acquire_sem[slot], &cur_frame.image); }
@@ -3981,7 +4025,8 @@ static bool frame_begin(const float clear[4], bool hdr_game) {
         if (failed++ < 5 || failed % 1000 == 0) LOG("[vk] acquire failed: %d (%u times)\n", r, failed);
         return false;
     }
-    cur_frame.acquired = acquire_sem[slot];
+begin:
+    cur_frame.acquired = cur_frame.own ? VK_NULL_HANDLE : acquire_sem[slot];
     cur_frame.hdr_game = hdr_game && g_hdr && cur_frame.image < hdr_game_count;
     slot_seq[slot] = vk_pending_seq();
     VkCommandBuffer cb = vk_cmd();
@@ -4093,25 +4138,25 @@ void vk_frame_end(const char *shot_path) {
     bool hdr_game = cur_frame.hdr_game;
     rec_CmdEndRendering(cb);
     VkSpan shot = {0};
-    if (!g_hdr && !hdr_game) vr_frame_record(cb, g_vk.sc_images[cur_frame.image], g_vk.sc_extent, g_vk.sc_format);
+    if (!g_hdr && !hdr_game) vr_frame_record(cb, frame_image(), g_vk.sc_extent, g_vk.sc_format);
     if (shot_path) {   // (after VR's: the image the window shows, one eye in stereo)
         if (hdr_game) save_hdr_game_image(cb, &shot);
         else save_window_image(cb, &shot);
     }
     if (hdr_game) hdr_game_write(cb, cur_frame.image, cur_frame.menu);
     else if (g_hdr) hdr_write(cb, cur_frame.image);
-    else image_barrier(cb, g_vk.sc_images[cur_frame.image], VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL, VK_IMAGE_LAYOUT_PRESENT_SRC_KHR);
+    else if (!cur_frame.own) image_barrier(cb, g_vk.sc_images[cur_frame.image], VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL, VK_IMAGE_LAYOUT_PRESENT_SRC_KHR);
     uint32_t img = cur_frame.image;
-    if (!done_sem[img]) done_sem[img] = binary_semaphore();
+    if (!cur_frame.own && !done_sem[img]) done_sem[img] = binary_semaphore();
     uint64_t seq = vk_pending_seq();
     uint64_t ts = SDL_GetTicksNS();
-    { SW_ZONE("present/submit"); vk_submit_extra(cur_frame.acquired, done_sem[img], VK_NULL_HANDLE); }
+    { SW_ZONE("present/submit"); vk_submit_extra(cur_frame.acquired, cur_frame.own ? VK_NULL_HANDLE : done_sem[img], VK_NULL_HANDLE); }
     vr_frame_after_submit();  // (VR: hand the copied image back and end the OpenXR frame, after this submission)
     if (frame_rid) vk_reflex_submit_end(frame_rid);
     g_present_split[3] += SDL_GetTicksNS() - ts;
     ts = SDL_GetTicksNS();
-    bool presented_ok;
-    { SW_ZONE("present/queue_present"); presented_ok = present_image(img, done_sem[img], frame_kind, seq, frame_pos, frame_n, frame_rid); }
+    bool presented_ok = true;
+    if (!cur_frame.own) { SW_ZONE("present/queue_present"); presented_ok = present_image(img, done_sem[img], frame_kind, seq, frame_pos, frame_n, frame_rid); }
     if (!presented_ok) recreate_swapchain();
     frame_kind = PRES_PLAIN, frame_pos = frame_n = 1;
     frame_rid = 0;
