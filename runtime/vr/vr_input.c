@@ -17,6 +17,7 @@
 #include <openxr/openxr.h>
 
 #include "vr.h"
+#include "vr_slot_icons.h"
 #include "vr_input_map.h"
 #include "vr_internal.h"
 #include "vr_melee.h"
@@ -590,6 +591,7 @@ static struct {
     float p[5][3], head[3];
     int slot[5];
     bool on[5];      // a hand is over it now
+    float front[5][3];   // where the picture of what is there goes: ahead of the head, on the slot's side
 } guide;
 
 // xr_vulkan.c: the body slots to show this frame (tracking space; LOCAL): their places, whether a hand is over each,
@@ -603,6 +605,27 @@ int vr_slot_guide(float (*p)[3], bool *on, float head[3], int max) {
     memcpy(on, guide.on, sizeof(bool) * (size_t)n);
     memcpy(head, guide.head, sizeof(float[3]));
     pthread_mutex_unlock(&guide_lock);
+    return n;
+}
+
+// xr_vulkan.c: the pictures to show, of the slots a hand is over (the slots themselves are behind the head or under
+// it, out of view): each one's place, and which it is (vr_slot_icons.h); the bits of `out`: those in Link's hand now
+int vr_slot_guide_pictures(float (*p)[3], int *icon, uint32_t *out) {
+    extern bool vr_world_view(void), vr_first_person_now(void);
+    if (!in.ready || !in.bettervr || in.menu_mode || !vr_world_view() || !vr_first_person_now()) return 0;
+    int n = 0;
+    pthread_mutex_lock(&guide_lock);
+    for (int i = 0; i < guide.n; i++) {
+        int k = guide.slot[i] == VR_SLOT_RSHOULDER ? VR_ICON_WEAPON : guide.slot[i] == VR_SLOT_LSHOULDER ? VR_ICON_BOW :
+                guide.slot[i] == VR_SLOT_LWAIST ? VR_ICON_SLATE : -1;
+        if (k < 0 || !guide.on[i]) continue;
+        memcpy(p[n], guide.front[i], sizeof p[n]);
+        icon[n++] = k;
+    }
+    pthread_mutex_unlock(&guide_lock);
+    int held = in.gest.held;
+    *out = held == VR_HELD_MELEE ? 1u << VR_ICON_WEAPON : held == VR_HELD_BOW ? 1u << VR_ICON_BOW :
+           held == VR_HELD_RUNE ? 1u << VR_ICON_SLATE : 0;
     return n;
 }
 // (the `vr` command's slot_guide_mask) the body slots shown now, a bit each (1 << VR_SLOT_...)
@@ -765,6 +788,14 @@ static uint64_t gestures(const vr_pad_in *p, double now) {
                 }
                 if (mode == 2 || near < 0.35f) {
                     guide.p[guide.n][0] = c[sl].x, guide.p[guide.n][1] = c[sl].y, guide.p[guide.n][2] = c[sl].z;
+                    {   // 0.55 m ahead, 25 degrees to the side; the hips' lower
+                        float l = sqrtf(g.fwd.x * g.fwd.x + g.fwd.z * g.fwd.z);
+                        float fx = l > 1e-4f ? g.fwd.x / l : 0, fz = l > 1e-4f ? g.fwd.z / l : -1;
+                        float side = sl == VR_SLOT_RSHOULDER || sl == VR_SLOT_RWAIST ? 0.25f : -0.25f;
+                        guide.front[guide.n][0] = g.head.x + fx * 0.55f - fz * side;
+                        guide.front[guide.n][1] = g.head.y - (sl == VR_SLOT_LWAIST || sl == VR_SLOT_RWAIST ? 0.17f : 0.08f);
+                        guide.front[guide.n][2] = g.head.z + fz * 0.55f + fx * side;
+                    }
                     guide.slot[guide.n] = sl, guide.on[guide.n] = in.gest.slot_now[0] == sl || in.gest.slot_now[1] == sl;
                     guide.n++;
                 }

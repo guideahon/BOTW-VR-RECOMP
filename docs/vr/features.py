@@ -224,8 +224,8 @@ ROWS = [
      'Cubrirse levantando la mano del escudo', 'Opciones > VR > Levantar la mano izquierda para cubrirse; mano frente al pecho: se cubre'),
     ('G12', 'BVR', 'Y', 'Y', '', 'A vibration at each body slot', 'Pass the hand over the shoulder: it vibrates',
      'Vibración al tocar cada lugar del cuerpo', 'Pasar la mano por el hombro: vibra'),
-    ('G13', 'BVR', 'Y', 'Y', '', "The body slots' guide", 'Options > VR > Body slot guide: pale discs at the shoulders and hips when a hand is near (none at the mouth since 2026-11-29; the whistle still works)',
-     'Guía de los lugares del cuerpo', 'Opciones > VR > Guía de los lugares del cuerpo: discos celestes en hombros y caderas al acercar la mano (en la boca ya no, desde el 2026-11-29; el silbido sigue andando)'),
+    ('G13', 'BVR', 'Y', 'Y', '', "The body slots' guide", 'Options > VR > Body slot guide: pale discs at the shoulders and hips when a hand is near (none at the mouth since 2026-11-29; the whistle still works); a hand over a shoulder or the left hip shows the game\'s picture of what is there ahead of you, see-through if it is already in Link\'s hand (test_vr_slot_pictures.py)',
+     'Guía de los lugares del cuerpo', 'Opciones > VR > Guía de los lugares del cuerpo: discos celestes en hombros y caderas al acercar la mano (en la boca ya no, desde el 2026-11-29; el silbido sigue andando); con una mano en un hombro o en la cadera izquierda, el dibujo del juego de lo que hay ahí aparece delante, atenuado si Link ya lo tiene en la mano (test_vr_slot_pictures.py)'),
     ('G14', 'BVR', '-', 'N', '', 'The shield aimed by the hand (the guard faces the view)', 'Not needed if the guard follows the view (BetterVR sets it from Link\'s facing; here Link turns to the view to guard): guarding, does it block hits from the side you look at?',
      'El escudo apuntado con la mano (la guardia mira hacia la vista)', 'No haría falta si la guardia sigue la vista (BetterVR la toma de hacia dónde mira Link; acá Link gira a la vista al cubrirse): cubierto, ¿bloquea golpes del lado al que mirás?'),
     # ---- A. Combat

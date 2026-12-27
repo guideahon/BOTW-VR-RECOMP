@@ -69,6 +69,9 @@ def main():
         n = vr().get('arrows_left', -1)
         check(vr().get('held_left') == 2 and n > 0 and shown(), 'the bow out: the count shown, %d' % n)
         r('xshot count')
+        g = open(os.path.join(sim.out, 'game.log'), errors='replace').read()
+        # (its line read past a table: noise in the log, and at times a crash as the bow first came out; 2026-12-27)
+        check('[vr] arrow count swapchain' in g, 'its picture\'s line in the log whole')
         log = open(os.path.join(sim.out, 'fake_xr.log'), errors='replace').read()
         at = re.findall(r'space local at (\S+) (\S+) (\S+) size 0\.080 0\.040', log)
         at = [float(v) for v in at[-1]] if at else [9, 9, 9]

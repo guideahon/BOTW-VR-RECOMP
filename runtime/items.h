@@ -67,6 +67,7 @@ ItemResult items_last_result(void);
 bool items_result_of(unsigned seq, ItemResult *out);  // request seq's result, once carried out (among the latest 64)
 // Item i's picture in the pouch as RGBA8 rows, w x h (free() it); NULL without one
 unsigned char *items_icon(int i, int *w, int *h);
+unsigned char *items_icon_of(const char *actor, int *w, int *h);  // the same, by its actor
 
 #ifdef __cplusplus
 }

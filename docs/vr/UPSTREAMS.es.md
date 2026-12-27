@@ -324,14 +324,15 @@ pueden no pasar en la build nativa):
   2026-12-26); la niebla lejana no cambia con la cabeza ladeada 45 grados (al amanecer, en cuatro lugares); al girarla tampoco (los dos ojos de un cuadro girados 20 grados entre sí, 2026-12-27, caso `canted-stereo`).
 - ~~**El cel-shading difiere entre ojos** porque la exposición se mide por ojo~~: no en Multiview, el modo por defecto (un
   cuadro del juego por par, cada textura de exposición leída una vez para los dos ojos, `SAVAGEWIND_LOG_EXPOSURE=1`,
-  2026-12-25). Stereo sin definir: ese registro muestrea muy pocos cuadros para distinguir sus ojos.
+  2026-12-25). En Stereo la luz de los ojos difiere como mucho 0,4% en escenas quietas a las 6 y las 12 h (caso
+  `canted-stereo`, 2026-12-27); sin medir mientras la luz cambia.
 - ~~Crash en Magnesis o Stasis cuando desaparece el objeto apuntado~~: el arreglo de Savage Wind (#1829) está desde b418bd1; con
   una caja de hierro que desaparece agarrada o apuntada con Magnesis, o paralizada con Stasis, el juego sigue (2026-12-27, casos
   `rune-gone-*`).
 - ~~El mundo que se mueve con la cabeza dentro de una Bestia Divina~~: hecho 2026-12-26, propio: las cámaras del paisaje de afuera se dejan como están y el ojo queda quieto al girar la cabeza (caso `world-still`).
 - ~~**Ráfaga de golpes al blandir la espada** (un gesto)~~: hecho el 2026-12-25, implementación propia (A11).
 - Cascadas de sombras mezcladas, para que la línea entre ellas no se mueva al inclinar la cabeza.
-- La guía 3D (X) muestra los objetos en mano y un espacio de equipo mantenido; ~~nueva mira del arco~~ (acá hay arco propio o un solo punto, sin cruz del juego) y un **contador de
+- ~~La guía 3D (X) muestra los objetos en mano y un espacio de equipo mantenido~~ (2026-12-27: el dibujo del objeto, con la mano en su lugar; X sigue siendo el mapa); ~~nueva mira del arco~~ (acá hay arco propio o un solo punto, sin cruz del juego) y un **contador de
   flechas 3D** junto a la mano del arco.
 - La selección rápida de armas/runas muestra el mundo 3D (con el tiempo congelado) y el HUD no se mueve al mirar
   alrededor.

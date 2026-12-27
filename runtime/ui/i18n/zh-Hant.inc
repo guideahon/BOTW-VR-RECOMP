@@ -1464,7 +1464,7 @@ T("How physical head movement maps into the game world. 100% keeps the current 1
 T("Eye separation", "雙眼間距")
 T("Scale the headset-reported distance between the eyes. Lower values reduce stereo depth; 100% uses the headset value.", "調整頭戴裝置回報的雙眼間距。較低的數值會減弱立體深度；100% 使用頭戴裝置回報的數值。")
 T("Body slot guide", "身體位置指引")
-T("Discs where the body slots are (shoulders: weapon and bow; hips: rune and drop), bigger when your hand is over one.", "在身體位置處顯示圓盤（肩膀：武器和弓；臀部：符文和丟棄），手在上方時變大。")
+T("Discs where the body slots are (shoulders: weapon and bow; hips: rune and drop), bigger when your hand is over one. What is at a shoulder or the left hip shows in front of you while a hand is there.", "在身體位置處顯示圓盤（肩膀：武器和弓；臀部：符文和丟棄），手在上方時變大。手放在肩膀或左臀處時，那裡的物品會顯示在你面前。")
 T("Show the controllers", "顯示控制器")
 T("A marker at each controller in menus, on the flat screen and in third person, where Link's arms are not your hands.", "在選單、平面螢幕和第三人稱等林克的手臂不是你的手的情況下，在每個控制器處顯示標記。")
 T("VR", "")

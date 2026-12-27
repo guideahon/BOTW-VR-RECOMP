@@ -9,6 +9,14 @@ probar con el visor puesto, en [CHECKLIST.es.md](CHECKLIST.es.md); el estado de 
 
 ## 2026-12-27 (Savage Wind 0.7.3)
 
+- **La guía de los lugares del cuerpo muestra qué hay ahí** (la guía de objetos en mano de BetterVR 1.0.3, hecha por nosotros): los
+  discos de los hombros están detrás de la cabeza, nunca a la vista; ahora, con una mano en un hombro o en la cadera izquierda, el dibujo
+  del juego del arma, el arco o la piedra sheikah aparece delante, a 26 grados de ese lado, atenuado si Link ya lo tiene en la mano. Es la
+  piedra, no la runa en uso; la cadera derecha (soltar) no tiene. BetterVR abre su guía también con X, que acá es el mapa. Se lee de los
+  archivos del jugador fuera del hilo del juego (`vr_slot_icons.c`). Solo con el juego 1.9.0. Caso `slot-pictures`. Sin ver en un visor.
+- **El juego podía cerrarse al sacar el arco por primera vez** (2026.12.27.1 a .3): la línea del registro sobre la imagen del contador
+  de flechas leía fuera de una tabla de nombres. Casi siempre solo ensuciaba el registro; el mismo error en los dibujos nuevos cerró el
+  juego en una de dos corridas. La tabla ya tiene todos los nombres, y no compila si falta uno (2026-12-27).
 - **Abrir un menú, el mapa o la mira frenaba el juego 0,3 s** en X11 (hasta 1,7 s): con la ventana del monitor oculta, lo normal,
   esos cuadros igual pasaban por ella y X11 retenía el primero. Ahora se dibujan en una imagen nuestra (`frame_own`, device.c).
   48 aperturas y cierres: 9 cuadros retenidos antes, ninguno ahora. Caso nuevo `menu-hitch`; pasan los 26 casos con menús y

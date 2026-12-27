@@ -845,7 +845,8 @@ void build_vr_items(std::vector<Item> &v) {
     af.label = [](const Item &, int x) { return tr(k_vr_angfix[x]); };
     v.push_back(af);
     Item sg = vr_choice("Body slot guide", "Discs where the body slots are (shoulders: weapon and bow; hips: rune and "
-                        "drop), bigger when your hand is over one.", VR_OPT_SLOT_GUIDE, k_vr_guide, 3);
+                        "drop), bigger when your hand is over one. What is at a shoulder or the left hip shows "
+                        "in front of you while a hand is there.", VR_OPT_SLOT_GUIDE, k_vr_guide, 3);
     sg.label = [](const Item &, int x) { return tr(k_vr_guide[x]); };
     v.push_back(sg);
     v.push_back(vr_toggle("Show the controllers", "A marker at each controller in menus, on the flat screen and in "

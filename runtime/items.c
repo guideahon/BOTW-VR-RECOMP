@@ -335,9 +335,11 @@ static const uint8_t *find4(const uint8_t *p, const uint8_t *end, const char *ma
 }
 unsigned char *items_icon(int i, int *w, int *h) {
     const GameItem *it = items_at(i);
-    if (!it) return NULL;
+    return it ? items_icon_of(it->actor, w, h) : NULL;
+}
+unsigned char *items_icon_of(const char *actor, int *w, int *h) {
     char path[128];
-    snprintf(path, sizeof path, "UI/StockItem/%s.sbitemico", it->actor);
+    snprintf(path, sizeof path, "UI/StockItem/%s.sbitemico", actor);
     size_t zn = 0, n = 0;
     uint8_t *z = fs_game_file(path, &zn), *d = z ? yaz0_unpack(z, zn, &n) : NULL, *out = NULL;
     free(z);

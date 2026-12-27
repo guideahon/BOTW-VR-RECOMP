@@ -7,6 +7,14 @@ engineering: [re-notes.md](re-notes.md); the state of every feature: [FEATURES.m
 
 ## 2026-12-27 (Savage Wind 0.7.3)
 
+- **The body slots' guide shows what is there** (BetterVR 1.0.3's guide of the held items, our own): the discs at the shoulders are
+  behind the head, never in view, so with a hand over a shoulder or the left hip the game's own picture of the weapon, the bow or the
+  Slate comes up ahead, 26 degrees to that side, see-through once it is in Link's hand. The Slate, not the rune in use; the right hip
+  (drop) has none. BetterVR also opens its guide with X, here the map. Read from the player's files, off the game's thread
+  (`vr_slot_icons.c`). Game 1.9.0 only. Case `slot-pictures`. Not seen in a headset.
+- **The game could close as the bow first came out** (2026.12.27.1 to .3): the log's line about the arrow count's image read past
+  a table of names. It mostly wrote noise in the log; the same mistake in the new pictures ended the game in one run of two. The table
+  has every name now, and the build stops if one is missing (2026-12-27).
 - **Opening a menu, the map or the scope stopped the game for 0.3 s** on X11 (up to 1.7 s): with the monitor's window hidden, the
   default, those frames still went through it, and X11 kept the first one. They are drawn into an image of ours now
   (`frame_own`, device.c). 48 openings and closings: 9 presents held before, none now. New case `menu-hitch`; the 26 cases

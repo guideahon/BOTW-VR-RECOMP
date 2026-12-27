@@ -1464,7 +1464,7 @@ T("How physical head movement maps into the game world. 100% keeps the current 1
 T("Eye separation", "눈 사이 거리")
 T("Scale the headset-reported distance between the eyes. Lower values reduce stereo depth; 100% uses the headset value.", "헤드셋이 보고한 눈 사이 거리를 조정합니다. 낮은 값은 입체감을 줄이며, 100%는 헤드셋 값을 사용합니다.")
 T("Body slot guide", "신체 슬롯 안내")
-T("Discs where the body slots are (shoulders: weapon and bow; hips: rune and drop), bigger when your hand is over one.", "신체 슬롯 위치에 원판을 표시합니다 (어깨: 무기와 활, 엉덩이: 룬과 버리기). 손이 위에 있으면 커집니다.")
+T("Discs where the body slots are (shoulders: weapon and bow; hips: rune and drop), bigger when your hand is over one. What is at a shoulder or the left hip shows in front of you while a hand is there.", "신체 슬롯 위치에 원판을 표시합니다 (어깨: 무기와 활, 엉덩이: 룬과 버리기). 손이 위에 있으면 커집니다. 어깨나 왼쪽 엉덩이에 있는 것은 손을 대고 있는 동안 앞에 표시됩니다.")
 T("Show the controllers", "컨트롤러 표시")
 T("A marker at each controller in menus, on the flat screen and in third person, where Link's arms are not your hands.", "메뉴, 평면 화면, 3인칭처럼 링크의 팔이 당신의 손이 아닐 때 각 컨트롤러에 표시를 합니다.")
 T("VR", "")

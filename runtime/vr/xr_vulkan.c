@@ -31,6 +31,7 @@
 #include <openxr/openxr_platform.h>
 
 #include "vr.h"
+#include "vr_slot_icons.h"
 #include "vr_internal.h"
 #include "vr_math.h"
 #include "vr_options.h"
@@ -87,7 +88,7 @@ static XrResult xr_queue_locked_end_session(XrSession s) {
 
 #define MAX_IMAGES 8
 enum {
-    SC_LEFT, SC_RIGHT, SC_SCREEN, SC_HUD, SC_VIGNETTE, SC_MARKER, SC_PERF, SC_LEFT2, SC_RIGHT2, SC_ARROWS,
+    SC_LEFT, SC_RIGHT, SC_SCREEN, SC_HUD, SC_VIGNETTE, SC_MARKER, SC_PERF, SC_LEFT2, SC_RIGHT2, SC_ARROWS, SC_ICONS,
     SC_DEPTH_LEFT, SC_DEPTH_RIGHT, SC_COUNT
 };
 // (each eye has two swapchains: its picture comes in two formats, the scene's apart from the HUD and the window's;
@@ -278,6 +279,7 @@ void vr_vk_session_start(VkInstance vk, VkPhysicalDevice pd, VkDevice dev, uint3
 static void vig_dropped(void);
 static void marker_dropped(void);
 static void arrows_dropped(void);
+static void icons_dropped(void);
 
 static void drop_swapchain(int i) {
     swapchain *s = &g.sc[i];
@@ -293,6 +295,7 @@ static void drop_swapchain(int i) {
     if (i == SC_VIGNETTE) vig_dropped();
     if (i == SC_MARKER) marker_dropped();
     if (i == SC_ARROWS) arrows_dropped();
+    if (i == SC_ICONS) icons_dropped();
 }
 
 static VkFormat srgb_twin(VkFormat f) {
@@ -333,7 +336,9 @@ static bool make_swapchain(int i, VkExtent2D ext, VkFormat src) {
     s->extent = ext;
     s->format = src;
     static const char *const names[] = {"left eye", "right eye", "virtual screen", "HUD", "comfort vignette",
-                                        "controller marker", "performance overlay", "left eye (2)", "right eye (2)"};
+                                        "controller marker", "performance overlay", "left eye (2)", "right eye (2)",
+                                        "arrow count", "slot pictures"};
+    _Static_assert(sizeof names / sizeof *names == SC_DEPTH_LEFT, "a name for each swapchain made here");
     LOG("[vr] %s swapchain %ux%u, %u images (format %d)\n", names[i], ext.width, ext.height, s->n, (int)src);
     return true;
 }
@@ -922,6 +927,96 @@ static bool arrows_quad(XrCompositionLayerQuad *q) {
     return true;
 }
 
+// ---- the body slots' guide's pictures: what is at the slot a hand is over, ahead of the player (vr_slot_icons.c). The
+// swapchain has the three side by side, copied again when one changes or is taken or put away ----
+#define ICO_W (VR_ICON_SIZE * VR_ICONS)
+#define ICO_BUFS 4
+static struct {
+    VkBuffer buf;
+    VmaAllocation mem;
+    uint8_t *map;
+    bool failed, ready;
+    uint32_t shown;      // the pictures' state and the bits of those in hand (0: nothing yet)
+    int next;
+    uint64_t frames;
+} ico;
+int vr_slot_guide_pictures(float (*p)[3], int *icon, uint32_t *out);   // vr_input.c
+uint64_t vr_slot_picture_frames(void) { return ico.frames; }
+static void icons_dropped(void) { ico.shown = 0, ico.ready = false; }
+
+static void icons_image(VkCommandBuffer cb) {
+    float p[VR_ICONS][3];
+    int icon[VR_ICONS];
+    uint32_t out = 0, state;
+    if (ico.failed || !vr_slot_guide_pictures(p, icon, &out) || !(state = vr_slot_icons_state())) return;
+    state = state << VR_ICONS | out;
+    if (state == ico.shown) return;
+    const VkDeviceSize one = ICO_W * VR_ICON_SIZE * 4;
+    if (!ico.buf) {
+        VkBufferCreateInfo bi = {VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO, .size = ICO_BUFS * one,
+                                 .usage = VK_BUFFER_USAGE_TRANSFER_SRC_BIT, .sharingMode = VK_SHARING_MODE_EXCLUSIVE};
+        VmaAllocationCreateInfo ai = {.usage = VMA_MEMORY_USAGE_AUTO,
+                                      .flags = VMA_ALLOCATION_CREATE_HOST_ACCESS_SEQUENTIAL_WRITE_BIT | VMA_ALLOCATION_CREATE_MAPPED_BIT};
+        VmaAllocationInfo info;
+        if (vmaCreateBuffer(g_vk.vma, &bi, &ai, &ico.buf, &ico.mem, &info) != VK_SUCCESS || !info.pMappedData) {
+            ico.failed = true, ico.buf = VK_NULL_HANDLE;
+            return;
+        }
+        ico.map = info.pMappedData;
+    }
+    swapchain *s = &g.sc[SC_ICONS];
+    if (s->h == XR_NULL_HANDLE && !make_swapchain(SC_ICONS, (VkExtent2D){ICO_W, VR_ICON_SIZE}, VK_FORMAT_R8G8B8A8_UNORM) &&
+        !make_swapchain(SC_ICONS, (VkExtent2D){ICO_W, VR_ICON_SIZE}, VK_FORMAT_B8G8R8A8_UNORM)) {
+        ico.failed = true;
+        return;
+    }
+    uint32_t idx = 0;
+    if (!vr_xr_ok(xr_queue_locked_acquire(s->h, &idx), "xrAcquireSwapchainImage")) return;
+    XrSwapchainImageWaitInfo wi = {XR_TYPE_SWAPCHAIN_IMAGE_WAIT_INFO, NULL, XR_INFINITE_DURATION};
+    if (!vr_xr_ok(XRQ(xrWaitSwapchainImage(s->h, &wi)), "xrWaitSwapchainImage")) return;
+    VkDeviceSize off = ico.next * one;
+    ico.next = (ico.next + 1) % ICO_BUFS;
+    vr_slot_icons_copy(ico.map + off, out, s->format == VK_FORMAT_B8G8R8A8_UNORM || s->format == VK_FORMAT_B8G8R8A8_SRGB);
+    vmaFlushAllocation(g_vk.vma, ico.mem, off, one);
+    VkImage dst = s->images[idx];
+    barrier(cb, dst, VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, VK_PIPELINE_STAGE_2_NONE, 0,
+            VK_PIPELINE_STAGE_2_COPY_BIT, VK_ACCESS_2_TRANSFER_WRITE_BIT);
+    VkBufferImageCopy rg = {.bufferOffset = off, .imageSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1},
+                            .imageExtent = {ICO_W, VR_ICON_SIZE, 1}};
+    rec_CmdCopyBufferToImage(cb, ico.buf, dst, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &rg);
+    barrier(cb, dst, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,
+            VK_PIPELINE_STAGE_2_COPY_BIT, VK_ACCESS_2_TRANSFER_WRITE_BIT, VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT,
+            VK_ACCESS_2_MEMORY_READ_BIT | VK_ACCESS_2_MEMORY_WRITE_BIT);
+    fr.release[SC_ICONS] = true;
+    ico.shown = state;
+}
+
+static int icons_quads(XrCompositionLayerQuad q[VR_ICONS]) {
+    float p[VR_ICONS][3];
+    int icon[VR_ICONS], n = 0;
+    uint32_t out = 0;
+    if (!ico.ready || !ico.shown) return 0;
+    int k = vr_slot_guide_pictures(p, icon, &out);
+    XrSpaceLocation vl = {XR_TYPE_SPACE_LOCATION};
+    if (!k || XR_FAILED(xrLocateSpace(g.view, g.local, fr.display, &vl)) ||
+        !(vl.locationFlags & XR_SPACE_LOCATION_POSITION_VALID_BIT)) return 0;
+    for (int i = 0; i < k; i++) {
+        if (!vr_slot_icon_ready(icon[i])) continue;
+        float yaw = atan2f(vl.pose.position.x - p[i][0], vl.pose.position.z - p[i][2]);   // (its +z toward the head)
+        q[n] = (XrCompositionLayerQuad){XR_TYPE_COMPOSITION_LAYER_QUAD};
+        q[n].layerFlags = XR_COMPOSITION_LAYER_BLEND_TEXTURE_SOURCE_ALPHA_BIT | XR_COMPOSITION_LAYER_UNPREMULTIPLIED_ALPHA_BIT;
+        q[n].space = g.local;
+        q[n].eyeVisibility = XR_EYE_VISIBILITY_BOTH;
+        q[n].pose = (XrPosef){{0, sinf(yaw * 0.5f), 0, cosf(yaw * 0.5f)}, {p[i][0], p[i][1], p[i][2]}};
+        q[n].size = (XrExtent2Df){0.11f, 0.11f};
+        q[n].subImage.swapchain = g.sc[SC_ICONS].h;
+        q[n].subImage.imageRect = (XrRect2Di){{icon[i] * VR_ICON_SIZE, 0}, {VR_ICON_SIZE, VR_ICON_SIZE}};
+        n++;
+    }
+    if (n) ico.frames++;
+    return n;
+}
+
 // src (in layout src_layout: COLOR_ATTACHMENT_OPTIMAL for the window image, GENERAL for exec.c's images) into
 // swapchain i, made at its size in the sRGB twin of its format: acquired and waited here, released after the submission
 static bool put_region(int i, VkCommandBuffer cb, VkImage src, VkImageLayout src_layout, VkOffset2D off, VkExtent2D ext,
@@ -1164,6 +1259,7 @@ static void record(VkCommandBuffer cb, VkImage src, VkExtent2D ext, VkFormat fmt
         if (put_into(pres.eye == 1 ? SC_RIGHT : SC_LEFT, cb, scene, sl, sext, scene_fmt)) fr.kind = 2;
         vignette(cb);
         arrows_image(cb);
+        icons_image(cb);
         if (split && put_into(SC_HUD, cb, hud, VK_IMAGE_LAYOUT_GENERAL, sext, hud_fmt)) {
             fr.hud = true;
             fr.hud_aspect = (float)sext.height / (float)sext.width;
@@ -1220,11 +1316,12 @@ static void end_frame(void *arg) {
         if (i == SC_VIGNETTE) vig.ready = true;
         if (i == SC_MARKER) mk.ready = true;
         if (i == SC_ARROWS) arr.ready = true;
+        if (i == SC_ICONS) ico.ready = true;
     }
     if (fr.active) {
         XrCompositionLayerQuad quad = {XR_TYPE_COMPOSITION_LAYER_QUAD}, hudq = {XR_TYPE_COMPOSITION_LAYER_QUAD},
                                vigq = {XR_TYPE_COMPOSITION_LAYER_QUAD}, mkq[2], perfq = {XR_TYPE_COMPOSITION_LAYER_QUAD},
-                               slq[5], arrq;
+                               slq[5], arrq, icq[VR_ICONS];
         XrCompositionLayerProjection proj = {XR_TYPE_COMPOSITION_LAYER_PROJECTION};
         XrCompositionLayerProjectionView views[2];
         XrCompositionLayerDepthInfoKHR depths[2];
@@ -1406,6 +1503,8 @@ static void end_frame(void *arg) {
             if (k) guide_frames++;
         }
         if (n && fr.kind == 2 && fr.view.world && !fr.quick && arrows_quad(&arrq)) layers[n++] = (const XrCompositionLayerBaseHeader *)&arrq;
+        if (n && fr.kind == 2 && fr.view.world && !fr.quick)
+            for (int i = 0, k = icons_quads(icq); i < k; i++) layers[n++] = (const XrCompositionLayerBaseHeader *)&icq[i];
         if (n && markers_wanted()) {   // the controllers, over everything
             for (int h = 0; h < 2; h++) {
                 XrSpace sp = vr_hand_space(h);

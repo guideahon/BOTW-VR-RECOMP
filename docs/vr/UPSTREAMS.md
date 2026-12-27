@@ -362,15 +362,15 @@ native build):
 - **Particles and far fog face the player's position in the world**, not the head's rotation (every particle gets a new
   shader). Here: a fire's flames stay upright with the head tilted 45 degrees (fake_xr, 2026-12-26), and at dawn in four places the picture tilted 45 degrees is as near the level one as two level ones are to each other; the far fog does not go by the head's turn either (one frame's two eyes turned 20 degrees apart, 2026-12-27, case `canted-stereo`).
 - ~~**Cel-shading differs between the eyes** because exposure is measured per eye~~: not in Multiview, the default (one game
-  frame a pair, each exposure target read back once for both eyes, `SAVAGEWIND_LOG_EXPOSURE=1`, 2026-12-25). Stereo not
-  settled: that log samples too few frames to tell its eyes apart.
+  frame a pair, each exposure target read back once for both eyes, `SAVAGEWIND_LOG_EXPOSURE=1`, 2026-12-25). In
+  Stereo the eyes' light is within 0.4% of each other in still scenes at 6 and 12 h (case `canted-stereo`, 2026-12-27); not measured as the light changes.
 - ~~Crash in Magnesis or Stasis when the aimed object goes away~~: Savage Wind's fix (#1829) is in since b418bd1; an iron box
   taken away while Magnesis held it, aimed at it, or Stasis had it stopped: the game plays on (2026-12-27, cases `rune-gone-*`).
 - ~~The world moving with the head inside a Divine Beast~~: done 2026-12-26, our own: the land outside's cameras left alone, the eye still as the head turns (case `world-still`).
 - ~~**Flurry rush by swinging the sword** (a gesture)~~: done 2026-12-25, our own implementation (A11).
 - ~~Shadow cascades blended, so the line between them stays put when the head tilts~~: Savage Wind's own blend (#1282), on by
   default, is in the shaders Stereo and Multiview draw with (the log says so in both, 2026-12-26); not looked at tilting.
-- The (X) 3D guide shows held items and a long-held equipment slot; ~~a new bow crosshair~~ (ours has its own arc, or one dot, and no cross of the game's) and ~~a **3D arrow counter** by the
+- ~~The (X) 3D guide shows held items and a long-held equipment slot~~ (2026-12-27: the item's picture, with a hand over its slot; X stays the map); ~~a new bow crosshair~~ (ours has its own arc, or one dot, and no cross of the game's) and ~~a **3D arrow counter** by the
   bow hand~~ (2026-12-26, H15).
 - ~~The weapon/rune quick selection shows the 3D world (time still frozen) and the HUD stays put while looking around~~
   (2026-12-26, H14: a still of it, as the game draws none).

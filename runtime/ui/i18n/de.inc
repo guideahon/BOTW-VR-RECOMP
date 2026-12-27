@@ -1464,7 +1464,7 @@ T("How physical head movement maps into the game world. 100% keeps the current 1
 T("Eye separation", "Augenabstand")
 T("Scale the headset-reported distance between the eyes. Lower values reduce stereo depth; 100% uses the headset value.", "Skaliert den vom Headset gemeldeten Abstand zwischen den Augen. Niedrigere Werte verringern die Stereotiefe; 100 % verwendet den Headset-Wert.")
 T("Body slot guide", "Körperpunkte-Hilfe")
-T("Discs where the body slots are (shoulders: weapon and bow; hips: rune and drop), bigger when your hand is over one.", "Scheiben an den Körperpunkten (Schultern: Waffe und Bogen; Hüften: Rune und Fallenlassen), größer, wenn deine Hand darüber ist.")
+T("Discs where the body slots are (shoulders: weapon and bow; hips: rune and drop), bigger when your hand is over one. What is at a shoulder or the left hip shows in front of you while a hand is there.", "Scheiben an den Körperpunkten (Schultern: Waffe und Bogen; Hüften: Rune und Fallenlassen), größer, wenn deine Hand darüber ist. Was an einer Schulter oder der linken Hüfte ist, erscheint vor dir, solange eine Hand dort ist.")
 T("Show the controllers", "Controller anzeigen")
 T("A marker at each controller in menus, on the flat screen and in third person, where Link's arms are not your hands.", "Eine Markierung an jedem Controller in Menüs, auf dem flachen Bildschirm und in der dritten Person, wo Links Arme nicht deine Hände sind.")
 T("VR", "")

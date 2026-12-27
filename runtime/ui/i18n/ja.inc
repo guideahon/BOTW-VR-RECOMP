@@ -1464,7 +1464,7 @@ T("How physical head movement maps into the game world. 100% keeps the current 1
 T("Eye separation", "目の間隔")
 T("Scale the headset-reported distance between the eyes. Lower values reduce stereo depth; 100% uses the headset value.", "ヘッドセットが報告する目の間隔を調整します。値を下げると立体感が弱まり、100% ではヘッドセットの値を使います。")
 T("Body slot guide", "体のスロットのガイド")
-T("Discs where the body slots are (shoulders: weapon and bow; hips: rune and drop), bigger when your hand is over one.", "体のスロットの位置に円を表示します（肩：武器と弓、腰：ルーンと捨てる）。手が重なると大きくなります。")
+T("Discs where the body slots are (shoulders: weapon and bow; hips: rune and drop), bigger when your hand is over one. What is at a shoulder or the left hip shows in front of you while a hand is there.", "体のスロットの位置に円を表示します（肩：武器と弓、腰：ルーンと捨てる）。手が重なると大きくなります。肩や左腰にあるものは、手がそこにある間、目の前に表示されます。")
 T("Show the controllers", "コントローラーを表示")
 T("A marker at each controller in menus, on the flat screen and in third person, where Link's arms are not your hands.", "メニュー、平面スクリーン、三人称など、リンクの腕があなたの手ではないときに各コントローラーに目印を表示します。")
 T("VR", "")
