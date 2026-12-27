@@ -31,8 +31,8 @@ probar con el visor puesto, en [CHECKLIST.es.md](CHECKLIST.es.md); el estado de 
 - **Vista de espectador estable** (O27, Opciones > VR, apagada por defecto; BetterVR 1.0.3 tiene una): la imagen del monitor sigue
   la cabeza con 0,3 s de retraso, un recorte 18% más cerrado que se mueve contra el temblor. Un temblor de un grado queda en
   menos de 0,2; la inclinación queda.
-- No visto en un visor. Sin mirar todavía en VR: el desvanecido de la distancia de dibujado Savage, las sombras de lámparas con
-  trazado de rayos.
+- No visto en un visor. Las sombras de lámparas de 0.7.3 son trazado de rayos, apagado en VR; el desvanecido de la distancia Savage
+  solo se ve con Opciones > VR > Rendimiento apagado (pone la distancia mínima en el visor): leído, no probado en VR.
 
 ## 2026-12-27 (el menú de runas volvía solo a las bombas)
 

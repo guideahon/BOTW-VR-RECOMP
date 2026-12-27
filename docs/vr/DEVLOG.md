@@ -26,7 +26,8 @@ engineering: [re-notes.md](re-notes.md); the state of every feature: [FEATURES.m
   shows that the far fog does not go by the head's turn (BetterVR 1.0.3 mended one that did). Other headsets: nothing changes.
 - **Steady spectator view** (O27, Options > VR, off by default; BetterVR 1.0.3 has one): the monitor's picture follows the head
   with a lag of 0.3 s, a part 18% closer in moved against the head's shaking. A tremor of a degree is under 0.2; a tilt stays.
-- Not seen in a headset. Not looked at in VR yet: Savage draw distance's fade, ray-traced lamp shadows.
+- Not seen in a headset. 0.7.3's lamp shadows are ray tracing, off in VR; Savage draw distance's fade in only shows with Options >
+  VR > Performance off (it puts the shortest distance in the headset), and was read, not tried, in VR.
 
 ## 2026-12-27 (the runes' menu went back to the bombs by itself)
 
