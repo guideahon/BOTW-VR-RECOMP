@@ -9,6 +9,9 @@ probar con el visor puesto, en [CHECKLIST.es.md](CHECKLIST.es.md); el estado de 
 
 ## 2026-12-27 (Savage Wind 0.7.3)
 
+- **La mira tras una traba, otra vez**: una traba mientras giraba la hacía parecer guardada por un cuadro; la vista se tomaba de
+  nuevo desde la mira a medio girar (4,4 grados corrida) y lo girado no se le restaba a la vista. El tiempo se cuenta en cuadros del
+  juego y se da por guardada a los 15. Caso `scope-stall`: diez paradas, y la vista al guardarla (2026-12-27).
 - **Unido Savage Wind 0.7.3** (`test` hasta bcb17bc). Su oclusión ambiental a media resolución y sus rayos de luz se hacen para
   cada ojo con la cámara propia de ese ojo. Windows: una compilación VR nunca arranca un `SW Update.exe` viejo de Savage Wind.
 - **La mira con el juego trabado al abrirse**: frenado 1,3 s en ocho momentos de la apertura, termina a 0,0-0,4 grados de donde

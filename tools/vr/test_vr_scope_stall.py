@@ -18,7 +18,7 @@ import handsim  # noqa: E402
 import test_vr_game as T  # noqa: E402
 
 CLICK = '/user/hand/right/input/thumbstick/click'
-AT = (0.05, 0.15, 0.25, 0.35, 0.45, 0.55, 0.7, 0.85)   # (s after the button)
+AT = (0.05, 0.15, 0.35, 0.45, 0.5, 0.55, 0.6, 0.65, 0.7, 0.85)   # (s after the button)
 
 
 def main():
@@ -51,9 +51,15 @@ def main():
             s.state['r'] = 'button %s 0' % CLICK
             s.push(settle=0)
             time.sleep(1.5)
-            cam = s.game.cmd('camera', ok=False)
+            for _ in range(8):   # (its direction is told for a tenth of a second after a frame: a hitch hides it)
+                cam = s.game.cmd('camera', ok=False)
+                if 'aim_yaw' in cam:
+                    break
+                time.sleep(0.2)
             if 'aim_yaw' not in cam:   # (the stop took the button's hold: no scope, nothing to say about its place)
                 none += 1
+                s.game.cmd('shot', os.path.join(a.out, 'none%d.png' % i), ok=False)
+                time.sleep(0.5)
                 print('       stopped %.2f s after the button: no scope came up' % at, flush=True)
                 continue
             d = abs(math.remainder(cam['aim_yaw'] - want, 360))
@@ -63,6 +69,9 @@ def main():
                 'ok  ' if good else 'FAIL', at, 'the scope %.1f degrees off' % d), flush=True)
             s.game.cmd('press', 'b', ok=False)
             time.sleep(1.5)
+            v = math.remainder(s.game.cmd('vr', ok=False)['view_yaw'] + yaw - want, 360)
+            ok &= abs(v) < 2
+            print('  %s   put away: the view %.1f degrees from where it was' % ('ok  ' if abs(v) < 2 else 'FAIL', v), flush=True)
     finally:
         s.stop()
     ok &= none <= len(AT) // 2
