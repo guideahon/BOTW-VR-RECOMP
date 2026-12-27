@@ -24,6 +24,7 @@ import time
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [os.path.join(HERE, 'bench'), HERE, os.path.dirname(HERE)]
 import common
+import threading
 
 VIEWS = [('Kakariko', [('kak', 0, -10), ('kak_down', 0, -60)]), ('Hateno Village', [('hat', 0, -10)])]
 LINE = re.compile(r'^vectors \d+x\d+: written left ([\d.]+)% right ([\d.]+)% both ([\d.]+)%; mean length \(NDC\) left '
@@ -48,6 +49,7 @@ def main():
     ap.add_argument('--min-written', type=float, default=0.05, help='%% of the picture with an object vector, at least '
                     'once in each eye')
     ap.add_argument('--limit-apart', type=float, default=0.01, help='the eyes\' vectors apart, NDC (0.0005 with --ipd 0)')
+    ap.add_argument('--moving', type=float, default=0, help='the head turning meanwhile, deg/s: the eyes\' vectors alike then too')
     ap.add_argument('--port', type=int, default=7905)
     ap.add_argument('--visible', action='store_true')
     ap.add_argument('--env', nargs='*', default=['SAVAGEWIND_VR_RENDER=multiview', 'SAVAGEWIND_VR_EXPERIMENTAL=1'])
@@ -88,6 +90,14 @@ def main():
             for tag, yaw, pitch in views:
                 send('head 0 1.7 0 %s %s 0' % (yaw, pitch))
                 time.sleep(2)
+                turning = threading.Event()
+
+                def turn(t0=time.monotonic(), yaw=yaw, pitch=pitch):   # (to and fro, 20 degrees either way)
+                    while not turning.wait(.02):
+                        k = (time.monotonic() - t0) * a.moving % 80
+                        send('head 0 1.7 0 %.3f %s 0' % (yaw + abs(k - 40) - 20, pitch))
+                if a.moving:
+                    threading.Thread(target=turn, daemon=True).start()
                 for i in range(a.shots):
                     open(trig, 'w').close()
                     t = time.monotonic()
@@ -114,6 +124,7 @@ def main():
                     if apart > limit:
                         fails.append('%s: the eyes\' vectors %.5f apart (more than %g)' % (name, apart, limit))
                     time.sleep(0.7)
+                turning.set()
     finally:
         common.stop(game, proc, log)
     if best[0] < a.min_written or best[1] < a.min_written:

@@ -265,6 +265,13 @@ CASES = [
      [PY, 'tools/vr/test_vr_two_hands.py', '--save', '{save}', '--out', '{out}']),
     ('window', False, 'the monitor\'s window shows one eye in Stereo, not both in turn (a test the suite did not have until 2026-12-26)',
      [PY, 'tools/vr/test_vr_window.py', '--save', '{save}', '--out', '{out}']),
+    ('air-slices', False, 'the light shafts\' veil over the air stopped short of the left edge of Stereo\'s left eye, a band of '
+     'bluer sky: it reaches every edge, both modes (2026-12-26)',
+     [PY, 'tools/vr/test_vr_air_slices.py', '--exe', '{exe}', '--save', '{save}', '--out', '{out}']),
+    ('world-still', False, 'the world moving or turning by itself inside the Divine Beasts, the land outside from the wrong place: '
+     'the pictures turned back by the head\'s turn match, in the four and on the Plateau; the eye going round 22 cm as '
+     'the head turned, and the quiver and the Slate left in the air (2026-12-26)',
+     [PY, 'tools/vr/test_vr_world_still.py', '--exe', '{exe}', '--save', '{save}', '--out', '{out}']),
     ('supersample', True, 'Render scale over 100% in Multiview averaged over each pixel\'s area in both eyes, as flat and '
      'Stereo: it was one tap, and far detail flickered (2026-12-26)',
      [PY, 'tools/vr/test_vr_supersample.py', '--exe', '{exe}', '--save', '{save}', '--out', '{out}']),
@@ -358,6 +365,9 @@ def main():
     if busy and not a.no_perf:
         print('WARNING: something else uses the GPU (the fps floors will not hold; close it or pass --no-perf):\n  ' +
               busy.replace('\n', '\n  '), flush=True)
+    # (a case that passed keeps its logs, not its captures, some GB a case: they filled the disk again, 2026-12-26, and
+    # the case then running failed for it. SAVAGEWIND_REGRESS_CAPTURES=1: kept)
+    keep_caps = os.environ.get('SAVAGEWIND_REGRESS_CAPTURES') == '1'
     results = []
     for cid, quick, why, cmd in CASES:
         if a.only and cid not in a.only:
@@ -379,6 +389,12 @@ def main():
             ok = p.returncode == 0 and re.search(r' 0 failed', text)
         else:
             ok = p.returncode == 0
+        if ok and not keep_caps:
+            for d, _, files in os.walk(sub['out']):
+                if os.path.basename(d) == 'cap':
+                    for f in files:
+                        if f.endswith('.ppm'):
+                            os.remove(os.path.join(d, f))
         fails = [l.strip() for l in text.splitlines() if 'FAIL' in l and not l.strip().startswith('FAIL ')][:4]
         results.append({'id': cid, 'ok': bool(ok), 'seconds': round(time.monotonic() - t0), 'why': why, 'fails': fails})
         print('    %s (%d s)%s' % ('PASS' if ok else 'FAIL', results[-1]['seconds'],

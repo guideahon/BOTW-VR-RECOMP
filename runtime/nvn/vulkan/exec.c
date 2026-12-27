@@ -2896,6 +2896,23 @@ static void mvd_vectors(TexBackend *b) {
             dsum += sqrt((double)(e[0][0] - e[1][0]) * (e[0][0] - e[1][0]) + (double)(e[0][1] - e[1][1]) * (e[0][1] - e[1][1]));
         }
     }
+    // The long ones (over 0.2: a tenth of the picture in a frame, more than anything still moves with the head still):
+    // an object taken for another one of the frame before. Where they are, and their mean vector
+    for (int k = 0; k < 2; k++) {
+        uint32_t x0 = ~0u, y0 = ~0u, x1 = 0, y1 = 0;
+        uint64_t n = 0;
+        double mx = 0, my = 0;
+        for (uint64_t i = 0; i < px; i++) {
+            if (!(mvd_half(v[k][4 * i + 3], 10, true) > 0.5f)) continue;
+            float x = mvd_half(v[k][4 * i], 10, true), y = mvd_half(v[k][4 * i + 1], 10, true);
+            if (!(x * x + y * y > 0.04f)) continue;
+            uint32_t c0 = (uint32_t)(i % b->width), r0 = (uint32_t)(i / b->width);
+            n++, mx += x, my += y;
+            x0 = c0 < x0 ? c0 : x0, x1 = c0 > x1 ? c0 : x1, y0 = r0 < y0 ? r0 : y0, y1 = r0 > y1 ? r0 : y1;
+        }
+        if (n) fprintf(mvd_out, "long vectors, %s eye: %.4f%% of the picture, box %u,%u-%u,%u, mean %.3f %.3f\n",
+                       k ? "right" : "left", 100.0 * n / px, x0, y0, x1, y1, mx / n, my / n);
+    }
     fprintf(mvd_out, "vector passes %u, draws with motion programs %u\n", mvd_vpasses, mvd_vdraws);
     fprintf(mvd_out, "vectors %ux%u: written left %.3f%% right %.3f%% both %.3f%%; mean length (NDC) left %.6f right %.6f; "
             "apart where either wrote %.6f\n", b->width, b->height, 100.0 * wr[0] / px, 100.0 * wr[1] / px, 100.0 * both / px,
@@ -4916,12 +4933,62 @@ static char *dissolve_source(int stage, const char *s) {
     return o;
 }
 
+#ifdef SW_VR
+// The slices of air the light shafts are drawn on (their depth and shadow passes: 20 quads across the view, lit by the
+// shadow map): the game makes each as wide as its distance times the tangent of half the field, about the view's axis.
+// An eye's field is off-centre, so the slices stopped short of its outer side: a band of bluer sky with a straight edge
+// along the left 12% of the left eye in Stereo (2026-12-26; none seen in Multiview, whose field is both eyes' together).
+// Each slice is moved to the middle of the field it is drawn with (the projection's own offset, 0 in a symmetric one).
+// SAVAGEWIND_VR_SLICE_FIX=0: as the game places them.
+static char *air_slice_source(const ShaderInfo *si, int stage) {
+    static int on = -1;
+    if (on < 0) on = !(getenv("SAVAGEWIND_VR_SLICE_FIX") && *getenv("SAVAGEWIND_VR_SLICE_FIX") == '0');
+    if (!on || stage != STAGE_VERTEX || !si->msl) return NULL;
+    // (as the translator writes a constant: alone, and with multiview's row for the eye)
+    static const char *const get[2] = {"uintBitsToFloat(cb3[%d][%d])", "as_f(cb3[%d + mv3][%d])"};
+    const char *s = si->msl, *hit[2] = {0};
+    char ext[2][64], add[2][160], z[48];
+    int form = 0;
+    for (; form < 2; form++) {
+        char half[48], off[48], per[48];
+        snprintf(z, sizeof z, get[form], 7, 2);
+        for (int i = 0; i < 2; i++) {
+            snprintf(half, sizeof half, get[form], 7, i);
+            snprintf(off, sizeof off, get[form], i, 2);
+            snprintf(per, sizeof per, get[form], i, i);
+            snprintf(ext[i], sizeof ext[i], " * %s * 2.0f)", half);
+            snprintf(add[i], sizeof add[i], " + %s * %s / %s", z, off, per);
+            hit[i] = strstr(s, ext[i]);
+            if (hit[i] && strstr(hit[i] + 1, ext[i])) return NULL;
+        }
+        if (hit[0] && hit[1]) break;
+    }
+    char zneg[56];
+    snprintf(zneg, sizeof zneg, "(-%s)", z);
+    if (form == 2 || hit[1] < hit[0] || !strstr(s, zneg)) return NULL;
+    char *o = malloc(strlen(s) + strlen(add[0]) + strlen(add[1]) + 1), *w = o;
+    if (!o) return NULL;
+    for (int i = 0; i < 2; i++) {
+        const char *to = hit[i] + strlen(ext[i]) - 1;  // (inside the closing bracket)
+        memcpy(w, s, (size_t)(to - s)), w += to - s, s = to;
+        w += sprintf(w, "%s", add[i]);
+    }
+    strcpy(w, s);
+    static int nlog;
+    if (nlog++ < 3) LOG("[vr] the light shafts' slices of air follow the eye's field%s\n", form ? " (multiview)" : "");
+    return o;
+}
+#endif
+
 // The translated source with the fixes above, or NULL for the translation as it is (stage_build and warm_module: the
 // same source, else the precompiled library never matches).
 static char *fixed_source(const ShaderInfo *si, int stage) {
     char *o = blur_edge_source(si, stage);
     if (!o) o = wet_speckle_source(si, stage);
     if (!o) o = heat_haze_source(si, stage);
+#ifdef SW_VR
+    if (!o) o = air_slice_source(si, stage);
+#endif
     char *r = rain_sparkle_source(stage, o ? o : si->msl);  // (on top of the others: one pass may take two)
     if (r) { free(o); o = r; }
     if (!o) o = cascade_blend_source(si, stage);
@@ -10431,6 +10498,10 @@ static void draw_(CmdRec *r, bool indexed) {
                     snprintf(path, sizeof path, "build/fs_%s_fixed.glsl", hx);
                     if (fx && (f = fopen(path, "wb"))) { fputs(fx, f); fclose(f); }
                     free(fx);
+                    if (pr->vi && pr->vi->msl) {   // (and the vertex shader drawn with it)
+                        snprintf(path, sizeof path, "build/fs_%s_vs.glsl", hx);
+                        if ((f = fopen(path, "wb"))) { fputs(pr->vi->msl, f); fclose(f); }
+                    }
                 }
             }
         }

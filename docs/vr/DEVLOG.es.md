@@ -9,6 +9,38 @@ probar con el visor puesto, en [CHECKLIST.es.md](CHECKLIST.es.md); el estado de 
 
 ## 2026-12-26 (las espadas elementales y las varas mágicas hacen su magia con el gesto; la mira y la runa Cámara se abren hacia donde mirás y se apuntan; escala de render sobre 100% en Multiview; capturas 15 veces más rápidas)
 
+- **Link visto de atrás en los ojos durante un cuadro, cada tanto, al abrir el mapa**: el mapa aparecía en la mitad del cuadro,
+  una de sus cámaras era la del juego, y el hilo que presenta todavía tenía "en el mundo" como respuesta. Ese cuadro no se
+  muestra; el visor conserva el anterior (`SAVAGEWIND_VR_WORLD_HOLD=0`: como antes). Es raro: se vio en una de tres corridas
+  de `map-close-stereo`, y con el arreglo se atajó uno en 99 aperturas (sin él no apareció ninguno en otras 99).
+- La suite entera, 105 casos: pasaron 101. `map-close-stereo` llevó al cuadro de arriba; `bow-multishot` tensaba a horas fijas,
+  que caían en pausas del juego, y ahora apunta a 45 grados, donde la guía entra en la imagen del ojo; `arm-rig` repite el
+  giro de la muñeca si Link se mueve en el medio; `mv-vectors` sigue abierto: cada tanto el vector de un objeto es demasiado
+  largo durante un cuadro, en los dos ojos, en Multiview con Rendimiento apagado. El informe dice ahora en qué parte de la
+  imagen.
+- **Una franja de cielo más azul, de borde recto, en el 12% izquierdo del ojo izquierdo, en Estéreo**: el velo de los haces de
+  luz se dibuja sobre láminas de aire tan anchas como una vista con el eje en el medio, y la del ojo está descentrada. Ahora
+  las láminas siguen el campo del ojo. En Multiview no se vio ninguna. `SAVAGEWIND_VR_SLICE_FIX=0`: como antes. Caso
+  `air-slices`. No visto en un visor.
+- **La pantalla virtual aparecía por un cuadro, cada tanto, en las escenas del comienzo**: el juego no había puesto cámara para
+  ese cuadro. El visor conserva la imagen anterior, hasta tres cuadros seguidos (`SAVAGEWIND_VR_WORLD_HOLD=0`: como antes). Con
+  el arreglo, ninguno en seis grabaciones; sin él, en dos de cuatro. El caso `events` ahora mira todos los cuadros, no muestras.
+- **En primera persona el piso nadaba al girar la cabeza**: el ojo se mantenía 22 cm adelante de la cabeza de Link hacia donde
+  mira el jugador, así que girar la cabeza también lo llevaba de costado, 6 cm por 15 grados, además del movimiento real que ya
+  da el visor. Lo cercano se corría hasta un grado. Ahora el ojo queda quieto y el cuerpo dibujado de Link se pone detrás. Con
+  un giro de 15 grados el mundo se corre 0,0 grados de mediana (antes de 0,1 a 0,5). Al trepar, nadar, montar o planear, donde
+  el cuerpo no se gira, el ojo acompaña recién pasados los 60 grados. `SAVAGEWIND_VR_EYE_STILL=0`: como antes. No visto en un
+  visor.
+- **El carcaj y la tableta sheikah no giraban con el cuerpo de Link**: con la cabeza girada quedaban en el aire.
+- **Dentro de una Bestia Divina el paisaje de afuera se dibujaba desde otro lugar, y la vista podía girarse sola** (árboles
+  flotando en el cielo de Vah Ruta; de 90 a 180 grados después de un tirón de un cuarto de segundo). Ahí el juego arma otras dos
+  cámaras a partir de la nuestra, una en el espacio del paisaje y otra 500 m detrás; cada una se tomaba por la de Link y
+  recibía otra vez su vista, unas 12000 veces por minuto, contra 1 a 3 ahora. Se dejan como las hace el juego.
+  `SAVAGEWIND_VR_OUTER_CAMERA=0`: como antes. No visto en un visor.
+- "El mundo que se mueve con la cabeza dentro de una Bestia Divina" de BetterVR 1.0.3 llevó a las tres de arriba. Caso
+  `world-still`: las cuatro Bestias y la Meseta.
+- La suite entera, entonces de 103 casos, pasó 101: `events` falló por el destello de arriba, y `depth-multiview` comparaba una
+  corrida al sol con otra nublada (ahora las dos al mediodía y despejadas).
 - **El gesto de soltar no soltaba nada desde el 2026-12-10** (también en la versión publicada 2026.12.10.2): Savage Wind 0.7.2
   pasó el soltar del menú rápido de Y a X, con Y para ordenar, y el gesto seguía apretando Y. Ahora aprieta X, y la
   compilación falla si los dos se vuelven a separar. Lo encontró un test que no estaba en ninguna suite: caso `drop`.

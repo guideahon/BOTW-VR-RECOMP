@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Events (cutscenes) in VR (docs/VR.md), against fake_xr: a new game from an empty save, whose opening is the event
 Demo169_0 (BetterVR's table: on the event's camera), once per SAVAGEWIND_VR_EVENTS mode. While the event plays:
-  auto    the headset gets the eyes' 3D view (a projection layer), not in first person
+  auto    the headset gets the eyes' 3D view (a projection layer), not in first person, with no frame of the screen in it
   first   the eyes' 3D view, in first person (the eye in Link's head)
   screen  the virtual screen only (a quad layer, no projection)
   bars    auto with SAVAGEWIND_VR_CUTSCENE_BARS=1: this event, on its own camera, on the virtual screen
@@ -63,11 +63,15 @@ def run(mode, out):
         perf_routes.stop_game(game, proc, log)
     # the headset's layers in the frames of the event's samples (fake_xr's log: "frame <n> ... layers <k> <kinds>")
     frames = set(s[3] for s in seen[5:])
-    kinds = {}
+    kinds, in3d, run.flashes = {}, False, []   # (flashes: every frame with no 3D eyes once they had begun)
     for line in open(os.path.join(out, 'fake_xr.log'), errors='replace'):
         p = line.split()
         if len(p) >= 6 and p[0] == 'frame' and p[4] == 'layers':
             n, kind = int(p[1]), p[6] if len(p) > 6 else ''
+            if 'projection' in kind:
+                in3d = True
+            elif in3d:
+                run.flashes.append(n)
             if any(abs(n - f) < 3 for f in frames):
                 kinds[kind] = kinds.get(kind, 0) + 1
     return seen, kinds
@@ -92,6 +96,10 @@ def main():
                if len(later) > 1 and later[-1][5] > later[0][5] else 0)
         print('{:7}: events {} | world view {} | first person {} | Link placed {} | headset frames with the 3D eyes {}, '
               'screen only {} | {:.0f} headset frames a second'.format(mode, names, wv, fp, link, proj, quad_only, fps))
+        if mode in ('auto', 'first') and run.flashes:
+            # (a frame the game set no camera for went to the virtual screen, one in 1500 or so: 2026-12-26)
+            print('  FAIL the virtual screen flashed in the 3D view: %d frames (%s)' % (len(run.flashes), run.flashes[:8]))
+            ok = False
         if not later:
             ok = False
             continue

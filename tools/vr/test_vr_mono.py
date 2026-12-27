@@ -33,7 +33,9 @@ def run(save, out, stereo, mode=None):
     mode = mode or ('stereo' if stereo else 'mono')
     env = {'SAVAGEWIND_VR_STEREO': '1' if stereo else '0', 'FAKE_XR_CAPTURE_EVERY': str(EVERY),
            'SAVAGEWIND_VR_RENDER': mode, 'SAVAGEWIND_VR_EXPERIMENTAL': '1',
-           'FAKE_XR_LOG_VIEWS': str(EVERY), 'SAVAGEWIND_VR_ROOMSCALE': '0'}
+           'FAKE_XR_LOG_VIEWS': str(EVERY), 'SAVAGEWIND_VR_ROOMSCALE': '0',
+           # (the same light in both runs: grass in the sun and under a cloud differs three times as much, 2026-12-26)
+           'SAVAGEWIND_TEST_WEATHER': '0', 'SAVAGEWIND_TEST_TIME': '12'}
     game, proc, log = re_run.boot(save, out, env, ['0 head 0 1.7 0 37 0 0'])
     try:
         v0 = T.vr_state(game)

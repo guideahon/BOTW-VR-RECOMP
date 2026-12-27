@@ -75,6 +75,7 @@ static struct {
     int first;             // -1 not read yet: SAVAGEWIND_VR_VIEW (first, the default, or third)
     float eye_height, forward;  // first person: the eye above Link's feet, and ahead of his head's centre (m)
     float eye_used;             // ... the height used last (Standing: the player's own)
+    float body_x, body_z;       // first person: how far his drawn body is put from where he stands, behind the eye (m)
     float climb_eye;            // climbing: how far the eye is put back from the wall (0..1)
     float tp_dist[64];          // third person: the camera's distance from Link's head, the last frames (no collision)
     double tp_t[64];
@@ -645,6 +646,34 @@ static bool near9(const float *a, const float *b) {
 static _Atomic uint64_t last_cam;
 uint64_t vr_lookat_camera(void) { return last_cam; }
 
+// Inside a Divine Beast the game keeps two world cameras: Link's, in the Beast's own space, and the land outside's, which
+// it makes from the first (from our view of the frame, head and all) with the Beast's place in the land, hundreds of
+// metres away. Taken for the world's camera like the first one, it was given Link's view in the Beast's space - the land
+// was drawn from another part of the map, trees in Vah Ruta's sky - and its heading went back and forth with the
+// first's, a turn of 150 degrees kept from the view every frame, but for one now and then: after a hitch of a quarter of
+// a second the view was left facing elsewhere (2026-12-26). It is the one far from Link whose at point is 1 m ahead of its
+// eye, as a view of ours has it. A third looks at the same point as ours from 500 m
+// behind, and is left too. SAVAGEWIND_VR_OUTER_CAMERA=0: taken as the world's, as before
+static uint64_t outer_seen;
+uint64_t vr_outer_cameras(void) { return outer_seen; }
+static bool outer_camera(const float *f) {
+    static int on = -1;
+    if (on < 0) on = !(getenv("SAVAGEWIND_VR_OUTER_CAMERA") && *getenv("SAVAGEWIND_VR_OUTER_CAMERA") == '0');
+    double lp[3];
+    if (!on || !control_cell_get(&control_cell_player_pos, lp)) return false;
+    float dx = f[0] - (float)lp[0], dy = f[1] - (float)lp[1], dz = f[2] - (float)lp[2];
+    if (dx * dx + dy * dy + dz * dz < 100.0f * 100.0f) return false;
+    float l = vr_v3_len(vr_v3(f[3] - f[0], f[4] - f[1], f[5] - f[2]));
+    // (not against the views of ours kept in c.outs: they are dropped with the world's view, and the first of these after
+    // a hitch slipped through)
+    // (the second kind: the point our view looks at, from 500 m behind it)
+    float ax = f[3] - (float)lp[0], ay = f[4] - (float)lp[1], az = f[5] - (float)lp[2];
+    bool behind = fabsf(l - 500.0f) < 0.5f && ax * ax + ay * ay + az * az < 5.0f * 5.0f;
+    bool outer = c.updates && (behind || fabsf(l - 1.0f) < 2e-3f);
+    if (outer && !outer_seen++) LOG("[vr] the land outside a Divine Beast has its own camera: left as the game makes it\n");
+    return outer;
+}
+
 // rt_lookat, for a view camera (eye off the origin, up near +y): f = eye[3], at[3], up[3]
 static bool quick_held;   // a quick menu was up while the view was on the virtual screen (vr_camera_lookat, below)
 void vr_camera_lookat(float *f) {
@@ -660,6 +689,7 @@ void vr_camera_lookat(float *f) {
         double lp[3];
         if (control_cell_get(&control_cell_player_pos, lp) && lp[0] * lp[0] + lp[2] * lp[2] > 30.0 * 30.0) return;
     }
+    if (outer_camera(f)) return;
     last_cam = (uint64_t)(uintptr_t)f - 0x38;
     { extern void vr_sync_note_camera(const float *); vr_sync_note_camera(f); }   // (vr_sync.c: the census)
     if (!vr_world_view()) {
@@ -833,12 +863,36 @@ void vr_camera_lookat(float *f) {
         }
         h += head_follow();
         c.eye_used = h;
-        // (the eye ahead of his head's centre the way the head looks, not the game's camera: looking back, it was
-        // behind him and saw his back)
-        float look = yaw_used + remainderf(vr_quat_heading(head.q) - vr_quat_heading(c.neutral.q), 2 * VR_PI);
-        geye = vr_v3((float)lp[0] + sinf(look) * c.forward,
+        // The eye is ahead of his head's centre the way he was centred, and stays there as the head turns. Until
+        // 2026-12-26 it was ahead the way the head looks (else, looking back, it was behind him and saw his back): the
+        // headset gives the head's own movement already, so the eye went round a point 22 cm behind it as well, 6 cm
+        // aside for a turn of 15 degrees, and the ground swam. His body, drawn turned to the view, is put behind the
+        // eye instead (vr_body_offset). Where he is not turned (climbing, swimming, riding), the eye goes round as
+        // before but only past 60 degrees. SAVAGEWIND_VR_EYE_STILL=0: ahead the way the head looks
+        float turned = remainderf(vr_quat_heading(head.q) - vr_quat_heading(c.neutral.q), 2 * VR_PI);
+        float look = yaw_used + turned, eye_way = look;
+        c.body_x = c.body_z = 0;
+        {
+            static int still = -1;
+            static float w = 1;       // (1: his body follows the view)
+            static uint64_t last;
+            if (still < 0) still = !(getenv("SAVAGEWIND_VR_EYE_STILL") && *getenv("SAVAGEWIND_VR_EYE_STILL") == '0');
+            extern bool vr_body_follows(void);
+            uint64_t now = plat_now_ns();
+            float dt = last ? (float)(now - last) / 1e9f : 0;
+            last = now;
+            w += ((vr_body_follows() ? 1.0f : 0.0f) - w) * (1 - expf(-(dt > 0.5f ? 0.5f : dt) / 0.2f));
+            if (still) {
+                const float free = VR_PI / 3;
+                float past = fabsf(turned) - free;
+                past = past > 0 ? copysignf(past * VR_PI / (VR_PI - free), turned) : 0;
+                eye_way = yaw_used + (1 - w) * past;
+                c.body_x = (sinf(eye_way) - sinf(look)) * c.forward, c.body_z = (cosf(eye_way) - cosf(look)) * c.forward;
+            }
+        }
+        geye = vr_v3((float)lp[0] + sinf(eye_way) * c.forward,
                      (float)lp[1] + h + vr_opt(VR_OPT_HEIGHT) / 100.0f,   // (the Options page's height)
-                     (float)lp[2] + cosf(look) * c.forward);
+                     (float)lp[2] + cosf(eye_way) * c.forward);
         // climbing a wall (BetterVR's climbing camera, hook_CaptureClimbWallSurface): he faces the wall, so the eye
         // ahead of his head was in the rock; it goes back from the wall instead (0.15 m by default, set by
         // SAVAGEWIND_VR_CLIMB_BACK), smoothed in and out over a fifth of a second. SAVAGEWIND_VR_CLIMB_EYE=0: as elsewhere
@@ -1166,18 +1220,33 @@ void vr_present_mark(void) {
         c.q_count--;
     }
     vr_view v = c.cur;
-    v.world = v.world && c.cam_set && vr_world_view();  // (a frame without a camera of its own: the screen)
+    bool world_now = v.world && vr_world_view(), no_cam = world_now && !c.cam_set;
+    v.world = world_now && c.cam_set;  // (a frame without a camera of its own: the screen, below)
     v.quick = !v.world && vr_quick_over_world();
-    if (v.world && c.cam_left) {   // (vr_world_view's latch keeps it from happening: test_vr_menu_flicker.py counts it)
-        static unsigned mixed;
-        LOG("[vr] a frame with the game's camera in it went to the eyes as play (%u)\n", ++mixed);
-    }
-    c.cam_left = false;
     // the frame the latch held off the world: not shown (SAVAGEWIND_VR_WORLD_HOLD=0: shown on the screen, to compare)
     static int hold_on = -1;
     if (hold_on < 0) hold_on = !(getenv("SAVAGEWIND_VR_WORLD_HOLD") && *getenv("SAVAGEWIND_VR_WORLD_HOLD") == '0');
-    v.hold = hold_on && !v.world && held_tl;
-    if (v.hold) { static unsigned held; if (held++ < 50) LOG("[vr] a frame between the screen and play not shown (%u)\n", held); }
+    // The map (a menu) came up in the middle of the frame: a camera of it was left as the game's, and this thread's
+    // answer (kept a few asks) is still the world's. Link from behind in the eyes for a frame, one opening of the map
+    // in some 18 (2026-12-26; vr_world_view's latch is for the closing): the headset keeps the picture before it
+    bool mixed = v.world && c.cam_left;
+    if (mixed) {
+        static unsigned n;
+        if (hold_on) v.world = false;
+        if (n++ < 50) LOG("[vr] a frame with the game's camera in it %s (%u)\n", hold_on ? "not shown" : "went to the eyes as play", n);
+    }
+    c.cam_left = false;
+    v.hold = hold_on && !v.world && (held_tl || mixed);
+    // A frame or two of the world for which the game set no camera (now and then in an event, 2026-12-26: the opening's)
+    // went to the virtual screen: a flash of it in the middle of the 3D view. The headset keeps the picture before it;
+    // more of them in a row are something else (a loading), on the screen
+    static int no_cam_run;
+    no_cam_run = no_cam ? no_cam_run + 1 : 0;
+    if (hold_on && no_cam && no_cam_run <= 3) {
+        static unsigned lone;
+        v.hold = true;
+        if (lone++ < 50) LOG("[vr] a frame of the world without a camera not shown (%u)\n", lone);
+    } else if (v.hold) { static unsigned held; if (held++ < 50) LOG("[vr] a frame between the screen and play not shown (%u)\n", held); }
     held_tl = false;
     if (stereo_on() && vr_sync_mode() && c.q_count >= QUEUE - 1) {   // (no room for a whole pair: the oldest pair goes)
         int drop = c.q_count >= 2 && c.q[c.q_head].eye == 0 && c.q[(c.q_head + 1) % QUEUE].eye == 1 ? 2 : 1;
@@ -1282,6 +1351,11 @@ bool vr_eye_world(float out[3]) {
     return true;
 }
 float vr_climb_eye(void) { return c.climb_eye; }
+// vr_skel.c: where his body is drawn from where he stands, so that it is behind the eye whichever way the head looks
+void vr_body_offset(float *x, float *z) {
+    bool on = c.fp_now;
+    *x = on ? c.body_x : 0, *z = on ? c.body_z : 0;
+}
 
 // vr_skel.c: a tracking-space pose in the game's world, with the anchor the last camera used (false before one)
 // vr_skel.c: the way the head looks in the game's world, flat (radians, the game's yaw: x = sin, z = cos), from the

@@ -7,6 +7,35 @@ engineering: [re-notes.md](re-notes.md); the state of every feature: [FEATURES.m
 
 ## 2026-12-26 (elemental blades and magic rods do their magic when swung; the scope and the Camera rune open where you look and are aimed; render scale over 100% in Multiview; captures 15 times faster)
 
+- **Link from behind in the eyes for a frame, now and then, as the map opened**: the map came up in the middle of the frame, a
+  camera of it was the game's own, and the thread that presents still had "in the world" as its answer. That frame is not
+  shown; the headset keeps the one before (`SAVAGEWIND_VR_WORLD_HOLD=0`: as before). Rare: seen in one of three runs of
+  `map-close-stereo`, and one such frame held back in 99 openings with the fix (none came in 99 without it).
+- The whole suite, 105 cases: 101 passed. `map-close-stereo` led to the frame above; `bow-multishot` drew at fixed times, which
+  fell in the game's stalls, and aims 45 degrees aside now, where the arc is in the eye's picture; `arm-rig` makes the wrist's
+  turn again when Link shifts in the middle of it; `mv-vectors` is open: now and then an object's vector is far too long for a
+  frame, in both eyes, in Multiview with Performance off. The report says where in the picture now.
+- **A band of bluer sky with a straight edge along the left 12% of the left eye, in Stereo**: the light shafts' veil is drawn
+  on slices of air as wide as a view with its axis in the middle, and the eye's is off-centre. The slices follow the eye's
+  field now. None was seen in Multiview. `SAVAGEWIND_VR_SLICE_FIX=0`: as before. Case `air-slices`. Not seen in a headset.
+- **The virtual screen flashed for one frame now and then in the opening's scenes**: the game had set no camera for that frame.
+  The headset keeps the previous picture for up to three in a row (`SAVAGEWIND_VR_WORLD_HOLD=0`: as before). With it, none in
+  six recordings; without, in two of four. The case `events` looks at every frame now, not at samples.
+- **The ground swam as the head turned, in first person**: the eye was kept 22 cm ahead of Link's head the way the player looks,
+  so a turn of the head also carried it aside, 6 cm for 15 degrees, on top of the real movement the headset gives. Near things
+  went up to a degree off. The eye stays now, and Link's drawn body is put behind it. Turned 15 degrees, the world goes 0.0
+  degrees in the median (0.1 to 0.5 before). While climbing, swimming, riding or gliding, where his body is not turned, the
+  eye goes round only past 60 degrees. `SAVAGEWIND_VR_EYE_STILL=0`: as before. Not seen in a headset.
+- **The quiver and the Sheikah Slate did not turn with Link's body**: with the head turned they hung in the air.
+- **Inside a Divine Beast the land outside was drawn from the wrong place, and the view could turn by itself** (trees floating
+  in Vah Ruta's sky; 90 to 180 degrees round after a hitch of a quarter of a second). The game makes two more cameras there from
+  ours, one in the land's own space and one 500 m behind; each was taken for Link's and given his view again, some 12000 times
+  in a minute, against 1 to 3 now. They are left as the game makes them. `SAVAGEWIND_VR_OUTER_CAMERA=0`: as before. Not seen
+  in a headset.
+- BetterVR 1.0.3's "world moving with the head inside a Divine Beast" led to the three above. Case `world-still`: the four
+  Beasts and the Plateau.
+- The whole suite, 103 cases then, passed 101 of them: `events` failed for the flash above, and `depth-multiview` compared a
+  run in the sun with one under clouds (both at noon in clear weather now).
 - **The drop gesture dropped nothing since 2026-12-10** (release 2026.12.10.2 too): Savage Wind 0.7.2 moved the quick selector's
   drop from Y to X, with Y to sort, and the gesture went on pressing Y. It presses X now, and a build fails if the two part
   again. Found by a test that was in no suite: case `drop`.
