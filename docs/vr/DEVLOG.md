@@ -7,6 +7,11 @@ engineering: [re-notes.md](re-notes.md); the state of every feature: [FEATURES.m
 
 ## 2026-12-27 (Savage Wind 0.7.3)
 
+- **Hitches in play on the test PC: found outside the game.** A monitor applet ran `xrandr --query` every 3 s, which probes the
+  monitors and holds NVIDIA's driver on both cards for 150 ms, twice: a small Vulkan program with no game open waits the same.
+  `xrandr --current` gives the same answer in 3-8 ms. The hitches measured here before, menus included, have these in them; what
+  is left without it is not measured yet. New: `SAVAGEWIND_VK_REC_SLOW=<ms>` logs each driver call of the recorder over that
+  time (2026-12-27).
 - **The body slots' guide shows what is there** (BetterVR 1.0.3's guide of the held items, our own): the discs at the shoulders are
   behind the head, never in view, so with a hand over a shoulder or the left hip the game's own picture of the weapon, the bow or the
   Slate comes up ahead, 26 degrees to that side, see-through once it is in Link's hand. The Slate, not the rune in use; the right hip
