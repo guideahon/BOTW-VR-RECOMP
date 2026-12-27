@@ -84,10 +84,18 @@ def main():
                 pass
             time.sleep(0.02)
 
+    def camera():   # (its angles are told for a tenth of a second after its camera ran: a hitch then gave none, 2026-12-27)
+        for _ in range(10):
+            c = game.cmd('camera', ok=False)
+            if 'aim_yaw' in c:
+                break
+            time.sleep(0.1)
+        return c
+
     def menus(head, what, open_it, view):
         for name, path, t, is_map in MENUS[what]:
             open_it()
-            up, cam = game.cmd('vr', ok=False), game.cmd('camera', ok=False)
+            up, cam = game.cmd('vr', ok=False), camera()
             send(head, 'button %s 1' % path)
             time.sleep(t)
             send(head, 'button %s 0' % path)
@@ -215,7 +223,7 @@ def main():
             time.sleep(0.8)
             game.cmd('press', 'l', ok=False)
             time.sleep(1.5)
-            cam, up = game.cmd('camera', ok=False), game.cmd('vr', ok=False)
+            cam, up = camera(), game.cmd('vr', ok=False)
             game.cmd('press', 'b', ok=False)
             time.sleep(1)
             if 'aim_yaw' in cam and up.get('world_view') is False:
@@ -234,7 +242,7 @@ def main():
                     send(head, 'value %s 0' % TRIGGERS[y])
                     time.sleep(0.5)
                 pics.append(picture('zoom_%d' % len(pics)))
-                c = game.cmd('camera', ok=False)
+                c = camera()
                 check(game.cmd('state', ok=False).get('camera_rune') is True and off(c.get('aim_yaw', 999), cam['aim_yaw']) < 4, 'the Camera rune still up, aimed the same way')
             near, back = difference(pics[0], pics[1]), difference(pics[0], pics[2])
             check(near > 2 * back and near > 8, 'the triggers zoom it (%.1f nearer, %.1f back again)' % (near, back))
