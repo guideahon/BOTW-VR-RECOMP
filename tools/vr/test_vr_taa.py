@@ -25,19 +25,35 @@ import perf_routes  # noqa: E402
 import test_vr_game as T  # noqa: E402
 
 
+SUNLIT = 110   # (the right eye's mean level: 121 to 131 in the sun, 76 to 94 under a cloud)
+
+
+def level(out):
+    """The last captured pair with its right eye in the sun, or else the last: (the left eye's tag, that mean level)."""
+    log = open(os.path.join(out, 'fake_xr.log'), errors='replace').read()
+    fov = set(re.findall(r'capture (\S+) fov ', log))
+    got = [(t + '_view0', sum(map(float, m)) / 3) for t, *m in re.findall(r'capture (\S+)_view1 \d+x\d+ mean (\S+) (\S+) (\S+)', log)
+           if t + '_view0' in fov and t + '_view1' in fov]
+    return ([g for g in got if g[1] >= SUNLIT] or got or [(None, 0)])[-1]
+
+
 def run(save, out, env_extra):
     env = {'FAKE_XR_CAPTURE_EVERY': '600', 'SAVAGEWIND_VR_STEREO': '1', 'SAVAGEWIND_VR_ROOMSCALE': '0',
-           'FAKE_XR_IPD': '0.25'}
+           'FAKE_XR_IPD': '0.25', 'SAVAGEWIND_TEST_TIME': '12', 'SAVAGEWIND_TEST_WEATHER': 'clear'}
     env.update(env_extra)
     game, proc, log = re_run.boot(save, out, env, ['0 head 0 1.7 0 0 0 0'])
     try:
         time.sleep(12)
+        # (the last pair in the sun: under a passing cloud there is little to tell the eyes apart by, and a run in its
+        # shadow lost to a reference in the sun, 2026-12-27)
+        until = time.monotonic() + 40
+        while time.monotonic() < until and level(out)[1] < SUNLIT:
+            time.sleep(1)
     finally:
         perf_routes.stop_game(game, proc, log)
     fl = open(os.path.join(out, 'fake_xr.log'), errors='replace').read()
     fov = dict((t, [float(x) for x in f]) for t, *f in re.findall(r'capture (\S+) fov (\S+) (\S+) (\S+) (\S+)', fl))
-    tags = sorted(t for t in fov if t.endswith('_view0'))
-    lt = tags[-1]
+    lt = level(out)[0]
     rt = lt.replace('_view0', '_view1')
     a = T.read_ppm_angles(os.path.join(out, 'cap', lt + '.ppm'), fov[lt])
     b = T.read_ppm_angles(os.path.join(out, 'cap', rt + '.ppm'), fov[rt])

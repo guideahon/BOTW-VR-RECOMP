@@ -103,7 +103,14 @@ def main():
                     continue
                 pics[tag] = picture(sh.cap, name)
                 tops[tag] = shadow_top(pics[tag])
-                if tops[tag] >= 0:
+                if tops[tag] >= 0:   # (the middle of three: Link's idle moves the shadow's top 20 rows; 2026-12-27)
+                    more = [tops[tag]]
+                    for j in range(2):
+                        time.sleep(0.8)
+                        if sh.shot('%s_%d' % (name, j), HEAD):
+                            more.append(shadow_top(picture(sh.cap, '%s_%d' % (name, j))))
+                    more = sorted(t for t in more if t >= 0)
+                    tops[tag] = more[len(more) // 2]
                     break
                 print('     %s: no sun yet, again' % tag, flush=True)
                 game.cmd('time', 'set', '12', ok=False)

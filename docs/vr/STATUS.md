@@ -9,7 +9,7 @@ was done day by day: [DEVLOG.md](DEVLOG.md). The upstreams and what is pending f
 
 **Numbers:** 212 features; 196 implemented, 188 validated by the automated tests (fake_xr, the hand simulator), 4
 validated in the headset, 1 failing in the headset (O18, Multiview). The regression suite
-(`tools/vr/regress.py`, [TESTING.md](TESTING.md)) has 107 cases (27 for 2026.12.10.2). The whole suite last ran on 2026-12-27, 106 cases then: 105 passed. `camera-rune` led to a bug, mended: the runes' menu opened with the left hand up went back to the bombs (`rune-stays`). It was not run whole again after that; the cases the change touches were.
+(`tools/vr/regress.py`, [TESTING.md](TESTING.md)) has 107 cases (27 for 2026.12.10.2). The whole suite last ran on 2026-12-27 on the released code: 101 passed. The other six were looked into one by one: five were the tests' own (a passing cloud, Link's idle, too high a threshold), mended; `scope-look` met a rare bug (the scope short of its place when the game stalls as it opens), mended for the next release. The six, the tests mended, then passed three times each on the same code.
 
 ## Where the code is
 

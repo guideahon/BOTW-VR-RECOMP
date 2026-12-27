@@ -35,7 +35,7 @@ RODS = ['Weapon_Sword_%03d' % n for n in (48, 49, 50, 60, 61, 62)]
 UP, LOW = (0.4, 1.3, -0.4, 0, 0), (-0.2, 0.6, -0.6, 0, -110)   # (a cut's ends: x y z yaw pitch)
 
 
-def burnt(out, item, tag):   # % of the ground ahead that is dark and not green (burnt 1.6, never over 0.02 otherwise)
+def burnt(out, item, tag):   # % of the ground ahead that is dark and not green (burnt 0.46 to 1.6, never over 0.02 otherwise)
     im = Image.open(os.path.join(out, '%s_%s.png' % (item, tag))).convert('RGB').resize((687, 720))
     px = list(im.crop((240, 400, 440, 700)).getdata())
     light = sorted(max(p) for p in px)[len(px) // 2]
@@ -146,7 +146,7 @@ def blade(a, item, out):
         check(max(b for b, _ in spent) == 0, 'the blade taken up again slowly: %s spent' % ', '.join('%.0f' % b for b, _ in spent))
         if item == 'Weapon_Sword_033':
             b, c = burnt(out, item, 'before'), burnt(out, item, 'after')
-            check(c - b > 0.5, 'the cut grass is burnt: %.2f %% of the ground black, %.2f %% before' % (c, b))
+            check(c - b > 0.2, 'the cut grass is burnt: %.2f %% of the ground black, %.2f %% before' % (c, b))
     finally:
         perf_routes.stop_game(game, proc, log)
     return ok
