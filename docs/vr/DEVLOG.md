@@ -12,7 +12,8 @@ engineering: [re-notes.md](re-notes.md); the state of every feature: [FEATURES.m
   a frame, for up to two minutes. Now it pulls for up to 2 s and arrives (2 of 2, 4 km in 2.1 s; the route that showed it: 40 ms
   a frame before, 3 after); held anyway, it gives up and says so (that end has not come up in a run). Case `tp-climb`.
 - **Hitches with the applet's stalls set apart**: walking 33 s and ten menus opened or closed, none over 25 ms of the game's own
-  (one run). Right after far teleports there still are some, up to 343 ms by the castle: not looked into yet (2026-12-27).
+  (one run). Right after far teleports there still are some, up to 343 ms by the
+  castle in one run; straight there in another, 29 and 43 ms in 36 s. Their cause is not known yet (2026-12-27).
 - **Hitches in play on the test PC: found outside the game.** A monitor applet ran `xrandr --query` every 3 s, which probes the
   monitors and holds NVIDIA's driver on both cards for 150 ms, twice: a small Vulkan program with no game open waits the same.
   `xrandr --current` gives the same answer in 3-8 ms. The hitches measured here before, menus included, have these in them; what

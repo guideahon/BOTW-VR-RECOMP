@@ -15,8 +15,8 @@ probar con el visor puesto, en [CHECKLIST.es.md](CHECKLIST.es.md); el estado de 
   lo mostró: 40 ms por cuadro antes, 3 después); si algo lo retiene igual, se rinde y lo dice (ese final no se dio en ninguna
   corrida). Caso `tp-climb`.
 - **Tirones, separando las trabas del programa de monitores**: 33 s caminando y diez menús abiertos o cerrados, ninguno propio del
-  juego de más de 25 ms (una corrida). Justo después de un teletransporte lejano todavía hay, hasta 343 ms junto al castillo: sin
-  investigar (2026-12-27).
+  juego de más de 25 ms (una corrida). Justo después de un teletransporte lejano todavía hay, hasta 343 ms junto al castillo en
+  una corrida; yendo directo en otra, 29 y 43 ms en 36 s. Todavía no se sabe la causa (2026-12-27).
 - **Tirones en la PC de pruebas: la causa está fuera del juego.** Un programa de monitores corría `xrandr --query` cada 3 s, que
   revisa los monitores y traba el driver de NVIDIA en las dos placas 150 ms, dos veces: un programa mínimo de Vulkan, sin el juego,
   espera lo mismo. `xrandr --current` da la misma respuesta en 3-8 ms. Los tirones medidos acá antes, también los de los menús, los
