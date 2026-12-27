@@ -987,8 +987,24 @@ static XrResult XRAPI_CALL fx_LocateViews(XrSession h, const XrViewLocateInfo *l
             head.q = vr_quat_normalize(vr_quat_mul(q, head.q));
         }
     }
+    // FAKE_XR_CANT=<yaw>[,<pitch>,<roll>]: the two eyes turned that many degrees from each other, half each, as a headset with
+    // canted panels has them (yaw: outwards; Pimax 20, Index 10). With FAKE_XR_IPD=0, one place looked at two ways in one frame
+    static vr_quat cant[2];
+    static bool canted;
+    if (!canted) {
+        float d[3] = {0};
+        const char *v = getenv("FAKE_XR_CANT");
+        if (v) sscanf(v, "%f,%f,%f", &d[0], &d[1], &d[2]);
+        for (int eye = 0; eye < 2; eye++) {
+            float h = (eye ? -1.0f : 1.0f) * 3.14159265f / 720.0f;   // (half of its half, as a quaternion has it)
+            vr_quat y = {0, sinf(d[0] * h), 0, cosf(d[0] * h)}, x = {sinf(d[1] * h), 0, 0, cosf(d[1] * h)}, z = {0, 0, sinf(d[2] * h), cosf(d[2] * h)};
+            cant[eye] = vr_quat_normalize(vr_quat_mul(vr_quat_mul(y, x), z));
+        }
+        canted = true;
+    }
     for (int eye = 0; eye < 2; eye++) {
         vr_pose offset = {vr_quat_identity(), {eye ? half : -half, 0, 0}};
+        offset.q = cant[eye];
         views[eye].pose = to_xr(vr_pose_mul(base_inv, vr_pose_mul(head, offset)));
         views[eye].fov.angleLeft = eye ? -FAKE_XR_FOV_RIGHT : FAKE_XR_FOV_LEFT;
         views[eye].fov.angleRight = eye ? -FAKE_XR_FOV_LEFT : FAKE_XR_FOV_RIGHT;
