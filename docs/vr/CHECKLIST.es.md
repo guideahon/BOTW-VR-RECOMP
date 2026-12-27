@@ -9,11 +9,21 @@ columna humana se completa solo con lo que reporta el jugador.
 ## Este build: qué probar y qué ignorar
 
 Las notas de cada release dicen lo mismo (pedido de un tester, 2026-11-25). Se actualiza con cada release; ahora
-[alpha 2026.12.10.2](https://github.com/guideahon/BOTW-VR-RECOMP/releases/tag/vr-2026.12.10.2) (publicado el 2026-12-10, sobre Savage Wind 0.7.1 / 0.7.2). Primero: **¿los animales y
-enemigos ahora se mueven y te persiguen desde lejos?** (se congelaban a unos metros; probablemente arreglado). Después el
-**daltonismo** (Accesibilidad) en el visor y los ajustes de video (escala de render, Snapdragon GSR, presets). Lo de
-2026.12.10.1 y 28.x que no
-probaste también vale:
+[alpha 2026.12.27.2](https://github.com/guideahon/BOTW-VR-RECOMP/releases/tag/vr-2026.12.27.2) (publicado el 2026-12-27,
+sobre Savage Wind 0.7.2). **Nada de esto se vio todavía en un visor.** Primero:
+
+- **Las manos:** ¿alguna todavía parpadea o salta por un momento? (un brazo colgaba al costado uno de cada cien cuadros)
+- **El piso al girar la cabeza:** ¿queda quieto? (se movía hasta un grado)
+- **Multiview es ahora el modo por defecto:** si algo se ve distinto entre los ojos, probá Opciones > VR > Renderizado >
+  Estéreo y decí si se va (O18).
+- **Gestos:** el de soltar (en 2026.12.10.2 no soltaba nada), la ráfaga blandiendo tras una esquiva perfecta, un arma
+  elemental o una vara blandida, el escudo levantado empujado hacia adelante.
+- **La mira y la runa Cámara** se abren hacia donde mirás; los menús rápidos se ven sobre el mundo en 3D.
+- **Un fogón de noche, y la tierra vista desde una Bestia Divina.**
+
+De 2026.12.10.x y 28.x, si no lo probaste: **los animales y enemigos se mueven y te persiguen desde lejos** (se congelaban a
+unos metros; probablemente arreglado), el **daltonismo** (Accesibilidad) en el visor, los ajustes de video (escala de render,
+Snapdragon GSR, presets), y:
 
 - **Correr con armas y escudo puestos (B14):** ya no deberían aparecer y desaparecer, ni el cuerpo de Link. Probá
   correr y esprintar en diagonal con un mandoble y un escudo en la espalda. Si sigue, mandá el log y la frecuencia del visor.
@@ -29,7 +39,6 @@ probaste también vale:
 - **Actualizar dentro de la app (Linux y Steam Frame)** ahora abre la página del release nuevo de BOTW VR en vez de instalar algo; antes
   instalaba Savage Wind sin VR encima de BOTW VR ([issue #2](https://github.com/guideahon/BOTW-VR-RECOMP/issues/2)).
   **En 28.4 y anteriores no lo toques:** bajá la versión nueva de Releases, o usá AppImageUpdate.
-- **Multiview (Funciones experimentales):** reportá lo que todavía difiera entre ojos (O18).
 - **Ignorar por ahora:** los marcadores sobre enemigos están en el panel del HUD, no a la profundidad del enemigo
   (conocido).
 
