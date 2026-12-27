@@ -7,6 +7,21 @@ en [../VR.md](../VR.md) (variables, tests) y la ingeniería inversa en [re-notes
 probar con el visor puesto, en [CHECKLIST.es.md](CHECKLIST.es.md); el estado de cada feature, en
 [FEATURES.es.md](FEATURES.es.md).
 
+## 2026-12-27 (Savage Wind 0.7.3)
+
+- **Unido Savage Wind 0.7.3** (`test` hasta bcb17bc). Su oclusión ambiental a media resolución y sus rayos de luz se hacen para
+  cada ojo con la cámara propia de ese ojo. Windows: una compilación VR nunca arranca un `SW Update.exe` viejo de Savage Wind.
+- **La mira con el juego trabado al abrirse**: frenado 1,3 s en ocho momentos de la apertura, termina a 0,0-0,4 grados de donde
+  mira el jugador (el código viejo: 48 grados corrida, una de las ocho). Caso nuevo `scope-stall`.
+- **Velocidad** (3 vueltas cada una, Multiview): 188,0 cuadros por segundo del visor, antes 186,0; p95 de un par 5,8 ms, antes 6,0.
+- **La suite entera: 107 de 109.** `frustum`: una nube sobre el lugar en una de sus tres corridas (ahora pide cielo despejado y la
+  misma luz; pasó dos veces desde entonces). `cook`: A en la olla no empezó nada en cuatro intentos; **sin explicar**, 6 de 6 desde
+  entonces con la misma compilación. La sospecha era un empujón perdido camino a la página de materiales, pero con uno menos
+  igual cocina; ahora la prueba va a esa página en cada intento y guarda sus fotos. Unitarias: `test-two-button-rows` no enlazaba
+  (de upstream; arreglado).
+- No visto en un visor. Sin mirar todavía en VR: el desvanecido de la distancia de dibujado Savage, las sombras de lámparas con
+  trazado de rayos.
+
 ## 2026-12-27 (el menú de runas volvía solo a las bombas)
 
 - **El menú de runas, abierto con la mano izquierda en alto, volvía a la primera runa medio segundo después**: con el menú
