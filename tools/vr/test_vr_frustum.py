@@ -84,7 +84,7 @@ def run(save, out, env_extra):
     # Compare projection geometry without TAA's per-frame sample or temporal history. TAA has its own stereo test
     # (test_vr_taa.py); this test checks only that the asymmetric FOV lands at the right view angles.
     env = {'FAKE_XR_CAPTURE_EVERY': '450', 'SAVAGEWIND_VR_STEREO': '1', 'SAVAGEWIND_VR_ROOMSCALE': '0',
-           'SAVAGEWIND_VR_TAA': '0', 'SAVAGEWIND_JITTER': '0', 'SAVAGEWIND_TEST_TIME': '12',
+           'SAVAGEWIND_VR_TAA': '0', 'SAVAGEWIND_JITTER': '0', 'SAVAGEWIND_TEST_TIME': '12', 'SAVAGEWIND_TEST_WEATHER': '0',
            'SAVAGEWIND_VR_RENDER': 'stereo'}   # (Multiview's eyes take the field of both together)
     env.update(env_extra)
     game, proc, log = re_run.boot(save, out, env, ['0 head 0 1.7 0 0 0 0'])
@@ -110,7 +110,17 @@ def main():
     area = lambda f: (math.tan(f[1]) - math.tan(f[0])) * (math.tan(f[2]) - math.tan(f[3]))  # noqa: E731
     print('left eye submitted with: symmetric {} | own {} (deg L R U D); angular area {:.2f} -> {:.2f} ({:+.0%})'.format(
         deg(fs), deg(fa), area(fs), area(fa), area(fa) / area(fs) - 1))
-    e1, dx1, dy1 = best_shift(sym, asy)
+    # (a cloud's shadow over the place in one run alone, clear weather too: another light on every tree, 0.58 where the same
+    # light is ~0.2, and the flipped one then matches anywhere, 2026-12-27. Another symmetric one, then another of each)
+    for again in range(3):
+        e1, dx1, dy1 = best_shift(sym, asy)
+        if e1 < 0.4 or again == 2:
+            break
+        print('the two pictures are in another light (difference {:.3f}): again'.format(e1), flush=True)
+        sym, fs = run(a.save, a.out + '_sym', {'SAVAGEWIND_VR_ASYMMETRIC': '0'})
+        if again:
+            asy, fa = run(a.save, a.out + '_asym', {})
+            bad, fb = run(a.save, a.out + '_flipped', {'SAVAGEWIND_VR_OFFSET_SIGN': '-1'})
     e2, dx2, dy2 = best_shift(sym, bad)
     print('own frustum vs symmetric: best match at ({}, {}) samples, difference {:.3f}'.format(dx1, dy1, e1))
     print('offset sign flipped     : best match at ({}, {}) samples, difference {:.3f}'.format(dx2, dy2, e2))
