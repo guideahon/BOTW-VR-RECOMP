@@ -223,6 +223,9 @@ CASES = [
     ('fire-ground-stereo', True, 'a fire lights the ground about it the same whichever way the head is tilted (Stereo): the '
      'lighting took each eye\'s view as centred, and every point 0.4 m off at 3 m (2026-12-26)',
      [PY, 'tools/vr/test_vr_fire_light.py', '--mode', 'stereo', '--exe', '{exe}', '--save', '{save}', '--out', '{out}']),
+    ('arm-steady', False, 'an arm hung by Link\'s side for a frame in a hundred, off its controller: his armor calculated '
+     'on another thread while the arm was solved (2026-12-26)',
+     [PY, 'tools/vr/test_vr_arm_steady.py', '--exe', '{exe}', '--save', '{save}', '--out', '{out}']),
     ('arm-rig', False, 'the arms follow the hands (a test the suite did not have until 2026-12-26)',
      [PY, 'tools/vr/test_vr_arm_rig.py', '--save', '{save}', '--out', '{out}']),
     ('fixed-window', False, 'the fixed window of the picture on the screen (a test the suite did not have until 2026-12-26)',

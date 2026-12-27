@@ -7,6 +7,12 @@ engineering: [re-notes.md](re-notes.md); the state of every feature: [FEATURES.m
 
 ## 2026-12-26 (elemental blades and magic rods do their magic when swung; the scope and the Camera rune open where you look and are aimed; render scale over 100% in Multiview; captures 15 times faster)
 
+- **An arm hung by Link's side for a frame, off its controller, about one frame in a hundred**: the game
+  calculates its models on several threads, and the sleeves and gloves calculated while the arm was being solved found it
+  unsolved or half written. Link, what he wears and what he holds are calculated one at a time now
+  (`SAVAGEWIND_VR_SKEL_LOCK=0`: as before). In 1218 frames in a row with the head and hands still: 11 such frames before, none
+  now. New case `arm-steady`. Found through `mv-vectors`, whose far too long vectors were this arm's; that test also counted,
+  with the head turning, what one eye alone drew, and does not any more. Not seen in a headset.
 - **The title screen said "Savage Wind alpha"**: it says "BOTW VR alpha" and the release's date (sandymac's pull request 5, tried
   on a Steam Frame; here in the picture that goes to the headset, fake_xr).
 - **Link from behind in the eyes for a frame, now and then, as the map opened**: the map came up in the middle of the frame, a
@@ -15,8 +21,7 @@ engineering: [re-notes.md](re-notes.md); the state of every feature: [FEATURES.m
   `map-close-stereo`, and one such frame held back in 99 openings with the fix (none came in 99 without it).
 - The whole suite, 105 cases: 101 passed. `map-close-stereo` led to the frame above; `bow-multishot` drew at fixed times, which
   fell in the game's stalls, and aims 45 degrees aside now, where the arc is in the eye's picture; `arm-rig` makes the wrist's
-  turn again when Link shifts in the middle of it; `mv-vectors` is open: now and then an object's vector is far too long for a
-  frame, in both eyes, in Multiview with Performance off. The report says where in the picture now.
+  turn again when Link shifts in the middle of it; `mv-vectors` was the arm above.
 - **A band of bluer sky with a straight edge along the left 12% of the left eye, in Stereo**: the light shafts' veil is drawn
   on slices of air as wide as a view with its axis in the middle, and the eye's is off-centre. The slices follow the eye's
   field now. None was seen in Multiview. `SAVAGEWIND_VR_SLICE_FIX=0`: as before. Case `air-slices`. Not seen in a headset.

@@ -2865,6 +2865,7 @@ static void mvd_compare(const NvnTexture *t, const char *what) {
 }
 // (SAVAGEWIND_VR_MV_VECTORS, or MV_DIFF's logged frame; multiview) the two layers of the motion target: per eye the pixels a draw gave
 // its own vector (.w 1) and their mean length, and how far the eyes' vectors are apart where either wrote one
+static const char *mvv_path;   // (below)
 static void mvd_vectors(TexBackend *b) {
     if (!b || !b->image || !b->stereo || b->layers < 2 || b->format != VK_FORMAT_R16G16B16A16_SFLOAT) {
         fprintf(mvd_out, "vectors: no two-layer motion target\n");
@@ -2882,7 +2883,7 @@ static void mvd_vectors(TexBackend *b) {
     vk_readback_sync();
     const uint16_t *v[2] = {(const uint16_t *)out.ptr, (const uint16_t *)((const uint8_t *)out.ptr + one)};
     uint64_t wr[2] = {0}, both = 0, either = 0;
-    double len[2] = {0}, dsum = 0;
+    double len[2] = {0}, dsum = 0, bsum = 0;
     for (uint64_t i = 0; i < px; i++) {
         float e[2][4];
         for (int k = 0; k < 2; k++)
@@ -2893,11 +2894,14 @@ static void mvd_vectors(TexBackend *b) {
         if (w0 || w1) {
             either++;
             both += w0 && w1;
-            dsum += sqrt((double)(e[0][0] - e[1][0]) * (e[0][0] - e[1][0]) + (double)(e[0][1] - e[1][1]) * (e[0][1] - e[1][1]));
+            double far = sqrt((double)(e[0][0] - e[1][0]) * (e[0][0] - e[1][0]) + (double)(e[0][1] - e[1][1]) * (e[0][1] - e[1][1]));
+            dsum += far;
+            if (w0 && w1) bsum += far;   // (where one eye alone wrote, the other has 0: with the head turning, all of the turn)
         }
     }
     // The long ones (over 0.2: a tenth of the picture in a frame, more than anything still moves with the head still):
     // an object taken for another one of the frame before. Where they are, and their mean vector
+    uint64_t longs = 0;
     for (int k = 0; k < 2; k++) {
         uint32_t x0 = ~0u, y0 = ~0u, x1 = 0, y1 = 0;
         uint64_t n = 0;
@@ -2912,11 +2916,31 @@ static void mvd_vectors(TexBackend *b) {
         }
         if (n) fprintf(mvd_out, "long vectors, %s eye: %.4f%% of the picture, box %u,%u-%u,%u, mean %.3f %.3f\n",
                        k ? "right" : "left", 100.0 * n / px, x0, y0, x1, y1, mx / n, my / n);
+        longs += n;
+    }
+    // ... and a picture of such a frame, <file>.ppm: the eyes side by side at half size (red and green the vector's x and
+    // y, 0.5 full; blue where a draw wrote one)
+    if (mvv_path && (longs > px / 500 || (!wr[0]) != (!wr[1]))) {
+        char pic[512];
+        snprintf(pic, sizeof pic, "%s.ppm", mvv_path);
+        FILE *o = fopen(pic, "wb");
+        if (o) {
+            uint32_t w = b->width / 2, h = b->height / 2;
+            fprintf(o, "P6\n%u %u\n255\n", w * 2, h);
+            for (uint32_t y = 0; y < h; y++)
+                for (uint32_t x = 0; x < w * 2; x++) {
+                    const uint16_t *t = v[x >= w] + 4 * ((uint64_t)y * 2 * b->width + (x % w) * 2);
+                    float a = fabsf(mvd_half(t[0], 10, true)) * 510, c = fabsf(mvd_half(t[1], 10, true)) * 510;
+                    uint8_t p[3] = {(uint8_t)(a < 255 ? a : 255), (uint8_t)(c < 255 ? c : 255), mvd_half(t[3], 10, true) > 0.5f ? 128 : 0};
+                    fwrite(p, 1, 3, o);
+                }
+            fclose(o);
+        }
     }
     fprintf(mvd_out, "vector passes %u, draws with motion programs %u\n", mvd_vpasses, mvd_vdraws);
     fprintf(mvd_out, "vectors %ux%u: written left %.3f%% right %.3f%% both %.3f%%; mean length (NDC) left %.6f right %.6f; "
-            "apart where either wrote %.6f\n", b->width, b->height, 100.0 * wr[0] / px, 100.0 * wr[1] / px, 100.0 * both / px,
-            wr[0] ? len[0] / wr[0] : 0, wr[1] ? len[1] / wr[1] : 0, either ? dsum / either : 0);
+            "apart where either wrote %.6f, where both did %.6f\n", b->width, b->height, 100.0 * wr[0] / px, 100.0 * wr[1] / px, 100.0 * both / px,
+            wr[0] ? len[0] / wr[0] : 0, wr[1] ? len[1] / wr[1] : 0, either ? dsum / either : 0, both ? bsum / both : 0);
 }
 static void mvd_pass_end(void) {   // (outside the pass that just ended)
     NvnTexture *c[8];
@@ -2935,7 +2959,6 @@ static void mvd_pass_end(void) {   // (outside the pass that just ended)
 // (multiview) is read once its scene passes are drawn: <file>.txt gets mvd_vectors' line, then "end". Unlike
 // SAVAGEWIND_VR_MV_DIFF, the frame is not disturbed: MV_DIFF's readbacks after every pass leave its draws unmatched
 // (mvec.c), so its vectors are all the still variant's zeros.
-static const char *mvv_path;
 static bool mvv_armed;
 static void mvv_frame_end(void) {
     static int on = -1;

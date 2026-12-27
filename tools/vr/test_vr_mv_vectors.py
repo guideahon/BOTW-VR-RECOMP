@@ -28,7 +28,7 @@ import threading
 
 VIEWS = [('Kakariko', [('kak', 0, -10), ('kak_down', 0, -60)]), ('Hateno Village', [('hat', 0, -10)])]
 LINE = re.compile(r'^vectors \d+x\d+: written left ([\d.]+)% right ([\d.]+)% both ([\d.]+)%; mean length \(NDC\) left '
-                  r'([\d.]+) right ([\d.]+); apart where either wrote ([\d.]+)', re.M)
+                  r'([\d.]+) right ([\d.]+); apart where either wrote [\d.]+, where both did ([\d.]+)', re.M)
 
 
 def read(path):
@@ -110,6 +110,8 @@ def main():
                         fails.append(name + ': no report')
                         continue
                     os.rename(trig + '.txt', out + '/frame_%s.txt' % name)
+                    if os.path.exists(trig + '.ppm'):   # (long vectors: their picture)
+                        os.rename(trig + '.ppm', out + '/frame_%s.ppm' % name)
                     m = LINE.search(txt)
                     if not m:
                         fails.append(name + ': no motion vectors drawn in the eyes\' passes (%s)' %
