@@ -2,8 +2,8 @@
 
 *In English: [STATUS.md](STATUS.md)*
 
-Resumen corto de lo hecho y lo que falta, al **2026-12-25** (sobre `test` de Savage Wind hasta b418bd1; último release
-[alpha 2026.12.10.2](https://github.com/guideahon/BOTW-VR-RECOMP/releases/tag/vr-2026.12.10.2), sobre Savage Wind 0.7.1 / 0.7.2). Cada feature con sus
+Resumen corto de lo hecho y lo que falta, al **2026-12-27** (sobre `test` de Savage Wind hasta b418bd1; último release
+[alpha 2026.12.27.2](https://github.com/guideahon/BOTW-VR-RECOMP/releases/tag/vr-2026.12.27.2), sobre Savage Wind 0.7.2). Cada feature con sus
 tres controles (implementada, validada por IA, validada en el visor): [FEATURES.es.md](FEATURES.es.md). Lo hecho día a
 día: [DEVLOG.es.md](DEVLOG.es.md). Los upstreams y lo pendiente de ellos: [UPSTREAMS.es.md](UPSTREAMS.es.md).
 
@@ -15,7 +15,10 @@ manos), 4 validadas en el visor, 1 fallando en el visor (O18, Multiview). La sui
 
 | Dónde | Qué tiene | Publicado |
 |---|---|---|
-| `main` (2026-12-25) | Savage Wind 0.7.2 y `test` hasta b418bd1; Multiview por defecto, con niebla, oclusión, rayos y vectores de movimiento propios de cada ojo; renderizado foveado; la vista de espectador; Magnesis girado con la muñeca; la ráfaga blandiendo; cerrar un menú sin que la vista gire; guardar el arco devuelve el arma | todavía no |
+| `main` (2026-12-27) | Savage Wind 0.7.2 y `test` hasta b418bd1; Multiview por defecto, con niebla, oclusión, rayos y vectores de movimiento propios de cada ojo; renderizado foveado; la vista de espectador; Magnesis girado con la muñeca; la ráfaga blandiendo; cerrar un menú sin que la vista gire; guardar el arco devuelve el arma | sí: `vr-2026.12.27.2` |
+| tag `vr-2026.12.27.2` (5c3f762) | lo de la fila de arriba, y: ningún brazo suelto de su control, el piso quieto al girar la cabeza, el gesto de soltar, los menús rápidos en 3D, la mira y la runa Cámara hacia donde mirás, armas elementales y varas blandiendo | sí: Windows, x86_64 (firmado), Steam Frame aarch64 (firmado) |
+| tag `vr-2026.12.27.1` (b570619) | lo mismo; no compilaba para Windows | solo Linux x86_64 |
+| `merge-sw-073` | Savage Wind 0.7.3, en pruebas | todavía no |
 | tag `vr-2026.12.10.2` (1a9c9ed) | Savage Wind 0.7.1 / 0.7.2 debajo, el arreglo de oclusión (animales congelados, probablemente), daltonismo en el visor, AppImages firmados y actualizaciones instaladas en el lugar, turco | sí: Windows, x86_64 (firmado), Steam Frame aarch64 (firmado) |
 | tag `vr-2026.12.10.1` | 28.4 + el equipo al correr, sin disco en la boca, consejos de carga de VR, rueda de stamina al lado de los Elegidos, el arreglo de Actualizar (issue #2) | sí |
 | `merge-beta1` | la rama por la que pasaron los merges de Savage Wind hasta 2026.12.10.2 | - |
