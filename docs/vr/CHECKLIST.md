@@ -8,9 +8,11 @@ only from what the player reports.
 
 ## This build: what to test, what to ignore
 
-Every release's notes say the same (a tester's request, 2026-11-25). Updated with each release; now [alpha 2026.12.27.3](https://github.com/guideahon/BOTW-VR-RECOMP/releases/tag/vr-2026.12.27.3)
+Every release's notes say the same (a tester's request, 2026-11-25). Updated with each release; now [alpha 2026.12.27.4](https://github.com/guideahon/BOTW-VR-RECOMP/releases/tag/vr-2026.12.27.4)
 (released 2026-12-27, on Savage Wind 0.7.3). **Nothing in it has been seen in a headset yet.** First:
 
+- **A hand over a shoulder or the left hip**: is the picture of the weapon, the bow or the Slate easy to see, and out of the way?
+- Opening and closing menus: does the picture still freeze? Say which system and card.
 - **On a Pimax or a Valve Index** (panels turned outwards): are the shadows and the light the same in both eyes? Does walking
   go the way you look? (new in .3)
 - **Your hands:** does either still flicker or jump for a moment? (an arm hung by Link's side about one frame in a hundred)

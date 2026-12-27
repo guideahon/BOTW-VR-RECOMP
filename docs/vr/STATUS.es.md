@@ -3,7 +3,7 @@
 *In English: [STATUS.md](STATUS.md)*
 
 Resumen corto de lo hecho y lo que falta, al **2026-12-27** (sobre Savage Wind 0.7.3, `test` hasta bcb17bc; último release
-[alpha 2026.12.27.3](https://github.com/guideahon/BOTW-VR-RECOMP/releases/tag/vr-2026.12.27.3), sobre la misma). Cada feature con sus
+[alpha 2026.12.27.4](https://github.com/guideahon/BOTW-VR-RECOMP/releases/tag/vr-2026.12.27.4), sobre la misma). Cada feature con sus
 tres controles (implementada, validada por IA, validada en el visor): [FEATURES.es.md](FEATURES.es.md). Lo hecho día a
 día: [DEVLOG.es.md](DEVLOG.es.md). Los upstreams y lo pendiente de ellos: [UPSTREAMS.es.md](UPSTREAMS.es.md).
 
@@ -15,7 +15,7 @@ manos), 4 validadas en el visor, 1 fallando en el visor (O18, Multiview). La sui
 
 | Dónde | Qué tiene | Publicado |
 |---|---|---|
-| `main` (2026-12-27, después) | menús, mapa y mira dibujados sin la ventana oculta del monitor (sin el corte de 0,3 s en X11): en pruebas | todavía no |
+| tag `vr-2026.12.27.4` (a1a465d) | la guía de los lugares del cuerpo con el dibujo de lo que hay; sin leer fuera de una tabla al sacar el arco (podía cerrar el juego); menús, mapa y mira dibujados sin la ventana oculta del monitor | sí: Windows, x86_64 (firmado), Steam Frame aarch64 (firmado) |
 | tag `vr-2026.12.27.3` (bb3ee76) | Savage Wind 0.7.3 (`test` hasta bcb17bc); visores con las pantallas giradas hacia afuera; la mira bien tras una traba; la vista de espectador estabilizada | sí: Windows, x86_64 (firmado), Steam Frame aarch64 (firmado) |
 | `main` (2026-12-27) | Savage Wind 0.7.2 y `test` hasta b418bd1; Multiview por defecto, con niebla, oclusión, rayos y vectores de movimiento propios de cada ojo; renderizado foveado; la vista de espectador; Magnesis girado con la muñeca; la ráfaga blandiendo; cerrar un menú sin que la vista gire; guardar el arco devuelve el arma | sí: `vr-2026.12.27.2` |
 | tag `vr-2026.12.27.2` (5c3f762) | lo de la fila de arriba, y: ningún brazo suelto de su control, el piso quieto al girar la cabeza, el gesto de soltar, los menús rápidos en 3D, la mira y la runa Cámara hacia donde mirás, armas elementales y varas blandiendo | sí: Windows, x86_64 (firmado), Steam Frame aarch64 (firmado) |

@@ -9,9 +9,11 @@ columna humana se completa solo con lo que reporta el jugador.
 ## Este build: qué probar y qué ignorar
 
 Las notas de cada release dicen lo mismo (pedido de un tester, 2026-11-25). Se actualiza con cada release; ahora
-[alpha 2026.12.27.3](https://github.com/guideahon/BOTW-VR-RECOMP/releases/tag/vr-2026.12.27.3) (publicado el 2026-12-27,
+[alpha 2026.12.27.4](https://github.com/guideahon/BOTW-VR-RECOMP/releases/tag/vr-2026.12.27.4) (publicado el 2026-12-27,
 sobre Savage Wind 0.7.3). **Nada de esto se vio todavía en un visor.** Primero:
 
+- **Una mano sobre un hombro o la cadera izquierda**: ¿el dibujo del arma, el arco o la piedra se ve bien y no molesta?
+- Abrir y cerrar menús: ¿la imagen todavía se frena? Decí qué sistema y qué placa tenés.
 - **Con un Pimax o un Valve Index** (pantallas giradas hacia afuera): ¿las sombras y la luz se ven iguales en los dos ojos?
   ¿Link camina hacia donde mirás? (nuevo en la .3)
 - **Las manos:** ¿alguna todavía parpadea o salta por un momento? (un brazo colgaba al costado uno de cada cien cuadros)
