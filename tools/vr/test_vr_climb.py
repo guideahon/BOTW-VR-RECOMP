@@ -40,6 +40,7 @@ def main():
     ap.add_argument('--out', default='build/vr/climb')
     ap.add_argument('--above', type=float, default=0.18, help='the eye at most this much over his head bone (m)')
     ap.add_argument('--back', type=float, default=0.22, help='... and this far from it along the ground (m)')
+    ap.add_argument('--shots', action='store_true', help='pictures while he hangs: ahead, down, up, to a side (<out>/cap)')
     a = ap.parse_args()
     T.EXE = os.path.abspath(a.exe)
     out = os.path.abspath(a.out)
@@ -50,6 +51,8 @@ def main():
             os.unlink(p)
     env = {'FAKE_XR_LIVE': live, 'SAVAGEWIND_VR_STEREO': '1', 'SAVAGEWIND_VR_RENDER': 'stereo',
            'SAVAGEWIND_VR_ROOMSCALE': '0'}
+    if a.shots:
+        env['FAKE_XR_CAPTURE_EVERY'] = '1000000'
     game, proc, log = re_run.boot(a.save, out, env, ['0 head 0 1.7 0 0 0 0'])
     seq = [0]
 
@@ -100,6 +103,12 @@ def main():
             for k in range(4):
                 samples.append(('hanging',) + state())
                 time.sleep(0.7)
+            for name, dy, pitch in (('ahead', 0, 0), ('down', 0, -50), ('up', 0, 45), ('side', 60, 0)) if a.shots else ():
+                send('head 0 1.7 0 {:.1f} {} 0'.format(yaw + dy, pitch))
+                time.sleep(1)
+                send('shot ' + name)
+                time.sleep(0.5)
+            send('head 0 1.7 0 {:.1f} 0 0'.format(yaw))
             send('stick {} 0 1'.format(L))
             time.sleep(1)
             samples.append(('climbing up',) + state())
