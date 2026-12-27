@@ -184,6 +184,7 @@ for f in "$APPDIR/usr/bin/savagewind" "$APPDIR"/usr/lib/*; do
     m=$(LC_ALL=C readelf -h "$f" | sed -n 's/^ *Machine: *//p')
     [[ $m == *"$MACHINE"* ]] || { echo "package: $(basename "$f") is for $m, not $ARCH" >&2; exit 1; }
 done
+tools/check_ffmpeg.sh tools/linux/build_deps.sh "$(ls "$APPDIR"/usr/lib/libavcodec.so* | head -1)"  # (not one from before a format was added)
 echo "bundled: $(ls "$APPDIR/usr/lib" | tr '\n' ' ')"
 
 # Mesa's software Vulkan (lavapipe) and the libraries it needs beyond the base system, in usr/lib/lavapipe with its

@@ -595,9 +595,10 @@ bool vr_sync_eye_clip(float m[16]) {
 }
 
 // (multiview, exec.c mv_scene_post) an eye's camera for the frame being translated: the inverse of its projection and of its
-// view-projection as the shaders take them (column-major), its place, near and far. False before the frame's projection
-// is known
-bool vr_sync_eye_camera(int eye, float inv_proj[16], float inv_vp[16], float pos[3], float *near_, float *far_) {
+// view-projection as the shaders take them (column-major), its view-projection, its place, near and far. False before the
+// frame's projection is known
+bool vr_sync_eye_camera(int eye, float inv_proj[16], float inv_vp[16], float vp[16], float pos[3], float *near_,
+                        float *far_) {
     SyncFrame now;
     bool hn = false;
     pthread_mutex_lock(&frames_lock);
@@ -621,6 +622,7 @@ bool vr_sync_eye_camera(int eye, float inv_proj[16], float inv_vp[16], float pos
     if (!inv44d(pd, pi) || !inv44d(pv, pvi)) return false;
     for (int r = 0; r < 4; r++)
         for (int c = 0; c < 4; c++) inv_proj[c * 4 + r] = (float)pi[r * 4 + c], inv_vp[c * 4 + r] = (float)pvi[r * 4 + c];
+    for (int i = 0; i < 16; i++) vp[i] = (float)pv[i];   // (by rows, as the game's: exec.c fog_pass)
     memcpy(pos, eye ? now.f1 : now.f0, 12);
     float A = p[10], B = p[11];
     *near_ = B / (A - 1), *far_ = B / (A + 1);
