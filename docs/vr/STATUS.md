@@ -3,7 +3,7 @@
 *En español: [STATUS.es.md](STATUS.es.md)*
 
 A short summary of what is done and what is missing, as of **2026-12-27** (on Savage Wind 0.7.3, `test` to bcb17bc; latest
-release [alpha 2026.12.27.3](https://github.com/guideahon/BOTW-VR-RECOMP/releases/tag/vr-2026.12.27.3), on the same). Every
+release [alpha 2026.12.27.4](https://github.com/guideahon/BOTW-VR-RECOMP/releases/tag/vr-2026.12.27.4), on the same). Every
 feature, with its three checks (implemented, AI validated, validated in the headset): [FEATURES.md](FEATURES.md). What
 was done day by day: [DEVLOG.md](DEVLOG.md). The upstreams and what is pending from them: [UPSTREAMS.md](UPSTREAMS.md).
 
@@ -15,7 +15,7 @@ validated in the headset, 1 failing in the headset (O18, Multiview). The regress
 
 | Where | What it has | Released |
 |---|---|---|
-| `main` (2026-12-27, later) | menus, the map and the scope drawn without the monitor's hidden window (no 0.3 s stop on X11): being tested | not yet |
+| tag `vr-2026.12.27.4` (a1a465d) | the body slots' guide with the pictures of what is there; no read past a table as the bow comes out (it could close the game); menus, the map and the scope drawn without the monitor's hidden window | yes: Windows, x86_64 (signed), Steam Frame aarch64 (signed) |
 | tag `vr-2026.12.27.3` (bb3ee76) | Savage Wind 0.7.3 (`test` to bcb17bc); headsets with panels turned outwards; the scope right after a stall; the steady spectator view | yes: Windows, x86_64 (signed), Steam Frame aarch64 (signed) |
 | `main` (2026-12-27) | Savage Wind 0.7.2 and `test` to b418bd1; Multiview by default, each eye its own fog, occlusion, shafts and motion vectors; foveated rendering; the spectator view; Magnesis turned by the wrist; a flurry rush by swinging; closing a menu without the view swinging; the bow put away brings the weapon back | yes: `vr-2026.12.27.2` |
 | tag `vr-2026.12.27.2` (5c3f762) | the row above, and: no arm off its controller, the ground still as the head turns, the drop gesture, the quick menus in 3D, the scope and the Camera rune where you look, elemental blades and rods by swinging | yes: Windows, x86_64 (signed), Steam Frame aarch64 (signed) |
