@@ -9,7 +9,7 @@ was done day by day: [DEVLOG.md](DEVLOG.md). The upstreams and what is pending f
 
 **Numbers:** 213 features; 197 implemented, 188 validated by the automated tests (fake_xr, the hand simulator), 4
 validated in the headset, 1 failing in the headset (O18, Multiview). The regression suite
-(`tools/vr/regress.py`, [TESTING.md](TESTING.md)) has 111 cases (27 for 2026.12.10.2). The whole suite last ran on 2026-12-27 on 2026.12.27.1's code (2026.12.27.2 only mends its Windows build): 101 passed. The other six were looked into one by one: five were the tests' own (a passing cloud, Link's idle, too high a threshold), mended; `scope-look` met a rare bug (the scope short of its place when the game stalls as it opens), mended for the next release. The six, the tests mended, then passed three times each on the same code. With 0.7.3 merged (not released): 107 of 109 (`frustum`: a cloud, mended; `cook`: not explained, 6 of 6 since).
+(`tools/vr/regress.py`, [TESTING.md](TESTING.md)) has 113 cases (27 for 2026.12.10.2). The whole suite last ran on 2026-12-27 on 2026.12.27.1's code (2026.12.27.2 only mends its Windows build): 101 passed. The other six were looked into one by one: five were the tests' own (a passing cloud, Link's idle, too high a threshold), mended; `scope-look` met a rare bug (the scope short of its place when the game stalls as it opens), mended for the next release. The six, the tests mended, then passed three times each on the same code. With 0.7.3 merged (not released): 107 of 109 (`frustum`: a cloud, mended; `cook`: not explained, 6 of 6 since).
 
 ## Where the code is
 
