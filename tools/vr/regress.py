@@ -365,6 +365,9 @@ def main():
     if busy and not a.no_perf:
         print('WARNING: something else uses the GPU (the fps floors will not hold; close it or pass --no-perf):\n  ' +
               busy.replace('\n', '\n  '), flush=True)
+    # (a case that passed keeps its logs, not its captures, some GB a case: they filled the disk again, 2026-12-26, and
+    # the case then running failed for it. SAVAGEWIND_REGRESS_CAPTURES=1: kept)
+    keep_caps = os.environ.get('SAVAGEWIND_REGRESS_CAPTURES') == '1'
     results = []
     for cid, quick, why, cmd in CASES:
         if a.only and cid not in a.only:
@@ -386,6 +389,12 @@ def main():
             ok = p.returncode == 0 and re.search(r' 0 failed', text)
         else:
             ok = p.returncode == 0
+        if ok and not keep_caps:
+            for d, _, files in os.walk(sub['out']):
+                if os.path.basename(d) == 'cap':
+                    for f in files:
+                        if f.endswith('.ppm'):
+                            os.remove(os.path.join(d, f))
         fails = [l.strip() for l in text.splitlines() if 'FAIL' in l and not l.strip().startswith('FAIL ')][:4]
         results.append({'id': cid, 'ok': bool(ok), 'seconds': round(time.monotonic() - t0), 'why': why, 'fails': fails})
         print('    %s (%d s)%s' % ('PASS' if ok else 'FAIL', results[-1]['seconds'],

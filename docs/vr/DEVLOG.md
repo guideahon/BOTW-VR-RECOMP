@@ -7,6 +7,14 @@ engineering: [re-notes.md](re-notes.md); the state of every feature: [FEATURES.m
 
 ## 2026-12-26 (elemental blades and magic rods do their magic when swung; the scope and the Camera rune open where you look and are aimed; render scale over 100% in Multiview; captures 15 times faster)
 
+- **Link from behind in the eyes for a frame, now and then, as the map opened**: the map came up in the middle of the frame, a
+  camera of it was the game's own, and the thread that presents still had "in the world" as its answer. That frame is not
+  shown; the headset keeps the one before (`SAVAGEWIND_VR_WORLD_HOLD=0`: as before). Rare: seen in one of three runs of
+  `map-close-stereo`, and one such frame held back in 99 openings with the fix (none came in 99 without it).
+- The whole suite, 105 cases: 101 passed. `map-close-stereo` led to the frame above; `bow-multishot` drew at fixed times, which
+  fell in the game's stalls, and aims 45 degrees aside now, where the arc is in the eye's picture; `arm-rig` makes the wrist's
+  turn again when Link shifts in the middle of it; `mv-vectors` is open: now and then an object's vector is far too long for a
+  frame, in both eyes, in Multiview with Performance off. The report says where in the picture now.
 - **A band of bluer sky with a straight edge along the left 12% of the left eye, in Stereo**: the light shafts' veil is drawn
   on slices of air as wide as a view with its axis in the middle, and the eye's is off-centre. The slices follow the eye's
   field now. None was seen in Multiview. `SAVAGEWIND_VR_SLICE_FIX=0`: as before. Case `air-slices`. Not seen in a headset.

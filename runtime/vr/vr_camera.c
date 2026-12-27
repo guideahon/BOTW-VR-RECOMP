@@ -1223,15 +1223,20 @@ void vr_present_mark(void) {
     bool world_now = v.world && vr_world_view(), no_cam = world_now && !c.cam_set;
     v.world = world_now && c.cam_set;  // (a frame without a camera of its own: the screen, below)
     v.quick = !v.world && vr_quick_over_world();
-    if (v.world && c.cam_left) {   // (vr_world_view's latch keeps it from happening: test_vr_menu_flicker.py counts it)
-        static unsigned mixed;
-        LOG("[vr] a frame with the game's camera in it went to the eyes as play (%u)\n", ++mixed);
-    }
-    c.cam_left = false;
     // the frame the latch held off the world: not shown (SAVAGEWIND_VR_WORLD_HOLD=0: shown on the screen, to compare)
     static int hold_on = -1;
     if (hold_on < 0) hold_on = !(getenv("SAVAGEWIND_VR_WORLD_HOLD") && *getenv("SAVAGEWIND_VR_WORLD_HOLD") == '0');
-    v.hold = hold_on && !v.world && held_tl;
+    // The map (a menu) came up in the middle of the frame: a camera of it was left as the game's, and this thread's
+    // answer (kept a few asks) is still the world's. Link from behind in the eyes for a frame, one opening of the map
+    // in some 18 (2026-12-26; vr_world_view's latch is for the closing): the headset keeps the picture before it
+    bool mixed = v.world && c.cam_left;
+    if (mixed) {
+        static unsigned n;
+        if (hold_on) v.world = false;
+        if (n++ < 50) LOG("[vr] a frame with the game's camera in it %s (%u)\n", hold_on ? "not shown" : "went to the eyes as play", n);
+    }
+    c.cam_left = false;
+    v.hold = hold_on && !v.world && (held_tl || mixed);
     // A frame or two of the world for which the game set no camera (now and then in an event, 2026-12-26: the opening's)
     // went to the virtual screen: a flash of it in the middle of the 3D view. The headset keeps the picture before it;
     // more of them in a row are something else (a loading), on the screen

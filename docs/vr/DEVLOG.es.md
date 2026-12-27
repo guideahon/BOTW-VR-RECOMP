@@ -9,6 +9,15 @@ probar con el visor puesto, en [CHECKLIST.es.md](CHECKLIST.es.md); el estado de 
 
 ## 2026-12-26 (las espadas elementales y las varas mágicas hacen su magia con el gesto; la mira y la runa Cámara se abren hacia donde mirás y se apuntan; escala de render sobre 100% en Multiview; capturas 15 veces más rápidas)
 
+- **Link visto de atrás en los ojos durante un cuadro, cada tanto, al abrir el mapa**: el mapa aparecía en la mitad del cuadro,
+  una de sus cámaras era la del juego, y el hilo que presenta todavía tenía "en el mundo" como respuesta. Ese cuadro no se
+  muestra; el visor conserva el anterior (`SAVAGEWIND_VR_WORLD_HOLD=0`: como antes). Es raro: se vio en una de tres corridas
+  de `map-close-stereo`, y con el arreglo se atajó uno en 99 aperturas (sin él no apareció ninguno en otras 99).
+- La suite entera, 105 casos: pasaron 101. `map-close-stereo` llevó al cuadro de arriba; `bow-multishot` tensaba a horas fijas,
+  que caían en pausas del juego, y ahora apunta a 45 grados, donde la guía entra en la imagen del ojo; `arm-rig` repite el
+  giro de la muñeca si Link se mueve en el medio; `mv-vectors` sigue abierto: cada tanto el vector de un objeto es demasiado
+  largo durante un cuadro, en los dos ojos, en Multiview con Rendimiento apagado. El informe dice ahora en qué parte de la
+  imagen.
 - **Una franja de cielo más azul, de borde recto, en el 12% izquierdo del ojo izquierdo, en Estéreo**: el velo de los haces de
   luz se dibuja sobre láminas de aire tan anchas como una vista con el eje en el medio, y la del ojo está descentrada. Ahora
   las láminas siguen el campo del ojo. En Multiview no se vio ninguna. `SAVAGEWIND_VR_SLICE_FIX=0`: como antes. Caso

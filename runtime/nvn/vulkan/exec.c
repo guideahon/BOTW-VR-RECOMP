@@ -2896,6 +2896,23 @@ static void mvd_vectors(TexBackend *b) {
             dsum += sqrt((double)(e[0][0] - e[1][0]) * (e[0][0] - e[1][0]) + (double)(e[0][1] - e[1][1]) * (e[0][1] - e[1][1]));
         }
     }
+    // The long ones (over 0.2: a tenth of the picture in a frame, more than anything still moves with the head still):
+    // an object taken for another one of the frame before. Where they are, and their mean vector
+    for (int k = 0; k < 2; k++) {
+        uint32_t x0 = ~0u, y0 = ~0u, x1 = 0, y1 = 0;
+        uint64_t n = 0;
+        double mx = 0, my = 0;
+        for (uint64_t i = 0; i < px; i++) {
+            if (!(mvd_half(v[k][4 * i + 3], 10, true) > 0.5f)) continue;
+            float x = mvd_half(v[k][4 * i], 10, true), y = mvd_half(v[k][4 * i + 1], 10, true);
+            if (!(x * x + y * y > 0.04f)) continue;
+            uint32_t c0 = (uint32_t)(i % b->width), r0 = (uint32_t)(i / b->width);
+            n++, mx += x, my += y;
+            x0 = c0 < x0 ? c0 : x0, x1 = c0 > x1 ? c0 : x1, y0 = r0 < y0 ? r0 : y0, y1 = r0 > y1 ? r0 : y1;
+        }
+        if (n) fprintf(mvd_out, "long vectors, %s eye: %.4f%% of the picture, box %u,%u-%u,%u, mean %.3f %.3f\n",
+                       k ? "right" : "left", 100.0 * n / px, x0, y0, x1, y1, mx / n, my / n);
+    }
     fprintf(mvd_out, "vector passes %u, draws with motion programs %u\n", mvd_vpasses, mvd_vdraws);
     fprintf(mvd_out, "vectors %ux%u: written left %.3f%% right %.3f%% both %.3f%%; mean length (NDC) left %.6f right %.6f; "
             "apart where either wrote %.6f\n", b->width, b->height, 100.0 * wr[0] / px, 100.0 * wr[1] / px, 100.0 * both / px,
