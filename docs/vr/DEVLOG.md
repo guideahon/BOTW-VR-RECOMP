@@ -16,6 +16,11 @@ engineering: [re-notes.md](re-notes.md); the state of every feature: [FEATURES.m
   for now; passed twice since). `cook`: A at the pot started nothing in four tries; **not explained**, 6 of 6 since on the same
   build. A push lost on the way to the materials' page was the guess, but one push less still cooks; the test goes to that
   page on every try now, and keeps its pictures. Unit tests: `test-two-button-rows` did not link (upstream's; mended).
+- **Headsets with their panels turned apart (Pimax, Index; `FAKE_XR_CANT`), in Multiview, had the shadows elsewhere in the
+  right eye**: one game frame's shadows are made with the left eye's way of looking. Both eyes look the head's way now, each
+  with the field that covers its panel's (8-22% of difference in the light before, 0.0% now). And the head's heading was the
+  left eye's, the panel's angle to one side: halfway between the two now. Cases `canted`, `canted-stereo`; the latter also
+  shows that the far fog does not go by the head's turn (BetterVR 1.0.3 mended one that did). Other headsets: nothing changes.
 - Not seen in a headset. Not looked at in VR yet: Savage draw distance's fade, ray-traced lamp shadows.
 
 ## 2026-12-27 (the runes' menu went back to the bombs by itself)

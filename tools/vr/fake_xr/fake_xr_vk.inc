@@ -663,8 +663,9 @@ static void fxvk_capture(session *s, const XrFrameEndInfo *ei, uint64_t frame) {
                         fxvk_capture_depth(s, &((const XrCompositionLayerDepthInfoKHR *)nx)->subImage, dtag);
                     }
                 const XrFovf *fv = &p->views[v].fov;   // (the field the picture was given: tests map it to angles)
-                logf_(s->inst, "capture %s fov %.4f %.4f %.4f %.4f\n", tag, fv->angleLeft, fv->angleRight, fv->angleUp,
-                      fv->angleDown);
+                logf_(s->inst, "capture %s fov %.4f %.4f %.4f %.4f turn %.5f %.5f %.5f %.5f\n", tag, fv->angleLeft, fv->angleRight, fv->angleUp,
+                      fv->angleDown,
+                      p->views[v].pose.orientation.x, p->views[v].pose.orientation.y, p->views[v].pose.orientation.z, p->views[v].pose.orientation.w);
             }
         }
     }

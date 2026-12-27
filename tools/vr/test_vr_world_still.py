@@ -38,13 +38,13 @@ def rot(yaw, pitch, roll):
 
 
 def ahead(path, fov, turn):
-    """the picture laid on the grid that looks ahead (grey), and where it has any"""
+    """the picture laid on the grid that looks ahead (grey), and where it has any; turn: yaw, pitch, roll, or a matrix"""
     im = np.asarray(Image.open(path).convert('L')).astype(float)
     h, w = im.shape
     left, right, up, down = (math.tan(a) for a in fov)
     g = (np.arange(N) + 0.5) / N * 2 * HALF - HALF
     x, y = np.meshgrid(g, -g)
-    d = np.stack([x, y, -np.ones_like(x)], -1) @ rot(*turn)    # (world to head: the matrix's inverse, on the right)
+    d = np.stack([x, y, -np.ones_like(x)], -1) @ (turn if isinstance(turn, np.ndarray) else rot(*turn))    # (world to head: the matrix's inverse, on the right)
     tx, ty = d[..., 0] / -d[..., 2], d[..., 1] / -d[..., 2]
     u, v = (tx - left) / (right - left) * w - 0.5, (up - ty) / (up - down) * h - 0.5
     ok = (d[..., 2] < 0) & (u >= 0) & (u < w - 1) & (v >= 0) & (v < h - 1)

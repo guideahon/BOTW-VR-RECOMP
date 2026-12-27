@@ -19,6 +19,12 @@ probar con el visor puesto, en [CHECKLIST.es.md](CHECKLIST.es.md); el estado de 
   entonces con la misma compilación. La sospecha era un empujón perdido camino a la página de materiales, pero con uno menos
   igual cocina; ahora la prueba va a esa página en cada intento y guarda sus fotos. Unitarias: `test-two-button-rows` no enlazaba
   (de upstream; arreglado).
+- **Los visores con los paneles girados (Pimax, Index; `FAKE_XR_CANT`), en Multiview, tenían las sombras en otro lugar en el ojo
+  derecho**: las sombras de un cuadro del juego se hacen con la mirada del ojo izquierdo. Ahora los dos ojos miran hacia donde va
+  la cabeza, cada uno con el campo que cubre su panel (antes 8 a 22% de diferencia de luz, ahora 0,0%). Además el frente de la
+  cabeza era el del ojo izquierdo, corrido lo que gira el panel: ahora es el medio de los dos. Casos `canted` y `canted-stereo`;
+  este último muestra también que la niebla lejana no depende del giro de la cabeza (BetterVR 1.0.3 arregló una que sí). En los
+  demás visores no cambia nada.
 - No visto en un visor. Sin mirar todavía en VR: el desvanecido de la distancia de dibujado Savage, las sombras de lámparas con
   trazado de rayos.
 

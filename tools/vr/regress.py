@@ -31,6 +31,10 @@ CASES = [
      [PY, 'tools/vr/check_windows.py', '{deps}']),
     ('scope-stall', False, 'the scope stopped short of where the player looks when the game stalled as it opened (2026-12-27)',
      [PY, 'tools/vr/test_vr_scope_stall.py', '--exe', '{exe}', '--save', '{save}', '--out', '{out}']),
+    ('canted', False, 'a headset with its panels turned apart (Pimax, Index): Multiview\'s shadows were elsewhere in the right eye '
+     '(2026-12-27)', [PY, 'tools/vr/test_vr_canted.py', '--exe', '{exe}', '--save', '{save}', '--out', '{out}']),
+    ('canted-stereo', False, 'the far fog and the light do not go by the head\'s turn: the eyes turned apart, in Stereo (no bug yet)',
+     [PY, 'tools/vr/test_vr_canted.py', '--mode', 'stereo', '--exe', '{exe}', '--save', '{save}', '--out', '{out}']),
     ('unit-pair', True, 'which eye each game frame draws, in every order (Stereo\'s pair)',
      ['make', '-s', 'VR=1', 'DEPS={deps}', 'B={B}', '{B}/test_vr_pair', '&&', '{B}/test_vr_pair']),
     ('version', True, 'the start screen showed Savage Wind\'s version, not BOTW VR\'s (2026-11-26)',

@@ -588,6 +588,45 @@ void vr_fov_centre(int eye, float *fx, float *fy) {
     *fx = fov_centre[eye][0], *fy = fov_centre[eye][1];
 }
 
+// halfway between the two eyes' turns: the head's. Most headsets turn both alike; one with canted panels (Pimax, Index)
+// has each looking outwards, and its left eye's turn, taken for the head's, put straight ahead that much to the left
+static vr_quat head_turn(const XrView v[2]) {
+    vr_quat l = from_xr(v[0].pose).q, r = from_xr(v[1].pose).q;
+    float s = l.x * r.x + l.y * r.y + l.z * r.z + l.w * r.w < 0 ? -1.0f : 1.0f;
+    return vr_quat_normalize((vr_quat){l.x + s * r.x, l.y + s * r.y, l.z + s * r.z, l.w + s * r.w});
+}
+
+// Synchronous stereo / multiview with canted panels: one game frame's shadows, occlusion and culling are made with one
+// way of looking, the left eye's, and the right eye had its own (its shadows elsewhere, 2026-12-27). Both eyes look the
+// head's way instead, each with the field that covers its panel's; submitted as drawn, the runtime turns it to the panel
+static void parallel_eyes(XrView v[2]) {
+    vr_quat q = head_turn(v), back = {-q.x, -q.y, -q.z, q.w};
+    XrView out[2] = {v[0], v[1]};
+    bool canted = false;
+    for (int e = 0; e < 2; e++) {
+        vr_quat d = vr_quat_mul(back, from_xr(v[e].pose).q);
+        canted |= d.x * d.x + d.y * d.y + d.z * d.z > 1e-7f;   // (over 0.04 degrees)
+        float x[2] = {tanf(v[e].fov.angleLeft), tanf(v[e].fov.angleRight)}, y[2] = {tanf(v[e].fov.angleDown), tanf(v[e].fov.angleUp)};
+        float x0 = 1e9f, x1 = -1e9f, y0 = 1e9f, y1 = -1e9f;
+        for (int i = 0; i < 4; i++) {
+            vr_vec3 c1 = vr_quat_rotate(d, vr_v3(x[i & 1], y[i >> 1], -1));
+            if (c1.z > -0.1f) return;   // (a corner 84 degrees aside: no flat picture covers it)
+            x0 = fminf(x0, c1.x / -c1.z), x1 = fmaxf(x1, c1.x / -c1.z);
+            y0 = fminf(y0, c1.y / -c1.z), y1 = fmaxf(y1, c1.y / -c1.z);
+        }
+        out[e].fov = (XrFovf){atanf(x0), atanf(x1), atanf(y1), atanf(y0)};
+        out[e].pose.orientation = (XrQuaternionf){q.x, q.y, q.z, q.w};
+    }
+    static int said = -1;
+    if (said != canted) {
+        said = canted;
+        if (canted) LOG("[vr] canted panels: both eyes drawn looking the head's way, the field %.0f..%.0f degrees for the left "
+                        "panel's %.0f..%.0f\n", out[0].fov.angleLeft * 57.29578f, out[0].fov.angleRight * 57.29578f,
+                        v[0].fov.angleLeft * 57.29578f, v[0].fov.angleRight * 57.29578f);
+    }
+    if (canted) v[0] = out[0], v[1] = out[1];
+}
+
 // both eyes at the time the frame being made should be shown
 static XrTime located_t;   // (that time, for the frame's view: xr_vulkan.c compares it with the time it is shown at)
 static bool locate(XrView v[2]) {
@@ -601,7 +640,9 @@ static bool locate(XrView v[2]) {
     v[1] = (XrView){XR_TYPE_VIEW};
     uint32_t n = 0;
     if (XR_FAILED(xrLocateViews(s, &li, &vs, 2, &n, v)) || n != 2) return false;
-    return (vs.viewStateFlags & XR_VIEW_STATE_ORIENTATION_VALID_BIT) != 0;
+    if (!(vs.viewStateFlags & XR_VIEW_STATE_ORIENTATION_VALID_BIT)) return false;
+    if (vr_sync_mode()) parallel_eyes(v);
+    return true;
 }
 
 // one of ours handed back: the same eye and the same way of looking (the game may put its at point at another distance
@@ -744,8 +785,9 @@ void vr_camera_lookat(float *f) {
         else if (eye == 1 && same && id && c.pair_views_id == id)
             memcpy(v, c.pair_views, sizeof c.pair_views), located_t = pair_located;
     }
-    // the head: halfway between the eyes, turned as the first one (the runtime turns both alike)
+    // the head: halfway between the eyes, its place and its turn
     vr_pose head = from_xr(v[0].pose);
+    head.q = head_turn(v);
     head.p = vr_v3_scale(vr_v3_add(head.p, from_xr(v[1].pose).p), 0.5f);
     bool recentred = !c.have_neutral || c.recenter;
     if (recentred) {
