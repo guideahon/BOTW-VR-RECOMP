@@ -259,7 +259,7 @@ CASES = [
     ('perf-overlay', False, 'the performance overlay in the headset (a test the suite did not have until 2026-12-26)',
      [PY, 'tools/vr/test_vr_perf_overlay.py', '--save', '{save}', '--out', '{out}']),
     ('runes', False, 'the runes from the hands (a test the suite did not have until 2026-12-26)',
-     [PY, 'tools/vr/test_vr_runes.py', '--save', '{save}', '--out', '{out}']),
+     [PY, 'tools/vr/test_vr_runes.py', '--exe', '{exe}', '--save', '{save}', '--out', '{out}']),
     ('shadows', False, 'the sun\'s shadows in both eyes (a test the suite did not have until 2026-12-26)',
      [PY, 'tools/vr/test_vr_shadows.py', '--save', '{save}', '--out', '{out}']),
     ('sun-flare', False, 'the sun\'s flare in VR as flat (a test the suite did not have until 2026-12-26)',

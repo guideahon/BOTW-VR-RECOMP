@@ -86,11 +86,15 @@ def main():
     try:
         game = perf_routes.Game(a.port)
         perf_routes.wait_world(game, proc, 240)
-        time.sleep(4)
-        v1 = T.vr_state(game)
-        time.sleep(2)
-        v2 = T.vr_state(game)
-        frames = v2.get('world_frames', 0) - v1.get('world_frames', 0)
+        # (the opening's event still up 4 s after the world was there, on another card: up to 40 s for it; 2026-12-27)
+        for _ in range(10):
+            time.sleep(2)
+            v1 = T.vr_state(game)
+            time.sleep(2)
+            v2 = T.vr_state(game)
+            frames = v2.get('world_frames', 0) - v1.get('world_frames', 0)
+            if frames > 20:
+                break
         check(frames > 20, 'started by SWMM+, the game has the headset: %d world frames in 2 s' % frames)
     except Exception as e:  # noqa: BLE001
         check(False, 'the game reached the world after SWMM+ started it (%s)' % e)
