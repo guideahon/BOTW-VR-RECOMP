@@ -7,6 +7,8 @@ engineering: [re-notes.md](re-notes.md); the state of every feature: [FEATURES.m
 
 ## 2026-12-26 (elemental blades and magic rods do their magic when swung; the scope and the Camera rune open where you look and are aimed; render scale over 100% in Multiview; captures 15 times faster)
 
+- **The title screen said "Savage Wind alpha"**: it says "BOTW VR alpha" and the release's date (sandymac's pull request 5, tried
+  on a Steam Frame; here in the picture that goes to the headset, fake_xr).
 - **Link from behind in the eyes for a frame, now and then, as the map opened**: the map came up in the middle of the frame, a
   camera of it was the game's own, and the thread that presents still had "in the world" as its answer. That frame is not
   shown; the headset keeps the one before (`SAVAGEWIND_VR_WORLD_HOLD=0`: as before). Rare: seen in one of three runs of

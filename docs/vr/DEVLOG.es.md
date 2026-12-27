@@ -9,6 +9,8 @@ probar con el visor puesto, en [CHECKLIST.es.md](CHECKLIST.es.md); el estado de 
 
 ## 2026-12-26 (las espadas elementales y las varas mágicas hacen su magia con el gesto; la mira y la runa Cámara se abren hacia donde mirás y se apuntan; escala de render sobre 100% en Multiview; capturas 15 veces más rápidas)
 
+- **La pantalla de título decía "Savage Wind alpha"**: dice "BOTW VR alpha" y la fecha de la versión (pull request 5, de sandymac,
+  probado en un Steam Frame; acá, en la imagen que va al visor, con fake_xr).
 - **Link visto de atrás en los ojos durante un cuadro, cada tanto, al abrir el mapa**: el mapa aparecía en la mitad del cuadro,
   una de sus cámaras era la del juego, y el hilo que presenta todavía tenía "en el mundo" como respuesta. Ese cuadro no se
   muestra; el visor conserva el anterior (`SAVAGEWIND_VR_WORLD_HOLD=0`: como antes). Es raro: se vio en una de tres corridas
