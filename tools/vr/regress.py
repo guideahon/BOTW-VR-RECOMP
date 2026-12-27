@@ -43,6 +43,8 @@ CASES = [
                                                           '--save', '{save}', '--out', '{out}']),
     ('memory', False, 'a memory watched again: the movie whole on the virtual screen, with its subtitles (BetterVR 1.0.3 '
      'mended them cut off; no bug here)', [PY, 'tools/vr/test_vr_memory.py', '--exe', '{exe}', '--save', '{save}', '--out', '{out}']),
+    ('menu-hitch', False, 'opening a menu, the map or the scope stopped the game for 0.3 s: the hidden window\'s present (X11, '
+     '2026-12-27)', [PY, 'tools/vr/test_vr_menu_hitch.py', '--exe', '{exe}', '--save', '{save}', '--out', '{out}']),
     ('unit-pair', True, 'which eye each game frame draws, in every order (Stereo\'s pair)',
      ['make', '-s', 'VR=1', 'DEPS={deps}', 'B={B}', '{B}/test_vr_pair', '&&', '{B}/test_vr_pair']),
     ('version', True, 'the start screen showed Savage Wind\'s version, not BOTW VR\'s (2026-11-26)',

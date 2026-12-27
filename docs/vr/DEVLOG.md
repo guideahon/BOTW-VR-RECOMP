@@ -7,6 +7,10 @@ engineering: [re-notes.md](re-notes.md); the state of every feature: [FEATURES.m
 
 ## 2026-12-27 (Savage Wind 0.7.3)
 
+- **Opening a menu, the map or the scope stopped the game for 0.3 s** on X11 (up to 1.7 s): with the monitor's window hidden, the
+  default, those frames still went through it, and X11 kept the first one. They are drawn into an image of ours now
+  (`frame_own`, device.c). 48 openings and closings: 9 presents held before, none now. New case `menu-hitch`; the 26 cases
+  with menus and the window pass. NVIDIA on X11 only; not measured on Windows or a Steam Frame (2026-12-27).
 - **The scope after a stall, once more**: a stall while it was turning made it look put away for a frame; the view was taken again
   from the scope half way (4.4 degrees off) and the turn so far never left the view. Time is counted in the game's frames and it is
   down only after 15 of them. Case `scope-stall`: ten stops, and the view after putting it away (2026-12-27).

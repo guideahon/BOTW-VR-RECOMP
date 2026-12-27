@@ -9,6 +9,10 @@ probar con el visor puesto, en [CHECKLIST.es.md](CHECKLIST.es.md); el estado de 
 
 ## 2026-12-27 (Savage Wind 0.7.3)
 
+- **Abrir un menú, el mapa o la mira frenaba el juego 0,3 s** en X11 (hasta 1,7 s): con la ventana del monitor oculta, lo normal,
+  esos cuadros igual pasaban por ella y X11 retenía el primero. Ahora se dibujan en una imagen nuestra (`frame_own`, device.c).
+  48 aperturas y cierres: 9 cuadros retenidos antes, ninguno ahora. Caso nuevo `menu-hitch`; pasan los 26 casos con menús y
+  ventana. Medido solo con NVIDIA en X11; no en Windows ni en Steam Frame (2026-12-27).
 - **La mira tras una traba, otra vez**: una traba mientras giraba la hacía parecer guardada por un cuadro; la vista se tomaba de
   nuevo desde la mira a medio girar (4,4 grados corrida) y lo girado no se le restaba a la vista. El tiempo se cuenta en cuadros del
   juego y se da por guardada a los 15. Caso `scope-stall`: diez paradas, y la vista al guardarla (2026-12-27).
