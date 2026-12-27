@@ -163,12 +163,20 @@ def main():
             turned = 0   # (what the stick turned it: the game's camera, and so the view, keep it)
             if (yaw, pitch) in STICKS:   # (the right stick aims it: up was a jump, which put it away; sideways snap turning's)
                 for axes, k, name in (((0, 1), 1, 'up'), ((0.9, 0), 0, 'to the right')):
-                    was = game.cmd('camera', ok=False)
+                    for _ in range(10):
+                        was = game.cmd('camera', ok=False)
+                        if 'aim_yaw' in was:
+                            break
+                        time.sleep(0.1)
                     send(head, 'stick %s %g %g' % (STICK, *axes))
                     time.sleep(0.35)
                     send(head, 'stick %s 0 0' % STICK)
                     time.sleep(0.4)
-                    now, still = game.cmd('camera', ok=False), game.cmd('vr', ok=False)
+                    for _ in range(10):   # (no aim for 0.1 s after a stall of the window: asked again, 2026-12-27)
+                        now, still = game.cmd('camera', ok=False), game.cmd('vr', ok=False)
+                        if 'aim_yaw' in now:
+                            break
+                        time.sleep(0.1)
                     d = (math.remainder(was.get('aim_yaw', 0) - now.get('aim_yaw', 0), 360), now.get('aim_pitch', 0) - was.get('aim_pitch', 0))
                     turned += d[0]
                     check(still.get('world_view') is False and d[k] > 2, 'the right stick %s aims it (%.1f), still up' % (name, d[k]))

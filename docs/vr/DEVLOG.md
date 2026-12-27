@@ -13,6 +13,12 @@ engineering: [re-notes.md](re-notes.md); the state of every feature: [FEATURES.m
   trigger is as it was. New case `rune-stays` (the old code fails it).
 - The whole suite on alpha 2026.12.27.1's first build, 106 cases: 105 passed; `camera-rune` failed for the above (it
   failed 2 of 4 runs). It also pushed the stick so long that the row went on two or three runes at a time: one now.
+- **Two tests that failed by the weather or by Link's idle**, in the second whole run: `taa-stereo` and `taa-multiview`
+  compared a run under a passing cloud with one in the sun (now both wait for the sun); `head-shadow-multiview` measured one
+  picture of a shadow that moves 20 rows as Link breathes (now the middle one of three).
+- The rest of that run's six failures: `mirror-off` asked for a picture as alike as before as well as not mirrored (a cloud
+  again); `swing-element` asked for more burnt grass than a cut always leaves; `scope-look` met a real one: **the scope left
+  short of where the player looks when the game stalls as it opens** (2.3 s, 4.5 degrees). Mended for the next release.
 
 ## 2026-12-26 (elemental blades and magic rods do their magic when swung; the scope and the Camera rune open where you look and are aimed; render scale over 100% in Multiview; captures 15 times faster)
 

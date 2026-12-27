@@ -15,6 +15,12 @@ probar con el visor puesto, en [CHECKLIST.es.md](CHECKLIST.es.md); el estado de 
   gatillo izquierdo sigue igual. Caso nuevo `rune-stays` (el código viejo no lo pasa).
 - La suite entera sobre la primera compilación de alpha 2026.12.27.1, 106 casos: pasaron 105; `camera-rune` falló por lo de
   arriba (en 2 de 4 corridas). Además empujaba el stick tanto que la fila seguía de a dos o tres runas: ahora de a una.
+- **Dos pruebas que fallaban por el clima o por la respiración de Link**, en la segunda corrida entera: `taa-stereo` y
+  `taa-multiview` comparaban una corrida bajo una nube con otra al sol (ahora las dos esperan el sol); `head-shadow-multiview`
+  medía una sola imagen de una sombra que se mueve 20 filas con la respiración de Link (ahora la del medio de tres).
+- Las otras de las seis fallas de esa corrida: `mirror-off` pedía, además de no espejar, una imagen igual de parecida (otra
+  nube); `swing-element` pedía más pasto quemado del que un corte deja siempre; `scope-look` encontró una real: **la mira no
+  llega a donde mira el jugador si el juego se traba al abrirla** (2,3 s, 4,5 grados). Arreglada para la próxima versión.
 
 ## 2026-12-26 (las espadas elementales y las varas mágicas hacen su magia con el gesto; la mira y la runa Cámara se abren hacia donde mirás y se apuntan; escala de render sobre 100% en Multiview; capturas 15 veces más rápidas)
 
