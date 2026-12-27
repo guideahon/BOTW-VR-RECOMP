@@ -2,23 +2,23 @@
 
 *En español: [STATUS.es.md](STATUS.es.md)*
 
-A short summary of what is done and what is missing, as of **2026-12-27** (on Savage Wind's `test` to b418bd1; latest
+A short summary of what is done and what is missing, as of **2026-12-27** (on Savage Wind 0.7.3, `test` to bcb17bc; latest
 release [alpha 2026.12.27.2](https://github.com/guideahon/BOTW-VR-RECOMP/releases/tag/vr-2026.12.27.2), on Savage Wind 0.7.2). Every
 feature, with its three checks (implemented, AI validated, validated in the headset): [FEATURES.md](FEATURES.md). What
 was done day by day: [DEVLOG.md](DEVLOG.md). The upstreams and what is pending from them: [UPSTREAMS.md](UPSTREAMS.md).
 
 **Numbers:** 212 features; 196 implemented, 188 validated by the automated tests (fake_xr, the hand simulator), 4
 validated in the headset, 1 failing in the headset (O18, Multiview). The regression suite
-(`tools/vr/regress.py`, [TESTING.md](TESTING.md)) has 108 cases (27 for 2026.12.10.2). The whole suite last ran on 2026-12-27 on 2026.12.27.1's code (2026.12.27.2 only mends its Windows build): 101 passed. The other six were looked into one by one: five were the tests' own (a passing cloud, Link's idle, too high a threshold), mended; `scope-look` met a rare bug (the scope short of its place when the game stalls as it opens), mended for the next release. The six, the tests mended, then passed three times each on the same code.
+(`tools/vr/regress.py`, [TESTING.md](TESTING.md)) has 109 cases (27 for 2026.12.10.2). The whole suite last ran on 2026-12-27 on 2026.12.27.1's code (2026.12.27.2 only mends its Windows build): 101 passed. The other six were looked into one by one: five were the tests' own (a passing cloud, Link's idle, too high a threshold), mended; `scope-look` met a rare bug (the scope short of its place when the game stalls as it opens), mended for the next release. The six, the tests mended, then passed three times each on the same code. With 0.7.3 merged (not released): 107 of 109 (`frustum`: a cloud, mended; `cook`: not explained, 6 of 6 since).
 
 ## Where the code is
 
 | Where | What it has | Released |
 |---|---|---|
+| `main` (2026-12-27, later) | Savage Wind 0.7.3 (`test` to bcb17bc), the scope right after a stall | not yet |
 | `main` (2026-12-27) | Savage Wind 0.7.2 and `test` to b418bd1; Multiview by default, each eye its own fog, occlusion, shafts and motion vectors; foveated rendering; the spectator view; Magnesis turned by the wrist; a flurry rush by swinging; closing a menu without the view swinging; the bow put away brings the weapon back | yes: `vr-2026.12.27.2` |
 | tag `vr-2026.12.27.2` (5c3f762) | the row above, and: no arm off its controller, the ground still as the head turns, the drop gesture, the quick menus in 3D, the scope and the Camera rune where you look, elemental blades and rods by swinging | yes: Windows, x86_64 (signed), Steam Frame aarch64 (signed) |
 | tag `vr-2026.12.27.1` (b570619) | the same; it did not compile for Windows | Linux x86_64 only |
-| `merge-sw-073` | Savage Wind 0.7.3, being tested | not yet |
 | tag `vr-2026.12.10.2` (1a9c9ed) | Savage Wind 0.7.1 / 0.7.2 underneath, the occlusion fix (frozen animals, likely), Colour vision in the headset, signed AppImages and updates installed in place, Turkish | yes: Windows, x86_64 (signed), Steam Frame aarch64 (signed) |
 | tag `vr-2026.12.10.1` | 28.4 + gear while running, no mouth disc, VR loading tips, stamina wheel beside the champions, the Update fix (issue #2) | yes |
 | `merge-beta1` | the branch the Savage Wind merges went through up to 2026.12.10.2 | - |

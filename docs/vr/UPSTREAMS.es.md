@@ -304,6 +304,8 @@ conflictos conservaron ambos lados; lo que conviene saber:
   duración del arranque elegía qué ronda se medía (la antorcha daba -1, guardada). test_vr_swing_hits.py ahora mide una
   ronda que deja el arma en la mano; pasa con la versión fusionada y con el `main` anterior.
 
+**Mergeado el 2026-12-27** hasta **bcb17bc** (0.7.3), rama `merge-sw-073`: ver [DEVLOG.es.md](DEVLOG.es.md).
+
 **Mergeado el 2026-12-25** hasta **b418bd1** (FSR 4, menús rápidos con el mouse, líneas finas en TAA), misma rama. Un
 conflicto, la tabla generada de opciones de arranque. La imagen de su TAA liviano con las últimas 8 lumas: una por ojo (74 la
 del derecho, `POST_IMAGES` 75). Pruebas unitarias 77 de 77; la suite entera 63 de 66 (2026-12-25), con las tres fallas ya corregidas (una era una falla real, el suelo en Multiview: DEVLOG).

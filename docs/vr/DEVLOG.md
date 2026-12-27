@@ -5,6 +5,19 @@
 What was done, how it was tested and what is left, newest first. Settings and tests: [../VR.md](../VR.md); reverse
 engineering: [re-notes.md](re-notes.md); the state of every feature: [FEATURES.md](FEATURES.md).
 
+## 2026-12-27 (Savage Wind 0.7.3)
+
+- **Merged Savage Wind 0.7.3** (`test` to bcb17bc). Its ambient occlusion at half size and its light shafts run for each eye
+  with that eye's own camera. Windows: a VR build never starts Savage Wind's left-over `SW Update.exe`.
+- **The scope with the game stalled as it opens**: stopped 1.3 s at eight moments of its opening, it ends 0.0-0.4 degrees
+  from where the player looks (the old code: 48 degrees off, once in the eight). New case `scope-stall`.
+- **Speed** (3 rounds each, Multiview): 188.0 headset frames a second, 186.0 before; p95 of a pair 5.8 ms, 6.0 before.
+- **The whole suite: 107 of 109.** `frustum`: a cloud over the place in one of its three runs (clear weather and one light asked
+  for now; passed twice since). `cook`: A at the pot started nothing in four tries; **not explained**, 6 of 6 since on the same
+  build. A push lost on the way to the materials' page was the guess, but one push less still cooks; the test goes to that
+  page on every try now, and keeps its pictures. Unit tests: `test-two-button-rows` did not link (upstream's; mended).
+- Not seen in a headset. Not looked at in VR yet: Savage draw distance's fade, ray-traced lamp shadows.
+
 ## 2026-12-27 (the runes' menu went back to the bombs by itself)
 
 - **The runes' quick menu, opened with the left hand raised, went back to the first rune half a second later**: with the
@@ -22,6 +35,9 @@ engineering: [re-notes.md](re-notes.md); the state of every feature: [FEATURES.m
 - **Alpha 2026.12.27.1 went out without its Windows zip**: an `#include` left inside `#ifdef __linux__` (Xarishark had seen it,
   pull request 4) and a variable called `far`, a macro of `windows.h`. 2026.12.27.2 is the same with the two mended. New case
   `windows-syntax`: every source read by a compiler for Windows, from Linux, in 3 seconds.
+- **Windows: a `SW Update.exe` left in the folder by a Savage Wind the VR zip was unpacked over is never started** (no check,
+  no update, no recovery): it would have put Savage Wind back. Found by sandymac's pull request 3; our own change. Checked in
+  the objects a cross compiler makes (the VR build's no longer name it), not run on Windows.
 
 ## 2026-12-26 (elemental blades and magic rods do their magic when swung; the scope and the Camera rune open where you look and are aimed; render scale over 100% in Multiview; captures 15 times faster)
 

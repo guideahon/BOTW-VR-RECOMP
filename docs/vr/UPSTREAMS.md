@@ -344,6 +344,8 @@ sides; the points worth knowing:
   length chose which round was measured (the Torch read -1, put away). test_vr_swing_hits.py now measures a round that
   leaves the weapon in the hand; it passes on the merged build and on `main` before it.
 
+**Merged 2026-12-27** to **bcb17bc** (0.7.3), branch `merge-sw-073`: see [DEVLOG.md](DEVLOG.md).
+
 **Merged 2026-12-25** to **b418bd1** (FSR 4, quick menus with the mouse, thin lines in TAA), same branch. One conflict, the
 generated launch options table. Its light TAA's image of the last 8 lumas: one per eye (74 the right eye's, `POST_IMAGES`
 75). Unit tests 77 of 77; the whole suite 69 of 69 (2026-12-26).

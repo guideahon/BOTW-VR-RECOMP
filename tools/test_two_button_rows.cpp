@@ -34,6 +34,7 @@ int fps_choices(const int **list) { static const int l[] = FPS_CHOICES; *list = 
 const char *const g_gpreset_names[GPRESET_COUNT] = {"Potato", "Original", "High", "Savage"};
 const char *problem_report_make(void) { abort(); }
 void menu_request_window_apply(void) { abort(); }
+void light_colour_reset(int) { abort(); }
 void winsize_name(WinSize, const char *, char *, int) { abort(); }
 // PE resolves unused UI references before discarding their sections. These unrelated
 // services must never be called by this routing test, on either test platform.

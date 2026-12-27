@@ -1416,7 +1416,8 @@ bool vr_scope_up(void) {
 // game's own camera input, as the mouse turns it (hle/input.c input_cam_frame, the game's thread, once a frame); the
 // turn is taken from the view, so that putting the scope away leaves the player looking where he did. The scope has a
 // speed of its own: part of the way each frame, until it is there - half a second at least: the game raises it 7 degrees
-// in its first third - or for a second; the right stick takes over.
+// in its first third - or for a second, of 60 frames or more (a stall as it opened, 2.3 s, once left it five frames and
+// 4.5 degrees short, 2026-12-27); the right stick takes over.
 // SAVAGEWIND_VR_SCOPE_LOOK=0: as before. True: turn by *right, *up (degrees) now
 bool vr_scope_look(float *right, float *up) {
     extern bool control_camera_angles(double *yaw, double *pitch), vr_turn_stick_recent(void);
@@ -1449,7 +1450,7 @@ bool vr_scope_look(float *right, float *up) {
     if (!s.going) return false;
     float ey = remainderf(s.want_yaw - (float)yaw, 360), ep = s.want_pitch - (float)pitch;
     bool there = fabsf(ey) < 0.7f && fabsf(ep) < 0.7f;
-    if ((there && now - s.ns > 500000000ull) || now - s.ns > 1000000000ull || (s.frames && vr_turn_stick_recent())) {
+    if ((there && now - s.ns > 500000000ull) || (now - s.ns > 1000000000ull && s.frames >= 60) || (s.frames && vr_turn_stick_recent())) {
         s.going = false;
         float by = remainderf((float)game_yaw - s.from, 360);
         pthread_mutex_lock(&lock);

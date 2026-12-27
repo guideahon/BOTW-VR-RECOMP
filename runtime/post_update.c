@@ -89,7 +89,16 @@ static bool journal_cut_off(const wchar_t *journal) {
     return true;
 }
 
+// (BOTW VR's zip has no SW Update: one found here is left of a Savage Wind the zip was unpacked over, and would put
+// Savage Wind back over it. It is never started, and its files say nothing about this program)
+#ifdef SW_VR
+#define FOREIGN_SW_UPDATE true
+#else
+#define FOREIGN_SW_UPDATE false
+#endif
+
 bool post_update_recover_if_cut(void) {
+    if (FOREIGN_SW_UPDATE) return false;
     wchar_t self[1200], dir[1200], journal[1300], tool[1300], line[1400];
     DWORD n = GetModuleFileNameW(NULL, self, 1200);
     if (!n || n >= 1200) return false;
@@ -125,6 +134,7 @@ bool post_update_recover_if_cut(void) { return false; }  // (the AppImage is rep
 bool post_update_shipped(void) {
 #ifdef _WIN32
     char p[1100];
+    if (FOREIGN_SW_UPDATE) return false;
     return rt_resource("sw-manifest.txt", NULL, p, sizeof p);
 #else
     return appimage_path() != NULL;
@@ -300,7 +310,7 @@ bool post_update_failed_before(const char *version) {
 bool post_update_can_rollback(void) {
 #ifdef _WIN32
     char p[1100], q[1200];
-    if (!update_dir(p, sizeof p)) return false;
+    if (FOREIGN_SW_UPDATE || !update_dir(p, sizeof p)) return false;
     snprintf(q, sizeof q, "%s/journal.txt", p);
     return file_there(q);
 #else
@@ -316,6 +326,7 @@ static char g_version[64], g_message[512];
 #ifdef _WIN32
 static bool start_tool(const char *args, HANDLE *out_process, DWORD flags) {
     char exe[1100];
+    if (FOREIGN_SW_UPDATE) return false;
     if (!rt_resource("SW Update.exe", NULL, exe, sizeof exe)) return false;
     wchar_t wexe[1200], line[1800], wargs[500];
     if (!MultiByteToWideChar(CP_UTF8, 0, exe, -1, wexe, 1200) || !MultiByteToWideChar(CP_UTF8, 0, args, -1, wargs, 500)) return false;
