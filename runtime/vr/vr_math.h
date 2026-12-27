@@ -221,4 +221,3 @@ static inline void vr_steady_step(vr_steady *s, vr_quat head, float dt, float la
     }
     off[0] = x, off[1] = y;
 }
-

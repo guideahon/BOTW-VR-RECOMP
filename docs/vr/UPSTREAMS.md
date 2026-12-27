@@ -378,9 +378,10 @@ native build):
   (2026-12-26: the raised hand's guard parries too, which it never did; the shove's own thresholds as they were).
 - ~~Scope and Camera rune open where you look~~ (2026-12-26, P12), ~~and the inventory and map open from them~~ (the game
   already did; the Camera's X is its album, a page from the map; case `camera-rune`, P17).
-- Horse: the camera turns again while sitting in first person; climbing: ~~Link's body lower and further back~~ (not needed: the eye is at
+- ~~Horse: the camera turns again while sitting in first person~~ (it does here, standing and walking, case `ride-swim`); climbing: ~~Link's body lower and further back~~ (not needed: the eye is at
   his own, and ahead, up and along the wall nothing of him is in view, `test_vr_climb.py --shots`, 2026-12-27).
-- Shop menus no longer freeze the world; movies and subtitles no longer cut off; ~~a smoothing option for recording~~
+- ~~Shop menus no longer freeze the world~~ (ours are on the virtual screen, case `shop`); ~~movies and subtitles no longer
+  cut off~~ (whole here: a memory matches its file edge to edge, 2026-12-27, case `memory`); ~~a smoothing option for recording~~
   (O27, 2026-12-27).
 Not for VR: the multiplayer mod and MK8DX VR announced in the same notes.
 

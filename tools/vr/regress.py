@@ -41,6 +41,8 @@ CASES = [
     ('rune-gone-stasis', False, 'the object Stasis has gone out of the world while the hand is on it: the game plays on (Savage Wind '
      '#1829, BetterVR 1.0.3\'s crash; no bug here yet)', [PY, 'tools/vr/test_vr_magnesis_spin.py', '--gone', 'stasis', '--exe', '{exe}',
                                                           '--save', '{save}', '--out', '{out}']),
+    ('memory', False, 'a memory watched again: the movie whole on the virtual screen, with its subtitles (BetterVR 1.0.3 '
+     'mended them cut off; no bug here)', [PY, 'tools/vr/test_vr_memory.py', '--exe', '{exe}', '--save', '{save}', '--out', '{out}']),
     ('unit-pair', True, 'which eye each game frame draws, in every order (Stereo\'s pair)',
      ['make', '-s', 'VR=1', 'DEPS={deps}', 'B={B}', '{B}/test_vr_pair', '&&', '{B}/test_vr_pair']),
     ('version', True, 'the start screen showed Savage Wind\'s version, not BOTW VR\'s (2026-11-26)',
