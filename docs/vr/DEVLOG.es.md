@@ -9,6 +9,14 @@ probar con el visor puesto, en [CHECKLIST.es.md](CHECKLIST.es.md); el estado de 
 
 ## 2026-12-27 (Savage Wind 0.7.3)
 
+- **Un teletransporte lejano pedido mientras Link trepa dejaba el juego a 25 fps** (los marcadores y la medición usan el mismo). La
+  pared lo traía de vuelta en cada actualización y el teletransporte lo mandaba otra vez, un movimiento de kilómetros para la
+  física del juego: 36 ms por cuadro, hasta dos minutos. Ahora insiste hasta 2 s y llega (2 de 2, 4 km en 2,1 s; el recorrido que
+  lo mostró: 40 ms por cuadro antes, 3 después); si algo lo retiene igual, se rinde y lo dice (ese final no se dio en ninguna
+  corrida). Caso `tp-climb`.
+- **Tirones, separando las trabas del programa de monitores**: 33 s caminando y diez menús abiertos o cerrados, ninguno propio del
+  juego de más de 25 ms (una corrida). Justo después de un teletransporte lejano todavía hay, hasta 343 ms junto al castillo: sin
+  investigar (2026-12-27).
 - **Tirones en la PC de pruebas: la causa está fuera del juego.** Un programa de monitores corría `xrandr --query` cada 3 s, que
   revisa los monitores y traba el driver de NVIDIA en las dos placas 150 ms, dos veces: un programa mínimo de Vulkan, sin el juego,
   espera lo mismo. `xrandr --current` da la misma respuesta en 3-8 ms. Los tirones medidos acá antes, también los de los menús, los

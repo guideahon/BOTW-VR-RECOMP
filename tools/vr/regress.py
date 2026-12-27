@@ -276,6 +276,8 @@ CASES = [
      [PY, 'tools/vr/test_vr_frustum.py', '--save', '{save}', '--out', '{out}']),
     ('head-turn', False, 'the body follows the head\'s turn (a test the suite did not have until 2026-12-26)',
      [PY, 'tools/vr/test_vr_head_turn.py', '--save', '{save}', '--out', '{out}']),
+    ('tp-climb', True, 'a far teleport asked for while Link climbs held the game at 25 fps for up to two minutes (2026-12-27)',
+     [PY, 'tools/vr/test_vr_tp_climb.py', '--exe', '{exe}', '--save', '{save}', '--out', '{out}']),
     ('ladder', False, 'climbing a ladder (a test the suite did not have until 2026-12-26)',
      [PY, 'tools/vr/test_vr_ladder.py', '--save', '{save}', '--out', '{out}']),
     ('markers', False, 'the markers in the eyes (a test the suite did not have until 2026-12-26)',
