@@ -27,6 +27,10 @@ MV = ['SAVAGEWIND_VR_RENDER=multiview', 'SAVAGEWIND_VR_EXPERIMENTAL=1']
 CASES = [
     ('unit-gestures', True, 'right A dropped Link off a tree instead of taking an apple (Quest layout, 2026-11-26); the '
      'controls\' mapping', ['make', '-s', 'VR=1', 'DEPS={deps}', 'B={B}', '{B}/test_vr_gestures', '&&', '{B}/test_vr_gestures']),
+    ('windows-syntax', True, 'the sources did not compile for Windows and a release went out without its zip (2026-12-27)',
+     [PY, 'tools/vr/check_windows.py', '{deps}']),
+    ('scope-stall', False, 'the scope stopped short of where the player looks when the game stalled as it opened (2026-12-27)',
+     [PY, 'tools/vr/test_vr_scope_stall.py', '--exe', '{exe}', '--save', '{save}', '--out', '{out}']),
     ('unit-pair', True, 'which eye each game frame draws, in every order (Stereo\'s pair)',
      ['make', '-s', 'VR=1', 'DEPS={deps}', 'B={B}', '{B}/test_vr_pair', '&&', '{B}/test_vr_pair']),
     ('version', True, 'the start screen showed Savage Wind\'s version, not BOTW VR\'s (2026-11-26)',

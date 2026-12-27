@@ -21,6 +21,9 @@ probar con el visor puesto, en [CHECKLIST.es.md](CHECKLIST.es.md); el estado de 
 - Las otras de las seis fallas de esa corrida: `mirror-off` pedía, además de no espejar, una imagen igual de parecida (otra
   nube); `swing-element` pedía más pasto quemado del que un corte deja siempre; `scope-look` encontró una real: **la mira no
   llega a donde mira el jugador si el juego se traba al abrirla** (2,3 s, 4,5 grados). Arreglada para la próxima versión.
+- **Alpha 2026.12.27.1 salió sin su zip de Windows**: un `#include` dentro de `#ifdef __linux__` (Xarishark lo había visto, pull
+  request 4) y una variable llamada `far`, una macro de `windows.h`. 2026.12.27.2 es igual con las dos cosas arregladas. Caso
+  nuevo `windows-syntax`: todos los fuentes leídos por un compilador para Windows, desde Linux, en 3 segundos.
 - **Windows: un `SW Update.exe` que quedó en la carpeta de un Savage Wind sobre el que se descomprimió el zip de VR no se
   arranca nunca** (ni búsqueda, ni actualización, ni recuperación): habría vuelto a poner Savage Wind. Lo encontró el pull
   request 3 de sandymac; el cambio es propio. Revisado en los objetos de un compilador cruzado (los de VR ya no lo nombran),
