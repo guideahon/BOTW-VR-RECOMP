@@ -40,6 +40,11 @@ quiere cubrir.
 6. Guardá los resultados bajo una carpeta ignorada como `build/vr/<caso>`. Las capturas leen imágenes desde la GPU y
    pueden frenar el juego: desactivá capturas periódicas durante mediciones de tiempo y pedí solo los cuadros útiles
    para revisar lo visual.
+7. En una PC con dos placas, las pruebas pueden correr en la que no tiene el monitor:
+   `Xvfb :77 -screen 0 1600x1600x24 +extension GLX &` y después `DISPLAY=:77 FAKE_XR_GPU=<n>` (el número de las líneas
+   `[vk] gpu` del registro). Sin la pantalla virtual el juego descarta esa placa, porque no puede dibujar en la ventana del
+   monitor. El caso `window` necesita la pantalla del monitor: cuenta los cuadros presentados, y la virtual toma más o
+   menos uno de cada nueve (2026-12-27).
 
 Cada aserción debería imprimir el valor medido y su límite para que el fallo señale la primera diferencia útil. Mantené
 separada la evidencia automática de la evidencia en visor: marcá **Validado IA** solo cuando pase el caso automático y

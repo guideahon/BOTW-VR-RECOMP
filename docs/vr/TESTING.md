@@ -38,6 +38,10 @@ so each case must state its setup and assert only the behavior it is meant to co
 6. Store run output under an ignored directory such as `build/vr/<case>`. Captures read images back from the GPU and can
    stall the game, so disable periodic captures during timing measurements and request only the frames needed for
    visual review.
+7. On a PC with two cards, the tests can run on the one without the monitor: `Xvfb :77 -screen 0 1600x1600x24 +extension GLX &`,
+   then `DISPLAY=:77 FAKE_XR_GPU=<n>` (the number in the log's `[vk] gpu` lines). Without the virtual display the game
+   turns that card down, as it cannot draw to the monitor's window. The case `window` needs the monitor's own display: it
+   counts presents, and the virtual one takes about a ninth of them (2026-12-27).
 
 Each assertion should print the measured value and the limit, so a failure points to the first useful difference. Keep
 automated evidence separate from headset evidence: mark **AI validated** only when the automated case passes, and mark

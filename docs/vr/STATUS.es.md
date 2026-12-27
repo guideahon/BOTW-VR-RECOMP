@@ -9,7 +9,7 @@ día: [DEVLOG.es.md](DEVLOG.es.md). Los upstreams y lo pendiente de ellos: [UPST
 
 **Números:** 213 features; 197 implementadas, 188 validadas por los tests automáticos (fake_xr, el simulador de
 manos), 4 validadas en el visor, 1 fallando en el visor (O18, Multiview). La suite de regresión
-(`tools/vr/regress.py`, [TESTING.es.md](TESTING.es.md)) tiene 116 casos (27 para 2026.12.10.2). La suite entera corrió por última vez el 2026-12-27 sobre el código de 2026.12.27.3: 110 de 114. Los otros cuatro eran de las pruebas (un tirón justo al preguntar la mira, muy pocos cuadros del video, la sombra de una nube), corregidos, y pasaron dos veces cada uno sobre el mismo código.
+(`tools/vr/regress.py`, [TESTING.es.md](TESTING.es.md)) tiene 116 casos (27 para 2026.12.10.2). La suite entera corrió por última vez el 2026-12-27 sobre el código de 2026.12.27.4: 112 de 116. De los otros cuatro, `swmm` (preguntaba mientras cargaba) y `runes` (antes pasaba sin que hubiera bomba) eran de las pruebas, corregidos; `window` falló solo en la pantalla virtual y pasó dos veces en la del monitor; `head-shadow` no tuvo sol, y después falló una vez más porque faltaba la cabeza en una imagen, **sin explicar**: 7 de 7 desde entonces, y 120 imágenes ocultándola y mostrándola sin ninguna mal.
 
 ## Dónde está el código
 

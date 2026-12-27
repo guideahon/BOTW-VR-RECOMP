@@ -97,7 +97,7 @@ def main():
         for tag, mode in order:
             game.cmd('vr', 'head', mode, ok=False)
             time.sleep(1.5)
-            for k in range(4):
+            for k in range(12):   # (a cloud over the place: four tries were its whole length, 2026-12-27)
                 name = '%s%d' % (tag, k)
                 if not sh.shot(name, HEAD):
                     continue
@@ -113,6 +113,7 @@ def main():
                     tops[tag] = more[len(more) // 2]
                     break
                 print('     %s: no sun yet, again' % tag, flush=True)
+                time.sleep(2)
                 game.cmd('time', 'set', '12', ok=False)
                 game.cmd('weather', 'clear', ok=False)
                 time.sleep(8)
@@ -122,10 +123,6 @@ def main():
     finally:
         perf_routes.stop_game(game, proc, log)
     log_text = open(os.path.join(out, 'game.log'), errors='replace').read()
-    if not a.keep:
-        for f in os.listdir(sh.cap):
-            if f.endswith(('.ppm', '.pgm')):
-                os.unlink(os.path.join(sh.cap, f))
     ok = True
 
     def check(c, what):
@@ -147,6 +144,10 @@ def main():
             check(hair[tag] < 0.3, '%s: the head not drawn under the eye (%.2f%% hair)' % (tag, hair[tag]))
             check(0 <= tops[tag] < tops['shown'] + 40, '%s: the shadow keeps the head (its top %d, shown %d)'
                   % (tag, tops[tag], tops['shown']))
+    if ok and not a.keep:   # (a failure keeps its pictures: one run's head missing from `shown` could not be looked at, 2026-12-27)
+        for f in os.listdir(sh.cap):
+            if f.endswith(('.ppm', '.pgm')):
+                os.unlink(os.path.join(sh.cap, f))
     print('PASS' if ok else 'FAIL')
     sys.exit(0 if ok else 1)
 
