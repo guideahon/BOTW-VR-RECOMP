@@ -1459,7 +1459,9 @@ bool vr_scope_up(void) {
 // turn is taken from the view, so that putting the scope away leaves the player looking where he did. The scope has a
 // speed of its own: part of the way each frame, until it is there - half a second at least: the game raises it 7 degrees
 // in its first third - or for a second, of 60 frames or more (a stall as it opened, 2.3 s, once left it five frames and
-// 4.5 degrees short, 2026-12-27); the right stick takes over.
+// 4.5 degrees short, 2026-12-27); the right stick takes over. Time here is the game's own frames', a stall's cut to
+// 50 ms: a stall as it turned made it look put away for a frame, and the view was taken again from the scope half way
+// (4.4 degrees off, and the turn so far never taken from the view, 2026-12-27) - so it is down after 15 frames of it
 // SAVAGEWIND_VR_SCOPE_LOOK=0: as before. True: turn by *right, *up (degrees) now
 bool vr_scope_look(float *right, float *up) {
     extern bool control_camera_angles(double *yaw, double *pitch), vr_turn_stick_recent(void);
@@ -1467,10 +1469,21 @@ bool vr_scope_look(float *right, float *up) {
     static int on = -1;
     if (on < 0) on = !(getenv("SAVAGEWIND_VR_SCOPE_LOOK") && *getenv("SAVAGEWIND_VR_SCOPE_LOOK") == '0');
     if (!on || !vr_paces()) return false;
-    static struct { bool up, going; float want_yaw, want_pitch, from; uint64_t seen, ns; int frames; } s;
+    static struct { bool up, going; float want_yaw, want_pitch, from; double unseen, t; uint64_t last; int frames, down; } s = {.unseen = 1e9};
     uint64_t now = plat_now_ns();
-    double yaw, pitch, game_yaw, game_pitch;
+    double yaw, pitch, game_yaw, game_pitch, dt = s.last ? (now - s.last) * 1e-9 : 0;
+    s.last = now;
+    if (dt > 0.05) dt = 0.05;
+    s.unseen += dt, s.t += dt;   // (since the last view of play, since the scope came up)
     if (!vr_scope_up()) {   // (the view of play, kept: the scope's first frames have none)
+        if (s.going && control_camera_angles(&game_yaw, &game_pitch)) {   // (the turn so far, taken from the view)
+            float by = remainderf((float)game_yaw - s.from, 360);
+            pthread_mutex_lock(&lock);
+            c.turn = remainderf(c.turn - by / 57.29578f, 2 * VR_PI);
+            pthread_mutex_unlock(&lock);
+            s.from = (float)game_yaw;
+        }
+        if (s.up && ++s.down < 15) return false;
         s.up = s.going = false;
         if (!vr_world_view()) return false;
         pthread_mutex_lock(&lock);
@@ -1479,20 +1492,21 @@ bool vr_scope_look(float *right, float *up) {
         pthread_mutex_unlock(&lock);
         float flat = sqrtf(dx * dx + dz * dz);
         if (!ok || flat < 1e-3f) return false;
-        s.want_yaw = atan2f(dx, dz) * 57.29578f, s.want_pitch = atan2f(dy, flat) * 57.29578f, s.seen = now;
+        s.want_yaw = atan2f(dx, dz) * 57.29578f, s.want_pitch = atan2f(dy, flat) * 57.29578f, s.unseen = 0;
         return false;
     }
     if (!aim_camera_angles(&yaw, &pitch) || !control_camera_angles(&game_yaw, &game_pitch)) return false;
+    s.down = 0;
     if (!s.up) {
         s.up = true;
-        if (!s.seen || now - s.seen > 1000000000ull) return false;   // (third person, a menu before it)
+        if (s.unseen > 1) return false;   // (third person, a menu before it)
         s.want_pitch = s.want_pitch > 60 ? 60 : s.want_pitch < -60 ? -60 : s.want_pitch;   // (well inside the scope's own limits)
-        s.from = (float)game_yaw, s.ns = now, s.frames = 0, s.going = true;
+        s.from = (float)game_yaw, s.t = 0, s.frames = 0, s.going = true;
     }
     if (!s.going) return false;
     float ey = remainderf(s.want_yaw - (float)yaw, 360), ep = s.want_pitch - (float)pitch;
     bool there = fabsf(ey) < 0.7f && fabsf(ep) < 0.7f;
-    if ((there && now - s.ns > 500000000ull) || (now - s.ns > 1000000000ull && s.frames >= 60) || (s.frames && vr_turn_stick_recent())) {
+    if ((there && s.t > 0.5) || (s.t > 1 && s.frames >= 60) || (s.frames && vr_turn_stick_recent())) {
         s.going = false;
         float by = remainderf((float)game_yaw - s.from, 360);
         pthread_mutex_lock(&lock);

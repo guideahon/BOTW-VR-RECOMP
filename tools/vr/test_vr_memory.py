@@ -21,7 +21,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import handsim  # noqa: E402
 import test_vr_game as T  # noqa: E402
 
-W, H, FPS = 160, 90, 5
+W, H, FPS = 160, 90, 30   # (the film's own rate: at 5 a second a moving shot was 0.93 alike with its nearest frame)
 
 
 def small(im):
@@ -30,6 +30,8 @@ def small(im):
 
 def like(a, b):
     a, b = a[:H * 3 // 4], b[:H * 3 // 4]   # (above the subtitles, which the file has not)
+    if a.std() < 1 or b.std() < 1:   # (a black frame)
+        return 0.0
     return float(np.corrcoef(a.ravel(), b.ravel())[0, 1])
 
 
@@ -79,7 +81,7 @@ def main():
     if not m or not pics:
         print('FAIL')
         return 1
-    raw = subprocess.run(['ffmpeg', '-v', 'error', '-t', '60', '-i', m[-1], '-vf', 'fps=%d,scale=%d:%d:flags=area' % (FPS, W, H),
+    raw = subprocess.run(['ffmpeg', '-v', 'error', '-t', '30', '-i', m[-1], '-vf', 'fps=%d,scale=%d:%d:flags=area' % (FPS, W, H),
                           '-pix_fmt', 'gray', '-f', 'rawvideo', '-'], stdout=subprocess.PIPE, check=True).stdout
     film = np.frombuffer(raw, np.uint8).reshape(-1, H, W).astype(float)
     last, titled = -1, 0

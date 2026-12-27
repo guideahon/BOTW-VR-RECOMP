@@ -7,6 +7,9 @@ engineering: [re-notes.md](re-notes.md); the state of every feature: [FEATURES.m
 
 ## 2026-12-27 (Savage Wind 0.7.3)
 
+- **The scope after a stall, once more**: a stall while it was turning made it look put away for a frame; the view was taken again
+  from the scope half way (4.4 degrees off) and the turn so far never left the view. Time is counted in the game's frames and it is
+  down only after 15 of them. Case `scope-stall`: ten stops, and the view after putting it away (2026-12-27).
 - **Merged Savage Wind 0.7.3** (`test` to bcb17bc). Its ambient occlusion at half size and its light shafts run for each eye
   with that eye's own camera. Windows: a VR build never starts Savage Wind's left-over `SW Update.exe`.
 - **The scope with the game stalled as it opens**: stopped 1.3 s at eight moments of its opening, it ends 0.0-0.4 degrees
@@ -23,7 +26,8 @@ engineering: [re-notes.md](re-notes.md); the state of every feature: [FEATURES.m
   shows that the far fog does not go by the head's turn (BetterVR 1.0.3 mended one that did). Other headsets: nothing changes.
 - **Steady spectator view** (O27, Options > VR, off by default; BetterVR 1.0.3 has one): the monitor's picture follows the head
   with a lag of 0.3 s, a part 18% closer in moved against the head's shaking. A tremor of a degree is under 0.2; a tilt stays.
-- Not seen in a headset. Not looked at in VR yet: Savage draw distance's fade, ray-traced lamp shadows.
+- Not seen in a headset. 0.7.3's lamp shadows are ray tracing, off in VR; Savage draw distance's fade in only shows with Options >
+  VR > Performance off (it puts the shortest distance in the headset), and was read, not tried, in VR.
 
 ## 2026-12-27 (the runes' menu went back to the bombs by itself)
 
