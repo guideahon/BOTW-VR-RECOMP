@@ -207,7 +207,27 @@ static uint64_t spin_for_work(uint64_t t) {  // the published end once it moves 
 
 // run every packet published up to h, in order; the new recorded end (a packet's args are its own bytes)
 #define TAIL_EVERY (64u << 10)  // (opt rec_tail) bytes recorded before R stores `tail` within a run of packets
+// SAVAGEWIND_VK_REC_SLOW=<ms>: each packet that held the recorder this long is logged with its function, as its distance
+// from run_packets' own address (addr2line on the runtime names it): what the driver was asked for in a hitch
+static int slow_ms = -1;
+static uint64_t run_packets(uint64_t t, uint64_t h);
+static uint64_t run_packets_timed(uint64_t t, uint64_t h) {
+    while (t != h) {
+        const PktHdr *p = (const PktHdr *)(ring + (t & (ring_cap - 1)));
+        uint64_t t0 = NOW(), fn = (uint64_t)(uintptr_t)p->fn;
+        if (p->fn) p->fn(p + 1);
+        double ms = (double)(NOW() - t0) / 1e6;
+        if (ms >= slow_ms) LOG("[vk] recorder: a packet took %.1f ms (its function: run_packets%+lld)\n", ms,
+                               (long long)(fn - (uint64_t)(uintptr_t)run_packets));
+        t += p->size;
+        atomic_store_explicit(&tail_end.v, t, memory_order_release);
+        if (!(t & (TAIL_EVERY - 1))) notify_done();
+    }
+    return t;
+}
 static uint64_t run_packets(uint64_t t, uint64_t h) {
+    if (slow_ms < 0) { const char *e = getenv("SAVAGEWIND_VK_REC_SLOW"); slow_ms = e ? atoi(e) : 0; }
+    if (slow_ms > 0) return run_packets_timed(t, h);
     if (!OPT_ON(REC_TAIL)) {
         while (t != h) {
             const PktHdr *p = (const PktHdr *)(ring + (t & (ring_cap - 1)));

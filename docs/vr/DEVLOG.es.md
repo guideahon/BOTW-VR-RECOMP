@@ -9,6 +9,11 @@ probar con el visor puesto, en [CHECKLIST.es.md](CHECKLIST.es.md); el estado de 
 
 ## 2026-12-27 (Savage Wind 0.7.3)
 
+- **Tirones en la PC de pruebas: la causa está fuera del juego.** Un programa de monitores corría `xrandr --query` cada 3 s, que
+  revisa los monitores y traba el driver de NVIDIA en las dos placas 150 ms, dos veces: un programa mínimo de Vulkan, sin el juego,
+  espera lo mismo. `xrandr --current` da la misma respuesta en 3-8 ms. Los tirones medidos acá antes, también los de los menús, los
+  incluyen; lo que queda sin eso está sin medir. Nuevo: `SAVAGEWIND_VK_REC_SLOW=<ms>` registra cada pedido al driver que tarde más
+  que eso (2026-12-27).
 - **La guía de los lugares del cuerpo muestra qué hay ahí** (la guía de objetos en mano de BetterVR 1.0.3, hecha por nosotros): los
   discos de los hombros están detrás de la cabeza, nunca a la vista; ahora, con una mano en un hombro o en la cadera izquierda, el dibujo
   del juego del arma, el arco o la piedra sheikah aparece delante, a 26 grados de ese lado, atenuado si Link ya lo tiene en la mano. Es la
