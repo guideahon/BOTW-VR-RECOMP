@@ -337,7 +337,7 @@ pueden no pasar en la build nativa):
   alrededor.
 - Guardar el arco al hombro devuelve espada y escudo; el parry un poco más permisivo en primera persona.
 - La mira y la runa Cámara abren donde mirás, y desde ellas abren el inventario y el mapa.
-- Caballo: la cámara vuelve a girar sentado en primera persona; escalada: ~~el cuerpo de Link más abajo y atrás~~ (no hace falta: al frente, arriba y a lo largo de la pared no se ve, 2026-12-27).
+- ~~Caballo: la cámara vuelve a girar sentado en primera persona~~ (acá gira, parado y andando, caso `ride-swim`); escalada: ~~el cuerpo de Link más abajo y atrás~~ (no hace falta: al frente, arriba y a lo largo de la pared no se ve, 2026-12-27).
 - ~~Los menús de tienda ya no congelan el mundo~~ (los nuestros van en la pantalla virtual, caso `shop`); ~~videos y subtítulos
   ya no se cortan~~ (acá se ven enteros: un recuerdo coincide con su archivo de borde a borde, 2026-12-27, caso `memory`); ~~opción de suavizado para grabar~~
   (O27, 2026-12-27).
