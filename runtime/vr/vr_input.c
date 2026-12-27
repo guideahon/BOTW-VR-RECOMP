@@ -477,7 +477,11 @@ static void motion(double now) {
             }
         }
         XrSpaceLocation left = {XR_TYPE_SPACE_LOCATION};
-        if (in.shield_gesture && head_ok && XR_SUCCEEDED(xrLocateSpace(in.hand[in.left_handed ? 1 : 0], local, t, &left)) &&
+        // (no guard in a quick menu: Link is not drawn there, so what he holds is not known half a second on, and any raised
+        // left hand passed for one. ZL takes the choice to the row's first: the runes went to the bombs, 2026-12-27)
+        extern bool framepace_quick_ui(void);
+        bool quick = framepace_quick_ui() || vr_g_quick_menu(&in.gest);
+        if (in.shield_gesture && !quick && head_ok && XR_SUCCEEDED(xrLocateSpace(in.hand[in.left_handed ? 1 : 0], local, t, &left)) &&
             (left.locationFlags & XR_SPACE_LOCATION_POSITION_TRACKED_BIT))
             in.shield = vr_shield_raised(in.shield, pose_of(head.pose), pose_of(left.pose).p) &&
                         vr_shield_allowed(vr_skel_held(0), vr_skel_held(1));   // (Link's hands: his shield is in his left)

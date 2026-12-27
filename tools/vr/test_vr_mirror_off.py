@@ -68,6 +68,7 @@ def main():
     ok = True
     got = {}
     try:
+        game.cmd('weather', 'clear', ok=False)
         sh.send(HEAD)
         time.sleep(4)
         got['off'] = sh.shot('off', HEAD) and eyes(sh.cap, 'off')
@@ -89,7 +90,8 @@ def main():
             base, now = got['off'][k], got['on'][k]
             same, flipped = corr(base, now), corr(base, now[:, ::-1])
             print('     %s eye: like before %.3f, like before flipped %.3f' % (name, same, flipped))
-            check(same > 0.8 and same > flipped + 0.2, '%s eye not mirrored' % name)
+            # (a cloud's shadow between the two once took it to 0.76 against -0.18, 2026-12-27)
+            check(same > 0.5 and same > flipped + 0.5, '%s eye not mirrored' % name)
     for f in os.listdir(sh.cap):   # (the pictures are large: only the numbers are kept)
         if f.endswith('.ppm'):
             os.unlink(os.path.join(sh.cap, f))

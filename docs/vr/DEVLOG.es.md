@@ -7,17 +7,38 @@ en [../VR.md](../VR.md) (variables, tests) y la ingeniería inversa en [re-notes
 probar con el visor puesto, en [CHECKLIST.es.md](CHECKLIST.es.md); el estado de cada feature, en
 [FEATURES.es.md](FEATURES.es.md).
 
+## 2026-12-27 (el menú de runas volvía solo a las bombas)
+
+- **El menú de runas, abierto con la mano izquierda en alto, volvía a la primera runa medio segundo después**: con el menú
+  abierto Link no se dibuja, así que no se sabe qué tiene en las manos, y la guardia de la mano levantada lo tomaba por un sí,
+  también sin escudo. Su ZL lleva la elección al principio de la fila. En un menú rápido ya no hay guardia con la mano; el
+  gatillo izquierdo sigue igual. Caso nuevo `rune-stays` (el código viejo no lo pasa).
+- La suite entera sobre la primera compilación de alpha 2026.12.27.1, 106 casos: pasaron 105; `camera-rune` falló por lo de
+  arriba (en 2 de 4 corridas). Además empujaba el stick tanto que la fila seguía de a dos o tres runas: ahora de a una.
+- **Dos pruebas que fallaban por el clima o por la respiración de Link**, en la segunda corrida entera: `taa-stereo` y
+  `taa-multiview` comparaban una corrida bajo una nube con otra al sol (ahora las dos esperan el sol); `head-shadow-multiview`
+  medía una sola imagen de una sombra que se mueve 20 filas con la respiración de Link (ahora la del medio de tres).
+- Las otras de las seis fallas de esa corrida: `mirror-off` pedía, además de no espejar, una imagen igual de parecida (otra
+  nube); `swing-element` pedía más pasto quemado del que un corte deja siempre; `scope-look` encontró una real: **la mira no
+  llega a donde mira el jugador si el juego se traba al abrirla** (2,3 s, 4,5 grados). Arreglada para la próxima versión.
+
 ## 2026-12-26 (las espadas elementales y las varas mágicas hacen su magia con el gesto; la mira y la runa Cámara se abren hacia donde mirás y se apuntan; escala de render sobre 100% en Multiview; capturas 15 veces más rápidas)
 
+- **Un brazo colgaba al costado de Link durante un cuadro, suelto de su control, más o menos uno de cada cien cuadros**: el
+  juego calcula sus modelos en varios hilos, y las mangas y guantes calculados mientras se resolvía el brazo lo encontraban sin
+  resolver o a medio escribir. Link, lo que viste y lo que tiene en las manos se calculan ahora de a uno
+  (`SAVAGEWIND_VR_SKEL_LOCK=0`: como antes). En 1218 cuadros seguidos con la cabeza y las manos quietas: 11 así antes, ninguno
+  ahora. Caso nuevo `arm-steady`. Lo encontró `mv-vectors`, cuyos vectores demasiado largos eran de ese brazo; esa prueba además
+  contaba, con la cabeza girando, lo que dibuja un solo ojo, y ya no. Sin ver en un visor.
+- **La pantalla de título decía "Savage Wind alpha"**: dice "BOTW VR alpha" y la fecha de la versión (pull request 5, de sandymac,
+  probado en un Steam Frame; acá, en la imagen que va al visor, con fake_xr).
 - **Link visto de atrás en los ojos durante un cuadro, cada tanto, al abrir el mapa**: el mapa aparecía en la mitad del cuadro,
   una de sus cámaras era la del juego, y el hilo que presenta todavía tenía "en el mundo" como respuesta. Ese cuadro no se
   muestra; el visor conserva el anterior (`SAVAGEWIND_VR_WORLD_HOLD=0`: como antes). Es raro: se vio en una de tres corridas
   de `map-close-stereo`, y con el arreglo se atajó uno en 99 aperturas (sin él no apareció ninguno en otras 99).
 - La suite entera, 105 casos: pasaron 101. `map-close-stereo` llevó al cuadro de arriba; `bow-multishot` tensaba a horas fijas,
   que caían en pausas del juego, y ahora apunta a 45 grados, donde la guía entra en la imagen del ojo; `arm-rig` repite el
-  giro de la muñeca si Link se mueve en el medio; `mv-vectors` sigue abierto: cada tanto el vector de un objeto es demasiado
-  largo durante un cuadro, en los dos ojos, en Multiview con Rendimiento apagado. El informe dice ahora en qué parte de la
-  imagen.
+  giro de la muñeca si Link se mueve en el medio; `mv-vectors` era el brazo de arriba.
 - **Una franja de cielo más azul, de borde recto, en el 12% izquierdo del ojo izquierdo, en Estéreo**: el velo de los haces de
   luz se dibuja sobre láminas de aire tan anchas como una vista con el eje en el medio, y la del ojo está descentrada. Ahora
   las láminas siguen el campo del ojo. En Multiview no se vio ninguna. `SAVAGEWIND_VR_SLICE_FIX=0`: como antes. Caso

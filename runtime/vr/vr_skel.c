@@ -26,6 +26,7 @@
 // SAVAGEWIND_VR_LOG_BONES=1: Link's bone names and indices to the log, once; SAVAGEWIND_VR_LOG_ARMS=<n>: every n-th
 // frame, each wrist's distance to its target.
 #include <math.h>
+#include <pthread.h>
 #include <stdio.h>
 #include <stdatomic.h>
 #include <stdbool.h>
@@ -633,20 +634,19 @@ int vr_player_flurry(void) {
 // his shoulders are under the eye whichever way he runs - running sideways his body faced the run and the arms could
 // not reach the controllers (up to 20 cm short) - and what hangs from him (armor, the weapons on his back) with it.
 // SAVAGEWIND_VR_BODY_FOLLOW=0: his body as the game turns it
-static void body_turn(uint64_t world, const skel_info *s, bool arms, const double *lp) {
+static bool body_turn(uint64_t world, const skel_info *s, bool arms, const double *lp) {
     static int on = -1;
     if (on < 0) on = !(getenv("SAVAGEWIND_VR_BODY_FOLLOW") && *getenv("SAVAGEWIND_VR_BODY_FOLLOW") == '0');
-    k.body_ok = false;
     float view;
-    if (!on || !arms || !vr_view_heading(&view)) return;
+    if (!on || !arms || !vr_view_heading(&view)) return false;
     // (not climbing, swimming, gliding, riding or tumbling: his body faces the wall, the water, the horse - BetterVR
     // leaves those to the game too)
     uint32_t mf;
-    if (vr_player_flags(&mf) && (mf & VR_MOVE_SPECIAL)) return;
+    if (vr_player_flags(&mf) && (mf & VR_MOVE_SPECIAL)) return false;
     {   // (SAVAGEWIND_VR_LADDER_TEST=1, vr_input.c: his body left as the game turns it, as on a ladder)
         static int test = -1;
         if (test < 0) test = getenv("SAVAGEWIND_VR_LADDER_TEST") && *getenv("SAVAGEWIND_VR_LADDER_TEST") == '1';
-        if (test) return;
+        if (test) return false;
     }
     const float *r = bone_m(world, 0);
     float body = atan2f(r[8], r[10]);   // (his root's +Z: the way he faces)
@@ -671,6 +671,7 @@ static void body_turn(uint64_t world, const skel_info *s, bool arms, const doubl
     k.body_npre = s->n < 160 ? s->n : 160;
     for (int i = 0; i < k.body_npre; i++) memcpy(k.body_pre[i], bone_m(world, i) + 12, sizeof k.body_pre[i]);
     for (int i = 0; i < s->n; i++) vr_bm_turn(bone_m(world, i), k.body_q, k.body_pivot, k.body_to);
+    return true;
 }
 
 // the same turn on a model that hangs from him (an armor piece, a weapon on his back): its root near one of his bones
@@ -887,10 +888,35 @@ static void head_by_materials_restore(uint64_t unit) {
 static void skel_calc(uint64_t model);
 static int pair_pose(uint64_t model);
 static void trace_model(uint64_t model, int pp);
+
+// The game calculates its models on several threads at once, and what Link's calc finds (the arms' solution, his body's
+// turn, his hands' change) is what his armor's and weapons' use: one at a time. Without the lock an armor calculated
+// while Link's arm was being solved found that arm unsolved, or half written: the arm hung by his side, the hand gone
+// from the controller, for a frame in a hundred (until 2026-12-26: tools/vr/test_vr_arm_steady.py). Other models are
+// none of this file's business and wait for nobody. SAVAGEWIND_VR_SKEL_LOCK=0: no lock, as before
+static pthread_mutex_t skel_lock = PTHREAD_MUTEX_INITIALIZER;
+static bool skel_locked(void) {
+    static _Atomic int on = -1;
+    int o = atomic_load_explicit(&on, memory_order_relaxed);
+    if (o < 0) {
+        o = !(getenv("SAVAGEWIND_VR_SKEL_LOCK") && *getenv("SAVAGEWIND_VR_SKEL_LOCK") == '0');
+        atomic_store_explicit(&on, o, memory_order_relaxed);
+    }
+    if (o) pthread_mutex_lock(&skel_lock);
+    return o;
+}
+static bool skel_ours(uint64_t model) {   // Link, what he wears and holds; anything while he carries something
+    const char *n = fmdl_name(rd64(model + 0xe0));
+    return !n || !strcmp(n, "Link") || !strncmp(n, "Armor_", 6) || !strncmp(n, "Weapon_", 7) || !strcmp(n, "Item_Conductor") ||
+           vr_player_carrying() || getenv("SAVAGEWIND_VR_LOG_MODELS");
+}
 void vr_skel_calc(uint64_t model) {
+    if (!skel_ours(model)) return;
+    bool locked = skel_locked();
     skel_calc(model);
     int pp = pair_pose(model);
     trace_model(model, pp);
+    if (locked) pthread_mutex_unlock(&skel_lock);
 }
 
 // Stereo: Link the same in both eyes. A pair's two eyes are two game frames half a step apart, both drawn from the
@@ -1049,7 +1075,7 @@ static void skel_calc(uint64_t model) {
         float before[2][16];
         for (int side = 0; side < 2; side++)
             if (s->weapon[side] >= 0) memcpy(before[side], bone_m(world, s->weapon[side]), sizeof before[side]);
-        body_turn(world, s, arms && have_lp, fp_lp);
+        if (!body_turn(world, s, arms && have_lp, fp_lp)) k.body_ok = false;   // (not false in between: vr_body_follows)
         if (arms) {
             for (int side = 0; side < 2; side++) solve_arm(world, s, side);
             apply_arms(world, s);
@@ -1422,7 +1448,7 @@ static void two_hand(int side, float *m) {
     th.frames++;
 }
 
-void vr_weapon_bind(uint64_t actor) {
+static void weapon_bind(uint64_t actor) {
     int on = vr_opt_on(VR_OPT_WEAPON_HITS);
     if (!on || !GUEST_OK(actor) || !k.arms || !vr_enabled() || !vr_first_person_now()) return;
     float *a = (float *)(uintptr_t)(actor + 0x398);
@@ -1444,6 +1470,13 @@ void vr_weapon_bind(uint64_t actor) {
                 side ? "right" : "left", (unsigned long long)actor, same ? "is" : "is not");
         return;
     }
+}
+
+void vr_weapon_bind(uint64_t actor) {
+    if (!vr_enabled()) return;
+    bool locked = skel_locked();   // (the hands' change as a whole: skel_lock)
+    weapon_bind(actor);
+    if (locked) pthread_mutex_unlock(&skel_lock);
 }
 
 // ---- the held weapon hits whenever it is swung (BetterVR's hook_EnableWeaponAttackSensor) ----

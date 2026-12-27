@@ -2582,13 +2582,19 @@ void fs_title_version_patch(void) {
 
 // The version line's own text (tools/patches.py _title_version_text, where main loads System/Version.txt's for it):
 // "Savage Wind" and the whole version without -alpha.N / -beta.N, "Savage Wind 0.6.0". The game keeps Version.txt's
-// text in 16 bytes, which cut it to "Savage Wind 0.6". orig: the game's own, when there is nothing here.
+// text in 16 bytes, which cut it to "Savage Wind 0.6". The VR build: its own name and version, "BOTW VR alpha
+// 2026.12.10.2" (vr/botwvr_version.h: <phase>-<release>). orig: the game's own, when there is nothing here.
 uint64_t rt_title_version_text(uint64_t orig) {
     static char text[48];
     if (!text[0]) {
         extern const char *rt_version(void);  // (runtime/ui/launcher.mm)
         const char *v = rt_version();
+#ifdef SW_VR
+        const char *dash = strchr(v, '-');
+        snprintf(text, sizeof text, "BOTW VR %.*s%s%s", (int)strcspn(v, "-"), v, dash ? " " : "", dash ? dash + 1 : "");
+#else
         snprintf(text, sizeof text, "Savage Wind %.*s", (int)strcspn(v, "-+ "), v);
+#endif
     }
     return text[0] ? (uint64_t)(uintptr_t)text : orig;
 }

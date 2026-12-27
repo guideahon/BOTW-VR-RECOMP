@@ -5,16 +5,38 @@
 What was done, how it was tested and what is left, newest first. Settings and tests: [../VR.md](../VR.md); reverse
 engineering: [re-notes.md](re-notes.md); the state of every feature: [FEATURES.md](FEATURES.md).
 
+## 2026-12-27 (the runes' menu went back to the bombs by itself)
+
+- **The runes' quick menu, opened with the left hand raised, went back to the first rune half a second later**: with the
+  menu open Link is not drawn, so what he holds is not known, and the guard by the raised hand took that for a yes, with
+  no shield out too. Its ZL takes the choice to the row's first. No guard by the hand in a quick menu now; the left
+  trigger is as it was. New case `rune-stays` (the old code fails it).
+- The whole suite on alpha 2026.12.27.1's first build, 106 cases: 105 passed; `camera-rune` failed for the above (it
+  failed 2 of 4 runs). It also pushed the stick so long that the row went on two or three runes at a time: one now.
+- **Two tests that failed by the weather or by Link's idle**, in the second whole run: `taa-stereo` and `taa-multiview`
+  compared a run under a passing cloud with one in the sun (now both wait for the sun); `head-shadow-multiview` measured one
+  picture of a shadow that moves 20 rows as Link breathes (now the middle one of three).
+- The rest of that run's six failures: `mirror-off` asked for a picture as alike as before as well as not mirrored (a cloud
+  again); `swing-element` asked for more burnt grass than a cut always leaves; `scope-look` met a real one: **the scope left
+  short of where the player looks when the game stalls as it opens** (2.3 s, 4.5 degrees). Mended for the next release.
+
 ## 2026-12-26 (elemental blades and magic rods do their magic when swung; the scope and the Camera rune open where you look and are aimed; render scale over 100% in Multiview; captures 15 times faster)
 
+- **An arm hung by Link's side for a frame, off its controller, about one frame in a hundred**: the game
+  calculates its models on several threads, and the sleeves and gloves calculated while the arm was being solved found it
+  unsolved or half written. Link, what he wears and what he holds are calculated one at a time now
+  (`SAVAGEWIND_VR_SKEL_LOCK=0`: as before). In 1218 frames in a row with the head and hands still: 11 such frames before, none
+  now. New case `arm-steady`. Found through `mv-vectors`, whose far too long vectors were this arm's; that test also counted,
+  with the head turning, what one eye alone drew, and does not any more. Not seen in a headset.
+- **The title screen said "Savage Wind alpha"**: it says "BOTW VR alpha" and the release's date (sandymac's pull request 5, tried
+  on a Steam Frame; here in the picture that goes to the headset, fake_xr).
 - **Link from behind in the eyes for a frame, now and then, as the map opened**: the map came up in the middle of the frame, a
   camera of it was the game's own, and the thread that presents still had "in the world" as its answer. That frame is not
   shown; the headset keeps the one before (`SAVAGEWIND_VR_WORLD_HOLD=0`: as before). Rare: seen in one of three runs of
   `map-close-stereo`, and one such frame held back in 99 openings with the fix (none came in 99 without it).
 - The whole suite, 105 cases: 101 passed. `map-close-stereo` led to the frame above; `bow-multishot` drew at fixed times, which
   fell in the game's stalls, and aims 45 degrees aside now, where the arc is in the eye's picture; `arm-rig` makes the wrist's
-  turn again when Link shifts in the middle of it; `mv-vectors` is open: now and then an object's vector is far too long for a
-  frame, in both eyes, in Multiview with Performance off. The report says where in the picture now.
+  turn again when Link shifts in the middle of it; `mv-vectors` was the arm above.
 - **A band of bluer sky with a straight edge along the left 12% of the left eye, in Stereo**: the light shafts' veil is drawn
   on slices of air as wide as a view with its axis in the middle, and the eye's is off-centre. The slices follow the eye's
   field now. None was seen in Multiview. `SAVAGEWIND_VR_SLICE_FIX=0`: as before. Case `air-slices`. Not seen in a headset.

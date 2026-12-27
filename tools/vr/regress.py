@@ -205,6 +205,8 @@ CASES = [
     ('camera-rune', True, 'the Camera rune: its zoom (no control gave it, and the right trigger put the camera away) and its '
      'picture of oneself (the stick\'s aim had taken its button), the inventory and the album from it (2026-12-26)',
      [PY, 'tools/vr/test_vr_scope_look.py', '--part', 'rune', '--exe', '{exe}', '--save', '{save}', '--out', '{out}']),
+    ('rune-stays', True, 'the runes\' menu opened with the left hand up went back to the first rune by itself: the raised guard\'s ZL (2026-12-27)',
+     [PY, 'tools/vr/test_vr_rune_stays.py', '--exe', '{exe}', '--save', '{save}', '--out', '{out}']),
     ('parry', True, 'the shield shoved ahead parries with the guard by the raised hand too (only the trigger\'s guard was looked '
      'at, 2026-12-26), and raising or lowering it does not',
      [PY, 'tools/vr/test_vr_parry.py', '--exe', '{exe}', '--save', '{save}', '--out', '{out}']),
@@ -223,6 +225,9 @@ CASES = [
     ('fire-ground-stereo', True, 'a fire lights the ground about it the same whichever way the head is tilted (Stereo): the '
      'lighting took each eye\'s view as centred, and every point 0.4 m off at 3 m (2026-12-26)',
      [PY, 'tools/vr/test_vr_fire_light.py', '--mode', 'stereo', '--exe', '{exe}', '--save', '{save}', '--out', '{out}']),
+    ('arm-steady', False, 'an arm hung by Link\'s side for a frame in a hundred, off its controller: his armor calculated '
+     'on another thread while the arm was solved (2026-12-26)',
+     [PY, 'tools/vr/test_vr_arm_steady.py', '--exe', '{exe}', '--save', '{save}', '--out', '{out}']),
     ('arm-rig', False, 'the arms follow the hands (a test the suite did not have until 2026-12-26)',
      [PY, 'tools/vr/test_vr_arm_rig.py', '--save', '{save}', '--out', '{out}']),
     ('fixed-window', False, 'the fixed window of the picture on the screen (a test the suite did not have until 2026-12-26)',
