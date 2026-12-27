@@ -62,7 +62,8 @@ def run(save, out, stereo, mode=None):
 
 
 def eyes_apart(a, b, fa, fb):
-    """the part of the common field (%) differing by more than 24 grey levels between the eyes, each eye's picture laid
+    """the part of the common field (%) differing between the eyes by more than half again its own mean step from a point to
+    the next (24 grey levels were four times fewer points under a cloud's shadow than in the sun, 2026-12-27), each eye's picture laid
     on the same directions first (bench/quick.py grid: Stereo's eyes have their own off-centre fields, Multiview's one
     wider centred field - raw pixels compared the fields, not the depth): the parallax of a scene seen from two places,
     0 for one picture shown twice"""
@@ -72,7 +73,8 @@ def eyes_apart(a, b, fa, fb):
     if not fa or not fb:
         return 100.0
     A, B = quick.grid(a, fa), quick.grid(b, fb)
-    return float((np.abs(A - B).max(axis=2) > 24).mean() * 100)
+    step = float(np.abs(A[:, 1:] - A[:, :-1]).max(axis=2).mean())
+    return float((np.abs(A - B).max(axis=2) > max(1.5 * step, 2)).mean() * 100)
 
 
 def depth(a):
