@@ -55,9 +55,9 @@
 #include "../pc_gyro.h"
 #include "../pc_gyro_scene.h"
 #include "../dsu.h"
+#include "../nvn/output_scale.h"  // (rt_mirror: Mirrored world, off in VR)
 #ifdef __linux__
 #include "../deck_imu.h"
-#include "../nvn/output_scale.h"  // (rt_mirror: Mirrored world, off in VR)
 #endif
 
 #define PI 3.14159265358979323846

@@ -19,6 +19,9 @@ engineering: [re-notes.md](re-notes.md); the state of every feature: [FEATURES.m
 - The rest of that run's six failures: `mirror-off` asked for a picture as alike as before as well as not mirrored (a cloud
   again); `swing-element` asked for more burnt grass than a cut always leaves; `scope-look` met a real one: **the scope left
   short of where the player looks when the game stalls as it opens** (2.3 s, 4.5 degrees). Mended for the next release.
+- **Alpha 2026.12.27.1 went out without its Windows zip**: an `#include` left inside `#ifdef __linux__` (Xarishark had seen it,
+  pull request 4) and a variable called `far`, a macro of `windows.h`. 2026.12.27.2 is the same with the two mended. New case
+  `windows-syntax`: every source read by a compiler for Windows, from Linux, in 3 seconds.
 
 ## 2026-12-26 (elemental blades and magic rods do their magic when swung; the scope and the Camera rune open where you look and are aimed; render scale over 100% in Multiview; captures 15 times faster)
 

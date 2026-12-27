@@ -2894,9 +2894,9 @@ static void mvd_vectors(TexBackend *b) {
         if (w0 || w1) {
             either++;
             both += w0 && w1;
-            double far = sqrt((double)(e[0][0] - e[1][0]) * (e[0][0] - e[1][0]) + (double)(e[0][1] - e[1][1]) * (e[0][1] - e[1][1]));
-            dsum += far;
-            if (w0 && w1) bsum += far;   // (where one eye alone wrote, the other has 0: with the head turning, all of the turn)
+            double off = sqrt((double)(e[0][0] - e[1][0]) * (e[0][0] - e[1][0]) + (double)(e[0][1] - e[1][1]) * (e[0][1] - e[1][1]));
+            dsum += off;
+            if (w0 && w1) bsum += off;   // (where one eye alone wrote, the other has 0: with the head turning, all of the turn)
         }
     }
     // The long ones (over 0.2: a tenth of the picture in a frame, more than anything still moves with the head still):
