@@ -2091,6 +2091,8 @@ T("Adds screen-space horizon-based ambient occlusion (GTAO) from the scene depth
 T("Opens the new version's page to download it", "開啟新版本的頁面以下載")
 T("Spectator view", "觀眾視圖")
 T("The monitor shows the play for a recording or a stream: one eye's picture without the HUD, 16:9, with black bars in the window. The window is shown and updated in play (if the headset stutters with it on, turn it off).", "螢幕顯示遊戲畫面，方便錄影或直播：一隻眼的畫面，不含 HUD，16:9，視窗中帶黑邊。遊戲中會顯示並更新視窗（若開啟後頭戴裝置卡頓，請關閉）。")
+T("Steady spectator view", "平穩觀眾視圖")
+T("The spectator view follows your head smoothly, without its small shakes, a little closer in. The headset's picture does not change.", "觀眾視圖會平滑跟隨你的頭部，去除細小抖動，畫面稍微拉近。頭戴裝置中的畫面不變。")
 T("Camera through walls", "鏡頭穿牆")
 T("Third person: when a wall, a tree or the ground behind Link would pull the camera in toward him, it keeps its distance instead (it may then be inside the wall).", "第三人稱：當林克身後的牆、樹或地面會把鏡頭拉近他時，鏡頭改為保持距離（此時可能位於牆內）。")
 T("Foveated rendering", "注視點渲染")

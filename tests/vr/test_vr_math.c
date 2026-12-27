@@ -237,7 +237,33 @@ static void test_ray_picture_uv(void) {
     CHECK(!vr_ray_picture_uv(eye, eye.p, vr_v3(0, 0, 1), 20, -45 * DEG, 45 * DEG, 45 * DEG, -45 * DEG, &u, &v));
 }
 
+// the spectator view's steady camera: a tremor stays out, a turn is gone along with, never past the spare part
+static void steady_camera(void) {
+    const float most[2] = {0.2f, 0.2f}, D = 0.0174533f;
+    vr_steady s = {0};
+    float off[2], worst = 0, x0 = 0;
+    for (int i = 0; i < 270; i++) {   // (3 s at 90 Hz: a tremor of a degree, 8 times a second, sideways and up)
+        float a = D * sinf(i / 90.0f * 8 * 6.2831853f);
+        vr_steady_step(&s, vr_quat_mul(vr_quat_axis_angle(vr_v3(0, 1, 0), a), vr_quat_axis_angle(vr_v3(1, 0, 0), a)), 1 / 90.0f, 0.3f, most, off);
+        if (i < 90) continue;
+        // (what is shown looks at the head's way plus off: left is +yaw, right is +x)
+        worst = fmaxf(worst, fmaxf(fabsf(off[0] - tanf(a)), fabsf(off[1] + tanf(a))));
+    }
+    CHECK(worst < 0.2f * D);
+    for (int i = 0; i < 180; i++) {   // (a turn to the left, 90 degrees a second: the view lags to the right of it, by at most the spare)
+        vr_steady_step(&s, vr_quat_axis_angle(vr_v3(0, 1, 0), i / 90.0f * 90 * D), 1 / 90.0f, 0.3f, most, off);
+        CHECK(off[0] <= most[0] + 1e-5f && off[0] >= -0.03f);
+        x0 = off[0];
+    }
+    CHECK(x0 > 0.19f);
+    for (int i = 0; i < 180; i++) vr_steady_step(&s, vr_quat_axis_angle(vr_v3(0, 1, 0), 179.0f * D), 1 / 90.0f, 0.3f, most, off);
+    CHECK(fabsf(off[0]) < 0.01f && fabsf(off[1]) < 0.01f);   // (at rest: straight ahead again)
+    vr_steady_step(&s, vr_quat_identity(), 3, 0.3f, most, off);   // (after a menu: at once)
+    CHECK(fabsf(off[0]) < 1e-4f);
+}
+
 int main(void) {
+    steady_camera();
     test_quat();
     test_heading();
     test_pose();

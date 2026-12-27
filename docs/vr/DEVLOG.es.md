@@ -25,6 +25,9 @@ probar con el visor puesto, en [CHECKLIST.es.md](CHECKLIST.es.md); el estado de 
   cabeza era el del ojo izquierdo, corrido lo que gira el panel: ahora es el medio de los dos. Casos `canted` y `canted-stereo`;
   este último muestra también que la niebla lejana no depende del giro de la cabeza (BetterVR 1.0.3 arregló una que sí). En los
   demás visores no cambia nada.
+- **Vista de espectador estable** (O27, Opciones > VR, apagada por defecto; BetterVR 1.0.3 tiene una): la imagen del monitor sigue
+  la cabeza con 0,3 s de retraso, un recorte 18% más cerrado que se mueve contra el temblor. Un temblor de un grado queda en
+  menos de 0,2; la inclinación queda.
 - No visto en un visor. Sin mirar todavía en VR: el desvanecido de la distancia de dibujado Savage, las sombras de lámparas con
   trazado de rayos.
 

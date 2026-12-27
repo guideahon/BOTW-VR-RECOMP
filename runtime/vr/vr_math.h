@@ -197,3 +197,28 @@ static inline bool vr_ray_picture_uv(vr_pose eye, vr_vec3 from, vr_vec3 dir, flo
     *v = (tu - ty) / (tu - td);
     return true;
 }
+// ---- a steady picture of a moving head (Options > VR > Steady spectator view) ----
+// The way a camera held steadily would look: the head's, followed with a lag, so its tremor and its nods stay out and a
+// real turn is gone along with. Out: how far that way is from the picture's axis, tangents right and up, never more than
+// `most` (the part of the picture kept spare on each side); held back by that the camera goes along at once.
+typedef struct { vr_quat q; bool on; } vr_steady;
+static inline void vr_steady_step(vr_steady *s, vr_quat head, float dt, float lag, const float most[2], float off[2]) {
+    if (!s->on || !(dt >= 0) || dt > 0.5f) s->q = head, s->on = true;   // (the first one, or play again after a menu)
+    float k = lag > 0 ? 1 - expf(-dt / lag) : 1;
+    float side = s->q.x * head.x + s->q.y * head.y + s->q.z * head.z + s->q.w * head.w < 0 ? -1.0f : 1.0f;
+    s->q = vr_quat_normalize((vr_quat){s->q.x + k * (side * head.x - s->q.x), s->q.y + k * (side * head.y - s->q.y),
+                                       s->q.z + k * (side * head.z - s->q.z), s->q.w + k * (side * head.w - s->q.w)});
+    vr_vec3 d = vr_quat_rotate(vr_quat_mul(vr_quat_conj(head), s->q), vr_v3(0, 0, -1));
+    float x = d.z < -0.2f ? d.x / -d.z : 0, y = d.z < -0.2f ? d.y / -d.z : 0;
+    float in = 1;
+    if (fabsf(x) > most[0]) in = most[0] / fabsf(x);
+    if (fabsf(y) * in > most[1]) in = most[1] / fabsf(y);
+    if (d.z >= -0.2f) s->q = head;
+    else if (in < 1) {   // (as far behind as the picture reaches, and no more)
+        x *= in, y *= in;
+        s->q = vr_quat_normalize((vr_quat){head.x + in * (side * s->q.x - head.x), head.y + in * (side * s->q.y - head.y),
+                                           head.z + in * (side * s->q.z - head.z), head.w + in * (side * s->q.w - head.w)});
+    }
+    off[0] = x, off[1] = y;
+}
+

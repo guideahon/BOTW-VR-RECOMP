@@ -664,6 +664,8 @@ void build_vr_items(std::vector<Item> &v) {
     v.push_back(vr_toggle("Spectator view", "The monitor shows the play for a recording or a stream: one eye's picture "
                           "without the HUD, 16:9, with black bars in the window. The window is shown and updated in play "
                           "(if the headset stutters with it on, turn it off).", VR_OPT_SPECTATOR, false));
+    v.push_back(vr_toggle("Steady spectator view", "The spectator view follows your head smoothly, without its small shakes, "
+                          "a little closer in. The headset's picture does not change.", VR_OPT_SPECTATOR_STEADY, false));
     v.push_back(vr_toggle("Performance", "In the headset, Draw distance is Potato and Anti-aliasing SMAA, whatever "
                           "Video says (flat play keeps Video's): about 30% more frames per second in Stereo. Up close the "
                           "picture is the same; far off there are fewer trees and buildings. Off: Video's settings.",

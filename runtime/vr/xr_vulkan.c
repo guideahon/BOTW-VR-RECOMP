@@ -1538,6 +1538,7 @@ static bool left_headless(void);
 // recording or a stream of the play, without the HUD panel's flat copy over the world. In play only (menus and the
 // virtual screen keep the window as it is). Returns true when it drew the window.
 uint64_t vr_spectator_frames;
+float vr_spectator_off[2];   // (steady: how far its picture's middle is from the eye's axis, tangents right and up)
 static bool spectator_view(VkCommandBuffer cb, VkImage dst, VkExtent2D ext) {
     if (!vr_opt(VR_OPT_SPECTATOR) || !dst || ext.width < 16 || ext.height < 16) return false;
     VkImage scene, hud;
@@ -1548,6 +1549,23 @@ static bool spectator_view(VkCommandBuffer cb, VkImage dst, VkExtent2D ext) {
     uint32_t bw = se.width, bh = (uint32_t)(se.width * 9.0 / 16.0);
     if (bh > se.height) bh = se.height, bw = (uint32_t)(se.height * 16.0 / 9.0);
     int32_t sx = (int32_t)(se.width - bw) / 2, sy = (int32_t)(se.height - bh) / 2;
+    // Steady (Options > VR > Steady spectator view): a closer part of the picture, moved against the head's shaking.
+    // Sideways and up and down: a tilt stays (a blit cannot turn)
+    if (vr_opt(VR_OPT_SPECTATOR_STEADY)) {
+        static vr_steady steady;
+        static uint64_t last;
+        uint64_t now = plat_now_ns();
+        bw = bw * 82 / 100, bh = bh * 82 / 100;
+        float wx = tanf(pres.fov.angleRight) - tanf(pres.fov.angleLeft), wy = tanf(pres.fov.angleUp) - tanf(pres.fov.angleDown);
+        float most[2] = {wx * (se.width - bw) / 2 / se.width, wy * (se.height - bh) / 2 / se.height}, off[2] = {0};
+        XrQuaternionf q = pres.pose.orientation;
+        vr_steady_step(&steady, (vr_quat){q.x, q.y, q.z, q.w}, last ? (float)((now - last) / 1e9) : 1, 0.3f, most, off);
+        last = now;
+        sx = (int32_t)((se.width - bw) / 2.0f + off[0] / wx * se.width), sy = (int32_t)((se.height - bh) / 2.0f - off[1] / wy * se.height);
+        sx = sx < 0 ? 0 : sx > (int32_t)(se.width - bw) ? (int32_t)(se.width - bw) : sx;
+        sy = sy < 0 ? 0 : sy > (int32_t)(se.height - bh) ? (int32_t)(se.height - bh) : sy;
+        vr_spectator_off[0] = off[0], vr_spectator_off[1] = off[1];
+    }
     uint32_t dw = ext.width, dh = (uint32_t)(ext.width * 9.0 / 16.0);
     if (dh > ext.height) dh = ext.height, dw = (uint32_t)(ext.height * 16.0 / 9.0);
     int32_t dx = (int32_t)(ext.width - dw) / 2, dy = (int32_t)(ext.height - dh) / 2;
