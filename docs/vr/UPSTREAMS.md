@@ -370,7 +370,7 @@ native build):
 - ~~**Flurry rush by swinging the sword** (a gesture)~~: done 2026-12-25, our own implementation (A11).
 - ~~Shadow cascades blended, so the line between them stays put when the head tilts~~: Savage Wind's own blend (#1282), on by
   default, is in the shaders Stereo and Multiview draw with (the log says so in both, 2026-12-26); not looked at tilting.
-- The (X) 3D guide shows held items and a long-held equipment slot; ~~a new bow crosshair~~ (ours has its own arc, or one dot, and no cross of the game's) and ~~a **3D arrow counter** by the
+- ~~The (X) 3D guide shows held items and a long-held equipment slot~~ (2026-12-27: the item's picture, with a hand over its slot; X stays the map); ~~a new bow crosshair~~ (ours has its own arc, or one dot, and no cross of the game's) and ~~a **3D arrow counter** by the
   bow hand~~ (2026-12-26, H15).
 - ~~The weapon/rune quick selection shows the 3D world (time still frozen) and the HUD stays put while looking around~~
   (2026-12-26, H14: a still of it, as the game draws none).

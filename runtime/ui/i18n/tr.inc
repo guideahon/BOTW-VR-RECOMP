@@ -2029,7 +2029,7 @@ T("How far a stick must move before it counts. Raise it if Link walks or the vie
 T("Fix controller rotation", "Kumanda dönüşünü düzelt")
 T("For runtimes that report the controllers' turning speed wrongly (Meta's Oculus runtime: Automatic turns it on there). Slashes read as stabs, or none: try On.", "Kumandaların dönüş hızını yanlış bildiren çalışma zamanları için (Meta'nın Oculus çalışma zamanı: Otomatik orada açar). Kesmeler saplama olarak algılanıyorsa ya da hiç algılanmıyorsa: Açık'ı dene.")
 T("Body slot guide", "Gövde yuvası rehberi")
-T("Discs where the body slots are (shoulders: weapon and bow; hips: rune and drop), bigger when your hand is over one.", "Gövde yuvalarının olduğu yerlerde diskler (omuzlar: silah ve yay; kalçalar: rün ve bırakma), elin birinin üzerindeyken daha büyük.")
+T("Discs where the body slots are (shoulders: weapon and bow; hips: rune and drop), bigger when your hand is over one. What is at a shoulder or the left hip shows in front of you while a hand is there.", "Gövde yuvalarının olduğu yerlerde diskler (omuzlar: silah ve yay; kalçalar: rün ve bırakma), elin birinin üzerindeyken daha büyük. Bir omuzda ya da sol kalçada ne olduğu, elin oradayken önünde gösterilir.")
 T("Show the controllers", "Kumandaları göster")
 T("A marker at each controller in menus, on the flat screen and in third person, where Link's arms are not your hands.", "Menülerde, düz ekranda ve Link'in kollarının senin ellerin olmadığı üçüncü şahısta her kumandada bir işaret.")
 T("VR", "VR")

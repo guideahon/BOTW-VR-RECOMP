@@ -140,7 +140,7 @@ Resumen: 213 features; implementadas 197, validadas por IA 188, validadas por hu
 | G10 | Parry físico: un empuje rápido de la mano izquierda cubriéndote, con el gatillo o la mano levantada (test_vr_parry.py) | BVR | ✅ | ✅ | ⬜ | Escudo arriba, empujar la mano izquierda adelante: parry |
 | G11 | Cubrirse levantando la mano del escudo | BVR | ✅ | ✅ | ⬜ | Opciones > VR > Levantar la mano izquierda para cubrirse; mano frente al pecho: se cubre |
 | G12 | Vibración al tocar cada lugar del cuerpo | BVR | ✅ | ✅ | ⬜ | Pasar la mano por el hombro: vibra |
-| G13 | Guía de los lugares del cuerpo | BVR | ✅ | ✅ | ⬜ | Opciones > VR > Guía de los lugares del cuerpo: discos celestes en hombros y caderas al acercar la mano (en la boca ya no, desde el 2026-11-29; el silbido sigue andando) |
+| G13 | Guía de los lugares del cuerpo | BVR | ✅ | ✅ | ⬜ | Opciones > VR > Guía de los lugares del cuerpo: discos celestes en hombros y caderas al acercar la mano (en la boca ya no, desde el 2026-11-29; el silbido sigue andando); con una mano en un hombro o en la cadera izquierda, el dibujo del juego de lo que hay ahí aparece delante, atenuado si Link ya lo tiene en la mano (test_vr_slot_pictures.py) |
 | G14 | El escudo apuntado con la mano (la guardia mira hacia la vista) | BVR | ➖ | ⬜ | ⬜ | No haría falta si la guardia sigue la vista (BetterVR la toma de hacia dónde mira Link; acá Link gira a la vista al cubrirse): cubierto, ¿bloquea golpes del lado al que mirás? |
 
 ## A. Combate

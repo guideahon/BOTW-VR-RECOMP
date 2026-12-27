@@ -72,6 +72,10 @@ CASES = [
     ('no-mouth-disc', True, 'the body slots\' guide put a light-blue disc in front of the face whenever the hands came '
      'near the mouth: "saques el círculo celeste que aparece al poner las manos cerca de la boca" (2026-11-29); the '
      'whistle kept', [PY, 'tools/vr/test_vr_slot_guide.py', '--exe', '{exe}', '--save', '{save}', '--out', '{out}']),
+    ('slot-pictures', True, 'the body slots\' guide shows what is at the slot a hand is over: the weapon, the bow, the '
+     'Slate, see-through once in the hand (its disc alone is behind the head, out of view); its first run also found a '
+     'read past a table, here and in the arrow count, that at times ended the game (2026-12-27)',
+     [PY, 'tools/vr/test_vr_slot_pictures.py', '--exe', '{exe}', '--save', '{save}', '--out', '{out}']),
     ('colour-in-headset', True, 'Accessibility > Colour vision was put on the window\'s picture only: the eyes take the '
      'game\'s picture before it, so it never reached the headset (2026-12-10); Video > Colour\'s Saturation with it',
      [PY, 'tools/vr/test_vr_colour.py', '--exe', '{exe}', '--save', '{save}', '--out', '{out}']),

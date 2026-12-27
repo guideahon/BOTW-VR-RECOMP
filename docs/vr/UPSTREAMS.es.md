@@ -332,7 +332,7 @@ pueden no pasar en la build nativa):
 - ~~El mundo que se mueve con la cabeza dentro de una Bestia Divina~~: hecho 2026-12-26, propio: las cámaras del paisaje de afuera se dejan como están y el ojo queda quieto al girar la cabeza (caso `world-still`).
 - ~~**Ráfaga de golpes al blandir la espada** (un gesto)~~: hecho el 2026-12-25, implementación propia (A11).
 - Cascadas de sombras mezcladas, para que la línea entre ellas no se mueva al inclinar la cabeza.
-- La guía 3D (X) muestra los objetos en mano y un espacio de equipo mantenido; ~~nueva mira del arco~~ (acá hay arco propio o un solo punto, sin cruz del juego) y un **contador de
+- ~~La guía 3D (X) muestra los objetos en mano y un espacio de equipo mantenido~~ (2026-12-27: el dibujo del objeto, con la mano en su lugar; X sigue siendo el mapa); ~~nueva mira del arco~~ (acá hay arco propio o un solo punto, sin cruz del juego) y un **contador de
   flechas 3D** junto a la mano del arco.
 - La selección rápida de armas/runas muestra el mundo 3D (con el tiempo congelado) y el HUD no se mueve al mirar
   alrededor.

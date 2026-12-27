@@ -558,11 +558,41 @@ static void vr_arrow_tick(Cpu *c) {
     int left = (int32_t)LD32(item + 0x20);
     atomic_store(&vr_arrow_state, (uint32_t)(left < 0 ? 0 : left > 999 ? 999 : left) + 1 | kind << 16);
 }
+
+// The equipped weapon (type 0) and bow (type 1), for the body slots' guide's pictures (runtime/vr/vr_slot_icons.c): looked
+// for only while the guide shows a slot, at most four times a second
+static uint64_t vr_equipped_ns;
+static void vr_equipped_tick(Cpu *c) {
+    extern uint32_t vr_slot_guide_mask(void);
+    extern void vr_slot_icons_want(const char *weapon, const char *bow);
+    uint64_t now = plat_now_ns();
+    if (now - vr_equipped_ns < 250000000ull || !vr_slot_guide_mask()) return;
+    Cpu scratch;
+    if (!g_site.pouch_page_count || !g_site.pouch_page_item || !g_site.pouch_lock || !g_site.pouch_unlock ||
+        !g_site.replace_pouch_manager_slot || !drop_scratch(c, &scratch)) return;
+    vr_equipped_ns = now;
+    uint64_t site = LD64(g_site.replace_pouch_manager_slot), mgr = drop_range(site, 8) ? LD64(site) : 0;
+    if (!drop_range(mgr, 0x45000)) return;
+    char names[2][DROP_NAME_CAP] = {"", ""};
+    drop_call(&scratch, g_site.pouch_lock, mgr + 0x28, 0, 0);
+    int tabs = (int32_t)LD32(mgr + 0x44498);
+    for (int tab = 0; tab < tabs && tabs <= 50 && !(names[0][0] && names[1][0]); tab++) {
+        int count = (int32_t)drop_call(&scratch, g_site.pouch_page_count, mgr, tab, 0);
+        for (int slot = 0; slot < count && count <= 20; slot++) {
+            uint64_t it = drop_call(&scratch, g_site.pouch_page_item, mgr, tab, slot);
+            if (!drop_range(it, 0x38) || !LD8(it + 0x24)) continue;
+            int type = (int32_t)LD32(it + 0x18);
+            if (type >= 0 && type <= 1 && !names[type][0] && !drop_name(it, names[type])) names[type][0] = 0;
+        }
+    }
+    drop_call(&scratch, g_site.pouch_unlock, mgr + 0x28, 0, 0);
+    vr_slot_icons_want(names[0], names[1]);
+}
 #endif
 
 void quick_drop_action_tick(Cpu *c) {
 #ifdef SW_VR
-    if (!strcmp(g_game_version, "1.9.0")) vr_arrow_tick(c);
+    if (!strcmp(g_game_version, "1.9.0")) vr_arrow_tick(c), vr_equipped_tick(c);
 #endif
     if (!drop_ready || strcmp(g_game_version, "1.9.0")) return;
     // Remember this callback's native input before Menu::execute can admit a

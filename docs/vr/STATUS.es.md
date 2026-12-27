@@ -9,7 +9,7 @@ día: [DEVLOG.es.md](DEVLOG.es.md). Los upstreams y lo pendiente de ellos: [UPST
 
 **Números:** 213 features; 197 implementadas, 188 validadas por los tests automáticos (fake_xr, el simulador de
 manos), 4 validadas en el visor, 1 fallando en el visor (O18, Multiview). La suite de regresión
-(`tools/vr/regress.py`, [TESTING.es.md](TESTING.es.md)) tiene 115 casos (27 para 2026.12.10.2). La suite entera corrió por última vez el 2026-12-27 sobre el código de 2026.12.27.3: 110 de 114. Los otros cuatro eran de las pruebas (un tirón justo al preguntar la mira, muy pocos cuadros del video, la sombra de una nube), corregidos, y pasaron dos veces cada uno sobre el mismo código.
+(`tools/vr/regress.py`, [TESTING.es.md](TESTING.es.md)) tiene 116 casos (27 para 2026.12.10.2). La suite entera corrió por última vez el 2026-12-27 sobre el código de 2026.12.27.3: 110 de 114. Los otros cuatro eran de las pruebas (un tirón justo al preguntar la mira, muy pocos cuadros del video, la sombra de una nube), corregidos, y pasaron dos veces cada uno sobre el mismo código.
 
 ## Dónde está el código
 

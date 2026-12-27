@@ -140,7 +140,7 @@ Summary: 213 features; implemented 197, AI validated 188, human validated 4, fai
 | G10 | Physical parry: a quick push of the left hand while guarding, by the trigger or the raised hand (test_vr_parry.py) | BVR | ✅ | ✅ | ⬜ | Shield up, push the left hand ahead: parry |
 | G11 | Guard by raising the shield hand | BVR | ✅ | ✅ | ⬜ | Options > VR > Raise the left hand to guard; hand in front of the chest: guards |
 | G12 | A vibration at each body slot | BVR | ✅ | ✅ | ⬜ | Pass the hand over the shoulder: it vibrates |
-| G13 | The body slots' guide | BVR | ✅ | ✅ | ⬜ | Options > VR > Body slot guide: pale discs at the shoulders and hips when a hand is near (none at the mouth since 2026-11-29; the whistle still works) |
+| G13 | The body slots' guide | BVR | ✅ | ✅ | ⬜ | Options > VR > Body slot guide: pale discs at the shoulders and hips when a hand is near (none at the mouth since 2026-11-29; the whistle still works); a hand over a shoulder or the left hip shows the game's picture of what is there ahead of you, see-through if it is already in Link's hand (test_vr_slot_pictures.py) |
 | G14 | The shield aimed by the hand (the guard faces the view) | BVR | ➖ | ⬜ | ⬜ | Not needed if the guard follows the view (BetterVR sets it from Link's facing; here Link turns to the view to guard): guarding, does it block hits from the side you look at? |
 
 ## A. Combat

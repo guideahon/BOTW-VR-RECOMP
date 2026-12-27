@@ -9,7 +9,7 @@ was done day by day: [DEVLOG.md](DEVLOG.md). The upstreams and what is pending f
 
 **Numbers:** 213 features; 197 implemented, 188 validated by the automated tests (fake_xr, the hand simulator), 4
 validated in the headset, 1 failing in the headset (O18, Multiview). The regression suite
-(`tools/vr/regress.py`, [TESTING.md](TESTING.md)) has 115 cases (27 for 2026.12.10.2). The whole suite last ran on 2026-12-27 on 2026.12.27.3's code: 110 of 114. The other four were the tests' own (a hitch as the aim was asked, too few of the film's frames, a cloud's shadow), mended, and passed twice each on the same code.
+(`tools/vr/regress.py`, [TESTING.md](TESTING.md)) has 116 cases (27 for 2026.12.10.2). The whole suite last ran on 2026-12-27 on 2026.12.27.3's code: 110 of 114. The other four were the tests' own (a hitch as the aim was asked, too few of the film's frames, a cloud's shadow), mended, and passed twice each on the same code.
 
 ## Where the code is
 
