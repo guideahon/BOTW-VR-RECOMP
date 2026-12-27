@@ -124,13 +124,14 @@ def main():
             time.sleep(2.0)
             in_menu = game.cmd('vr', ok=False).get('world_view')
             if not a.no_food:
-                if not attempt:   # (to the materials: their first page; the inventory opens where it was left after)
-                    for _ in range(8):
-                        game.cmd('stick', 'r', '1', '0', '6', ok=False)
-                        time.sleep(0.8)
-                    for _ in range(2):
-                        game.cmd('stick', 'l', '1', '0', '4', ok=False)
-                        time.sleep(0.4)
+                # (to the materials: their first page. Each time: a push lost to a stall left it on another page, nothing
+                # held, and every try after it opened there, 2026-12-27)
+                for _ in range(8):
+                    game.cmd('stick', 'r', '1', '0', '6', ok=False)
+                    time.sleep(0.8)
+                for _ in range(2):
+                    game.cmd('stick', 'l', '1', '0', '4', ok=False)
+                    time.sleep(0.4)
                 game.cmd('press', 'x', ok=False)   # (hold; then one more for each A)
                 time.sleep(0.8)
                 for _ in range(5):

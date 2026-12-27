@@ -189,7 +189,7 @@ CASES = [
     ('weapon-back', True, 'the bow put away over the left shoulder brings back the weapon it was taken out over (G15; new, '
      '2026-12-25)', [PY, 'tools/vr/test_vr_weapon_back.py', '--exe', '{exe}', '--save', '{save}', '--out', '{out}']),
     ('cook', True, 'cooking at a stable\'s pot: apples held from the inventory, A at the pot, seen in first person to the '
-     'dish\'s card and the world after it (I07; no bug yet, 2026-12-26)', [PY, 'tools/vr/test_vr_cook.py', '--exe', '{exe}',
+     'dish\'s card and the world after it (I07; no bug yet, 2026-12-26)', [PY, 'tools/vr/test_vr_cook.py', '--shots', '--exe', '{exe}',
                                                                          '--save', '{save}', '--out', '{out}']),
     ('shop', True, 'buying in a shop: fire arrows on Kakariko\'s counter, twice, on the virtual screen, the rupees paid and the '
      'world back (I07; no bug yet, 2026-12-26)', [PY, 'tools/vr/test_vr_shop.py', '--exe', '{exe}', '--save', '{save}',
