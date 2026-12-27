@@ -13,6 +13,9 @@ engineering: [re-notes.md](re-notes.md); the state of every feature: [FEATURES.m
   trigger is as it was. New case `rune-stays` (the old code fails it).
 - The whole suite on alpha 2026.12.27.1's first build, 106 cases: 105 passed; `camera-rune` failed for the above (it
   failed 2 of 4 runs). It also pushed the stick so long that the row went on two or three runes at a time: one now.
+- **Windows: a `SW Update.exe` left in the folder by a Savage Wind the VR zip was unpacked over is never started** (no check,
+  no update, no recovery): it would have put Savage Wind back. Found by sandymac's pull request 3; our own change. Checked in
+  the objects a cross compiler makes (the VR build's no longer name it), not run on Windows.
 
 ## 2026-12-26 (elemental blades and magic rods do their magic when swung; the scope and the Camera rune open where you look and are aimed; render scale over 100% in Multiview; captures 15 times faster)
 

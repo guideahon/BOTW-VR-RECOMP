@@ -15,6 +15,10 @@ probar con el visor puesto, en [CHECKLIST.es.md](CHECKLIST.es.md); el estado de 
   gatillo izquierdo sigue igual. Caso nuevo `rune-stays` (el código viejo no lo pasa).
 - La suite entera sobre la primera compilación de alpha 2026.12.27.1, 106 casos: pasaron 105; `camera-rune` falló por lo de
   arriba (en 2 de 4 corridas). Además empujaba el stick tanto que la fila seguía de a dos o tres runas: ahora de a una.
+- **Windows: un `SW Update.exe` que quedó en la carpeta de un Savage Wind sobre el que se descomprimió el zip de VR no se
+  arranca nunca** (ni búsqueda, ni actualización, ni recuperación): habría vuelto a poner Savage Wind. Lo encontró el pull
+  request 3 de sandymac; el cambio es propio. Revisado en los objetos de un compilador cruzado (los de VR ya no lo nombran),
+  no se corrió en Windows.
 
 ## 2026-12-26 (las espadas elementales y las varas mágicas hacen su magia con el gesto; la mira y la runa Cámara se abren hacia donde mirás y se apuntan; escala de render sobre 100% en Multiview; capturas 15 veces más rápidas)
 
