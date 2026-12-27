@@ -8,10 +8,21 @@ only from what the player reports.
 
 ## This build: what to test, what to ignore
 
-Every release's notes say the same (a tester's request, 2026-11-25). Updated with each release; now [alpha 2026.12.10.2](https://github.com/guideahon/BOTW-VR-RECOMP/releases/tag/vr-2026.12.10.2)
-(released 2026-12-10, on Savage Wind 0.7.1 / 0.7.2). First: **do animals and enemies move and chase you from afar
-now?** (they froze a few metres away; likely fixed). Then **Colour vision** (Accessibility) in the headset, and the video
-settings (Render scale, Snapdragon GSR, presets). What came in 2026.12.10.1 and 28.x still counts if you did not try it:
+Every release's notes say the same (a tester's request, 2026-11-25). Updated with each release; now [alpha 2026.12.27.2](https://github.com/guideahon/BOTW-VR-RECOMP/releases/tag/vr-2026.12.27.2)
+(released 2026-12-27, on Savage Wind 0.7.2). **Nothing in it has been seen in a headset yet.** First:
+
+- **Your hands:** does either still flicker or jump for a moment? (an arm hung by Link's side about one frame in a hundred)
+- **The ground as you turn your head:** does it stay still? (it swam up to a degree)
+- **Multiview is the default now:** if something differs between the eyes, try Options > VR > Rendering > Stereo and say
+  whether it goes away (O18).
+- **Gestures:** the drop gesture (it dropped nothing in 2026.12.10.2), a flurry rush by swinging after a perfect dodge,
+  an elemental blade or a rod swung, a raised shield shoved ahead.
+- **The scope and the Camera rune** open where you look; the quick menus open over the world in 3D.
+- **A campfire at night, and the land seen from a Divine Beast.**
+
+From 2026.12.10.x and 28.x, if you did not try it: **animals and enemies move and chase you from afar** (they froze a few
+metres away; likely fixed), **Colour vision** (Accessibility) in the headset, the video settings (Render scale, Snapdragon
+GSR, presets), and:
 
 - **Running with a weapon and shield worn (B14):** they, and Link's body, should no longer appear and disappear. Run
   and sprint diagonally with a claymore and a shield on the back. If it still happens, send the log and the headset's
@@ -27,7 +38,6 @@ settings (Render scale, Snapdragon GSR, presets). What came in 2026.12.10.1 and 
 - **The app's Update (Linux and Steam Frame)** now opens the new BOTW VR release's page instead of installing anything; it
   used to install non-VR Savage Wind over BOTW VR ([issue #2](https://github.com/guideahon/BOTW-VR-RECOMP/issues/2)).
   **In 28.4 and earlier do not press it:** download the new version from Releases, or use AppImageUpdate.
-- **Multiview (Experimental features):** report anything that still differs between the eyes (O18).
 - **Ignore for now:** markers over enemies sit on the HUD panel, not at the enemy's depth (known).
 
 ## How to test
