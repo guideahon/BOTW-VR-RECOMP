@@ -21,6 +21,8 @@ engineering: [re-notes.md](re-notes.md); the state of every feature: [FEATURES.m
   with the field that covers its panel's (8-22% of difference in the light before, 0.0% now). And the head's heading was the
   left eye's, the panel's angle to one side: halfway between the two now. Cases `canted`, `canted-stereo`; the latter also
   shows that the far fog does not go by the head's turn (BetterVR 1.0.3 mended one that did). Other headsets: nothing changes.
+- **Steady spectator view** (O27, Options > VR, off by default; BetterVR 1.0.3 has one): the monitor's picture follows the head
+  with a lag of 0.3 s, a part 18% closer in moved against the head's shaking. A tremor of a degree is under 0.2; a tilt stays.
 - Not seen in a headset. Not looked at in VR yet: Savage draw distance's fade, ray-traced lamp shadows.
 
 ## 2026-12-27 (the runes' menu went back to the bombs by itself)

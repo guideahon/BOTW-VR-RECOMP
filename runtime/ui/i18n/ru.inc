@@ -2095,6 +2095,8 @@ T("Adds screen-space horizon-based ambient occlusion (GTAO) from the scene depth
 T("Opens the new version's page to download it", "Открывает страницу новой версии для загрузки")
 T("Spectator view", "Режим зрителя")
 T("The monitor shows the play for a recording or a stream: one eye's picture without the HUD, 16:9, with black bars in the window. The window is shown and updated in play (if the headset stutters with it on, turn it off).", "Монитор показывает игру для записи или трансляции: картинку одного глаза без HUD, 16:9, с чёрными полосами в окне. Окно показывается и обновляется во время игры (если шлем с этим подтормаживает, выключите).")
+T("Steady spectator view", "Плавный режим зрителя")
+T("The spectator view follows your head smoothly, without its small shakes, a little closer in. The headset's picture does not change.", "Режим зрителя плавно следует за головой, без мелкой дрожи, чуть ближе. Изображение в шлеме не меняется.")
 T("Camera through walls", "Камера сквозь стены")
 T("Third person: when a wall, a tree or the ground behind Link would pull the camera in toward him, it keeps its distance instead (it may then be inside the wall).", "От третьего лица: когда стена, дерево или земля за Линком приблизили бы к нему камеру, она сохраняет расстояние (и может оказаться внутри стены).")
 T("Foveated rendering", "Фовеальный рендеринг")

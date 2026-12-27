@@ -7,7 +7,7 @@ Resumen corto de lo hecho y lo que falta, al **2026-12-27** (sobre Savage Wind 0
 tres controles (implementada, validada por IA, validada en el visor): [FEATURES.es.md](FEATURES.es.md). Lo hecho día a
 día: [DEVLOG.es.md](DEVLOG.es.md). Los upstreams y lo pendiente de ellos: [UPSTREAMS.es.md](UPSTREAMS.es.md).
 
-**Números:** 212 features; 196 implementadas, 188 validadas por los tests automáticos (fake_xr, el simulador de
+**Números:** 213 features; 197 implementadas, 188 validadas por los tests automáticos (fake_xr, el simulador de
 manos), 4 validadas en el visor, 1 fallando en el visor (O18, Multiview). La suite de regresión
 (`tools/vr/regress.py`, [TESTING.es.md](TESTING.es.md)) tiene 111 casos (27 para 2026.12.10.2). La suite entera corrió por última vez el 2026-12-27 sobre el código de 2026.12.27.1 (2026.12.27.2 solo arregla su compilación para Windows): pasaron 101. Las otras seis se revisaron una por una: cinco eran de las pruebas (una nube, la respiración de Link, un mínimo demasiado alto), corregidas; `scope-look` encontró una falla rara (la mira no llega a su lugar si el juego se traba al abrirla), arreglada para la próxima versión. Las seis, con las pruebas corregidas, pasaron después tres veces cada una sobre el mismo código. Con la 0.7.3 unida (sin publicar): 107 de 109 (`frustum`: una nube, corregida; `cook`: sin explicar, 6 de 6 desde entonces).
 

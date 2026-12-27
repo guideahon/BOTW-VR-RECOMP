@@ -100,6 +100,7 @@ static void cmd_vr(int argc, char **argv, ControlReply *r) {
     control_field_int(r, "world_frames", (int64_t)vr_world_frames());
     control_field_int(r, "camera_updates", (int64_t)vr_camera_updates());
     control_field_bool(r, "world_view", vr_world_view());
+    { extern float vr_spectator_off[2]; control_field_num(r, "spectator_off_x", vr_spectator_off[0]); control_field_num(r, "spectator_off_y", vr_spectator_off[1]); }
     { extern uint64_t vr_spectator_frames; control_field_int(r, "spectator_frames", (int64_t)vr_spectator_frames); }
     { extern uint64_t vr_third_unpushed(void); control_field_int(r, "third_unpushed", (int64_t)vr_third_unpushed()); }
     { extern uint64_t vr_magnesis_action(void); control_field_int(r, "magnesis_action", (int64_t)vr_magnesis_action()); }

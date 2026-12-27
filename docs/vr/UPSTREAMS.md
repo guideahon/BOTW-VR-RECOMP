@@ -370,7 +370,7 @@ native build):
 - ~~**Flurry rush by swinging the sword** (a gesture)~~: done 2026-12-25, our own implementation (A11).
 - ~~Shadow cascades blended, so the line between them stays put when the head tilts~~: Savage Wind's own blend (#1282), on by
   default, is in the shaders Stereo and Multiview draw with (the log says so in both, 2026-12-26); not looked at tilting.
-- The (X) 3D guide shows held items and a long-held equipment slot; a new bow crosshair and ~~a **3D arrow counter** by the
+- The (X) 3D guide shows held items and a long-held equipment slot; ~~a new bow crosshair~~ (ours has its own arc, or one dot, and no cross of the game's) and ~~a **3D arrow counter** by the
   bow hand~~ (2026-12-26, H15).
 - ~~The weapon/rune quick selection shows the 3D world (time still frozen) and the HUD stays put while looking around~~
   (2026-12-26, H14: a still of it, as the game draws none).
@@ -378,9 +378,10 @@ native build):
   (2026-12-26: the raised hand's guard parries too, which it never did; the shove's own thresholds as they were).
 - ~~Scope and Camera rune open where you look~~ (2026-12-26, P12), ~~and the inventory and map open from them~~ (the game
   already did; the Camera's X is its album, a page from the map; case `camera-rune`, P17).
-- Horse: the camera turns again while sitting in first person; climbing: Link's body lower and further back.
-- Shop menus no longer freeze the world; movies and subtitles no longer cut off; a smoothing option for recording
-  (with O08).
+- Horse: the camera turns again while sitting in first person; climbing: ~~Link's body lower and further back~~ (not needed: the eye is at
+  his own, and ahead, up and along the wall nothing of him is in view, `test_vr_climb.py --shots`, 2026-12-27).
+- Shop menus no longer freeze the world; movies and subtitles no longer cut off; ~~a smoothing option for recording~~
+  (O27, 2026-12-27).
 Not for VR: the multiplayer mod and MK8DX VR announced in the same notes.
 
 ## SWMM+

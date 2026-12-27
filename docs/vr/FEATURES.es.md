@@ -13,7 +13,7 @@ In English: [FEATURES.md](FEATURES.md).
   captura de la ventana del juego y el `savagewind.log` si podés.
 - **Origen**: BVR de BetterVR, Mod propio de este mod, SW de Savage Wind.
 
-Resumen: 212 features; implementadas 196, validadas por IA 188, validadas por humano 4, fallando en el visor 1.
+Resumen: 213 features; implementadas 197, validadas por IA 188, validadas por humano 4, fallando en el visor 1.
 
 ## V. Visor e imagen
 
@@ -255,6 +255,7 @@ Resumen: 212 features; implementadas 196, validadas por IA 188, validadas por hu
 | O06 | Linux (AppImage con VR) | Mod | ✅ | 🟡 | ⬜ | Solo si tenés Linux y SteamVR / Monado / WiVRn |
 | O07 | Renderizado foveado (Opciones > VR > Renderizado foveado: Apagado, Bajo, Medio, Alto; al reiniciar; experimental): las pasadas de la escena de los ojos a tamaño completo se sombrean más gruesas lejos del eje de cada ojo (el adjunto de VK_KHR_fragment_shading_rate, dentro de las pasadas del juego - no hace falta extensión del runtime); Alto: 12% a 1x1, 23% 2x2, 64% 4x4. RTX 3090: la GPU ocupada 85,5% -> 76,5% con ojos de 2160 líneas, 13,7 -> 16,0 fps limitado por GPU a 3600 (test_vr_foveated.py: el borde en bloques de 4x4, el centro intacto, Multiview y Estéreo) | BVR | ✅ | ✅ | ⬜ | En un visor limitado por la GPU (autónomo, Steam Frame) o con resolución alta: probar Medio; los bordes deberían verse más suaves, el centro no; comparar los fps. Los primeros minutos pueden trabarse (se preparan de nuevo los shaders) |
 | O08 | Vista de espectador para grabar (Opciones > VR > Vista de espectador): el monitor muestra un ojo sin el HUD, su centro 16:9 a lo ancho de la ventana, negro arriba y abajo (test_vr_spectator.py: los frames y los recuadros; la imagen misma no se captura en juego) | BVR | ✅ | 🟡 | ⬜ | Encendela y mirá el monitor mientras jugás: el mundo sin el HUD, 16:9; ¿el visor sigue fluido? |
+| O27 | Vista de espectador estable (Opciones > VR > Vista de espectador estable, apagada por defecto): la imagen del monitor sigue la cabeza con retraso, sin sus temblores, un poco más de cerca; a los costados y arriba y abajo, la inclinación queda (test_vr_spectator.py: el retraso; la imagen misma no se captura en juego) | BVR | ✅ | 🟡 | ⬜ | Con la vista de espectador y esta encendidas, grabá el monitor mientras jugás: más quieta que apagada; el visor igual |
 | O09 | Arrancar directo al juego | BVR | ➖ | ➖ | ⬜ | No hace falta: el lanzador de VR arranca el juego directo |
 | O10 | Ventana que el sistema deja de otro tamaño (Steam Frame standalone, gamescope): los ojos a su resolución y bien fusionados | Mod | ✅ | ✅ | ⬜ | Steam Frame: Opciones > VR > Resolución de los ojos cambia la nitidez; sin fatiga visual |
 | O11 | Sin congelamientos por la ventana del monitor: jugando no se actualiza (SAVAGEWIND_VR_MIRROR=1: se muestra) | Mod | ✅ | ✅ | ⬜ | Jugar con la ventana del juego en el monitor, moverla: el visor nunca se congela (antes: hasta 2 s) |

@@ -2091,6 +2091,8 @@ T("Adds screen-space horizon-based ambient occlusion (GTAO) from the scene depth
 T("Opens the new version's page to download it", "Ouvre la page de la nouvelle version pour la télécharger")
 T("Spectator view", "Vue spectateur")
 T("The monitor shows the play for a recording or a stream: one eye's picture without the HUD, 16:9, with black bars in the window. The window is shown and updated in play (if the headset stutters with it on, turn it off).", "L'écran affiche la partie pour un enregistrement ou un stream : l'image d'un œil sans le HUD, en 16:9, avec des bandes noires dans la fenêtre. La fenêtre est affichée et mise à jour en jeu (si le casque saccade avec cette option, désactivez-la).")
+T("Steady spectator view", "Vue spectateur stabilisée")
+T("The spectator view follows your head smoothly, without its small shakes, a little closer in. The headset's picture does not change.", "La vue spectateur suit votre tête en douceur, sans ses petits tremblements, d'un peu plus près. L'image du casque ne change pas.")
 T("Camera through walls", "Caméra à travers les murs")
 T("Third person: when a wall, a tree or the ground behind Link would pull the camera in toward him, it keeps its distance instead (it may then be inside the wall).", "Troisième personne : quand un mur, un arbre ou le sol derrière Link rapprocherait la caméra de lui, elle garde sa distance (elle peut alors se retrouver dans le mur).")
 T("Foveated rendering", "Rendu fovéal")

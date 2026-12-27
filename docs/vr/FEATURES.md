@@ -13,7 +13,7 @@ En español: [FEATURES.es.md](FEATURES.es.md).
   the game window and `savagewind.log` if you can.
 - **Origin**: BVR from BetterVR, Mod this mod's own, SW Savage Wind's.
 
-Summary: 212 features; implemented 196, AI validated 188, human validated 4, failing in the headset 1.
+Summary: 213 features; implemented 197, AI validated 188, human validated 4, failing in the headset 1.
 
 ## V. Headset and picture
 
@@ -255,6 +255,7 @@ Summary: 212 features; implemented 196, AI validated 188, human validated 4, fai
 | O06 | Linux (AppImage with VR) | Mod | ✅ | 🟡 | ⬜ | Only with Linux and SteamVR / Monado / WiVRn |
 | O07 | Foveated rendering (Options > VR > Foveated rendering: Off, Low, Medium, High; a restart; experimental): the eyes' full-size scene passes shaded coarser away from each eye's axis (VK_KHR_fragment_shading_rate's attachment, inside the game's own passes - no runtime extension needed); High: 12% at 1x1, 23% 2x2, 64% 4x4. RTX 3090: GPU busy 85.5% -> 76.5% at 2160-line eyes, 13.7 -> 16.0 fps GPU-bound at 3600 (test_vr_foveated.py: the edge in 4x4 blocks, the middle untouched, Multiview and Stereo) | BVR | ✅ | ✅ | ⬜ | On a GPU-bound headset (standalone, Steam Frame) or high eye resolution: try Medium; the edges should look softer, not the middle; compare the fps. The first minutes may stutter (shaders prepared again) |
 | O08 | Spectator view for recording (Options > VR > Spectator view): the monitor shows one eye without the HUD, its middle 16:9 across the window, black above and below (test_vr_spectator.py: the frames and the boxes; the picture itself not captured in play) | BVR | ✅ | 🟡 | ⬜ | Turn it on, look at the monitor while playing: the world without the HUD, 16:9; does the headset still run smoothly? |
+| O27 | Steady spectator view (Options > VR > Steady spectator view, off by default): the monitor's picture follows the head with a lag, its small shakes left out, a little closer in; sideways and up and down, a tilt stays (test_vr_spectator.py: the lag; the picture itself not captured in play) | BVR | ✅ | 🟡 | ⬜ | Spectator view and this on, record the monitor while playing: steadier than with it off; the headset the same |
 | O09 | Boot straight into the game | BVR | ➖ | ➖ | ⬜ | Not needed: the VR launcher starts the game directly |
 | O10 | A window the system keeps at another size (Steam Frame standalone, gamescope): the eyes at their own resolution, the eyes fused | Mod | ✅ | ✅ | ⬜ | Steam Frame: Options > VR > Eye resolution changes the sharpness; no eyestrain |
 | O11 | No freezes from the monitor window: in play it is not updated (SAVAGEWIND_VR_MIRROR=1: shown) | Mod | ✅ | ✅ | ⬜ | Play with the game window on the monitor, move it: the headset never freezes (before: up to 2 s) |
