@@ -9,6 +9,8 @@ degrees), and with the grip let go the hand turning back must leave it (under 15
   python tools/vr/test_vr_magnesis_spin.py --save <scratch save> [--exe build/native-vr/savagewind] [--out build/vr/magnesis_spin]
   --no-spin: SAVAGEWIND_VR_MAGNESIS_SPIN=0 (the negative control: must fail)
   --stuck: SAVAGEWIND_VR_SPIN_DRY=1, an object that does not turn: the spin must give up on it (doors, sliding blocks)
+  --gone <magnesis|stasis>: the box taken out of the world (Link teleported 1.5 km off) while Magnesis holds it and the hand drives it
+    and then aims at it, or stopped by Stasis: the game must play on (Savage Wind #1829, BetterVR 1.0.3's crash)
   --turn <deg>: the hand's turn (default 60)
 """
 import argparse
@@ -44,6 +46,7 @@ def main():
     ap.add_argument('--turn', type=float, default=60)
     ap.add_argument('--stuck', action='store_true', help='SAVAGEWIND_VR_SPIN_DRY=1: an object that does not turn; the '
                     'spin must give up on it (the watchdog for doors and sliding blocks)')
+    ap.add_argument('--gone', choices=('magnesis', 'stasis'))
     a = ap.parse_args()
     T.EXE = os.path.abspath(a.exe)
     re_run._next_port = a.port
@@ -67,18 +70,41 @@ def main():
         def vr():
             return g.cmd('vr', ok=False, timeout=60)
 
+        def rune(right, home=False):   # (the rune menu: that many pushes right, from the rune in use or the row's start; used: L)
+            r('button %s 1' % Y)
+            time.sleep(1.0)
+            for _ in range(6 if home else 0):
+                r('stick right -1 0'); time.sleep(0.15); r('stick right 0 0'); time.sleep(0.25)
+            for _ in range(right):   # (short ones, a rune each: held for 0.3 s the row goes on by two)
+                sim.state['rs'] = 'stick /user/hand/right/input/thumbstick 1 0'; sim.push(settle=0); time.sleep(0.08)
+                sim.state['rs'] = 'stick /user/hand/right/input/thumbstick 0 0'; sim.push(settle=0); time.sleep(0.6)
+            r('shot rune%d' % right)
+            r('button %s 0' % Y); time.sleep(1.5)
+            r('button %s 1' % Y); time.sleep(0.15); r('button %s 0' % Y); time.sleep(1.5)
+
+        def vanish(what):   # (Link far off at once: the box's part of the world unloaded; then back by it)
+            r('move right 0.35 1.5 -0.35 %.1f %.1f 0 0.1' % (hy + 20, hp))
+            g.cmd('teleport', '1811.7', '222', '982.6', ok=False)
+            for k in range(8):
+                r('move right %.2f 1.5 -0.35 %.1f %.1f 0 0.3' % (0.1 + 0.1 * (k & 3), hy + 10 * (k & 3), hp))
+                time.sleep(0.4)
+            f0 = vr().get('world_frames', 0)
+            time.sleep(1)
+            v = vr()
+            check(v.get('world_frames', 0) > f0 + 20, '%s, the box gone: the game plays on (%d frames in a second)' % (what, v.get('world_frames', 0) - f0))
+            r('shot gone_' + what.split()[0])
+            r('button /user/hand/right/input/b/click 1'); time.sleep(0.15); r('button /user/hand/right/input/b/click 0')
+            r('grip right 0')
+            g.cmd('teleport', '%.2f' % (BOX[0] + xoff), '%.2f' % (BOX[1] + 1.0), '%.2f' % (BOX[2] + 5), ok=False)
+            time.sleep(4)
+            r('hand right 0.2 1.35 -0.4 %.1f %.1f 0' % (hy, hp))
+
         try:
             r('pose ahead')
             time.sleep(2)
             g.cmd('teleport', '%.2f' % (BOX[0] + xoff), '%.2f' % (BOX[1] + 1.0), '%.2f' % (BOX[2] + 5), ok=False)
             time.sleep(3)
-            r('button %s 1' % Y)   # (the rune menu: Magnesis, one push right from its row's start)
-            time.sleep(1.0)
-            for _ in range(6):
-                r('stick right -1 0'); time.sleep(0.15); r('stick right 0 0'); time.sleep(0.25)
-            r('stick right 1 0'); time.sleep(0.05); r('stick right 0 0'); time.sleep(0.6)
-            r('button %s 0' % Y); time.sleep(1.5)
-            r('button %s 1' % Y); time.sleep(0.15); r('button %s 0' % Y); time.sleep(1.5)   # (used: L)
+            rune(2, home=True)   # (Magnesis: two bombs before it)
             cam = g.cmd('camera', ok=False)
             dx, dy, dz = BOX[0] - cam['x'], BOX[1] + 0.3 - cam['y'], BOX[2] - cam['z']
             hy = -(((math.degrees(math.atan2(dx, dz)) - cam['yaw']) + 180) % 360 - 180)
@@ -90,16 +116,27 @@ def main():
                 im = np.asarray(Image.open(os.path.join(out, 'aim%d.png' % it)).convert('RGB')).astype(int)
                 yel = (im[..., 0] > 200) & (im[..., 1] > 170) & (im[..., 2] < 80)
                 mag = (im[..., 0] > 180) & (im[..., 2] > 120) & (im[..., 1] < 110)
+                h, w = mag.shape
                 if yel.sum() > 300 or mag.sum() < 30:
                     break
                 ys, xs = np.nonzero(mag)
-                h, w = mag.shape
                 f = w / 2.74
                 hy -= math.degrees(math.atan((xs.mean() - w / 2) / f)) * 0.8
                 hp -= math.degrees(math.atan((ys.mean() - h / 2) / f)) * 0.8
                 r('head 0 1.66 -0.03 %.1f %.1f 0' % (hy, hp))
                 r('hand right 0.2 1.35 -0.4 %.1f %.1f 0' % (hy, hp)); time.sleep(1.0)
+            if a.gone == 'stasis':   # (the box in the middle, found by Magnesis's own light: B, and Stasis there)
+                r('button /user/hand/right/input/b/click 1'); time.sleep(0.15); r('button /user/hand/right/input/b/click 0'); time.sleep(0.8)
+                rune(1)
+                r('shot aimed_stasis')
             r('button %s 1' % A); time.sleep(0.15); r('button %s 0' % A); time.sleep(1.5)   # (grabbed: A)
+            if a.gone == 'stasis':
+                r('shot stopped')
+                im = np.asarray(Image.open(os.path.join(out, 'stopped.png')).convert('RGB')).astype(int)
+                gold = int(((im[..., 0] > 200) & (im[..., 1] > 150) & (im[..., 2] < 110)).sum())
+                check(gold > 200, 'the box stopped by Stasis (%d golden pixels)' % gold)
+                vanish('Stasis on it')
+                return (0 if ok else 1), False
             held = vr().get('magnesis_action', 0)
             check(held, 'Magnesis holds the box')
             if not held:
@@ -108,6 +145,14 @@ def main():
             r('move right 0.2 1.6 -0.4 %.1f %.1f 0 0.6' % (hy, hp)); time.sleep(2.0)   # (lifted, the grip held)
             v = vr()
             y0 = v.get('magnesis_body_yaw')
+            if a.gone:
+                check(y0 is not None, 'the held body found')
+                vanish('Magnesis holding it')
+                check(not vr().get('magnesis_action', 0), 'nothing held any more')
+                rune(0)
+                r('shot aimed')
+                vanish('Aimed at by Magnesis')
+                return (0 if ok else 1), False
             check(y0 is not None, 'the held body found (its heading %s)' % y0)
             if y0 is None:
                 return 1, False

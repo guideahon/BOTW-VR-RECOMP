@@ -35,6 +35,12 @@ CASES = [
      '(2026-12-27)', [PY, 'tools/vr/test_vr_canted.py', '--exe', '{exe}', '--save', '{save}', '--out', '{out}']),
     ('canted-stereo', False, 'the far fog and the light do not go by the head\'s turn: the eyes turned apart, in Stereo (no bug yet)',
      [PY, 'tools/vr/test_vr_canted.py', '--mode', 'stereo', '--exe', '{exe}', '--save', '{save}', '--out', '{out}']),
+    ('rune-gone-magnesis', False, 'the object Magnesis has gone out of the world while the hand is on it: the game plays on (Savage Wind '
+     '#1829, BetterVR 1.0.3\'s crash; no bug here yet)', [PY, 'tools/vr/test_vr_magnesis_spin.py', '--gone', 'magnesis', '--exe', '{exe}',
+                                                          '--save', '{save}', '--out', '{out}']),
+    ('rune-gone-stasis', False, 'the object Stasis has gone out of the world while the hand is on it: the game plays on (Savage Wind '
+     '#1829, BetterVR 1.0.3\'s crash; no bug here yet)', [PY, 'tools/vr/test_vr_magnesis_spin.py', '--gone', 'stasis', '--exe', '{exe}',
+                                                          '--save', '{save}', '--out', '{out}']),
     ('unit-pair', True, 'which eye each game frame draws, in every order (Stereo\'s pair)',
      ['make', '-s', 'VR=1', 'DEPS={deps}', 'B={B}', '{B}/test_vr_pair', '&&', '{B}/test_vr_pair']),
     ('version', True, 'the start screen showed Savage Wind\'s version, not BOTW VR\'s (2026-11-26)',
