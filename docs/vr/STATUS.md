@@ -3,19 +3,20 @@
 *En español: [STATUS.es.md](STATUS.es.md)*
 
 A short summary of what is done and what is missing, as of **2026-12-27** (on Savage Wind 0.7.3, `test` to bcb17bc; latest
-release [alpha 2026.12.27.2](https://github.com/guideahon/BOTW-VR-RECOMP/releases/tag/vr-2026.12.27.2), on Savage Wind 0.7.2). Every
+release [alpha 2026.12.27.3](https://github.com/guideahon/BOTW-VR-RECOMP/releases/tag/vr-2026.12.27.3), on the same). Every
 feature, with its three checks (implemented, AI validated, validated in the headset): [FEATURES.md](FEATURES.md). What
 was done day by day: [DEVLOG.md](DEVLOG.md). The upstreams and what is pending from them: [UPSTREAMS.md](UPSTREAMS.md).
 
 **Numbers:** 213 features; 197 implemented, 188 validated by the automated tests (fake_xr, the hand simulator), 4
 validated in the headset, 1 failing in the headset (O18, Multiview). The regression suite
-(`tools/vr/regress.py`, [TESTING.md](TESTING.md)) has 114 cases (27 for 2026.12.10.2). The whole suite last ran on 2026-12-27 on 2026.12.27.1's code (2026.12.27.2 only mends its Windows build): 101 passed. The other six were looked into one by one: five were the tests' own (a passing cloud, Link's idle, too high a threshold), mended; `scope-look` met a rare bug (the scope short of its place when the game stalls as it opens), mended for the next release. The six, the tests mended, then passed three times each on the same code. With 0.7.3 merged (not released): 107 of 109 (`frustum`: a cloud, mended; `cook`: not explained, 6 of 6 since).
+(`tools/vr/regress.py`, [TESTING.md](TESTING.md)) has 115 cases (27 for 2026.12.10.2). The whole suite last ran on 2026-12-27 on 2026.12.27.3's code: 110 of 114. The other four were the tests' own (a hitch as the aim was asked, too few of the film's frames, a cloud's shadow), mended, and passed twice each on the same code.
 
 ## Where the code is
 
 | Where | What it has | Released |
 |---|---|---|
-| `main` (2026-12-27, later) | Savage Wind 0.7.3 (`test` to bcb17bc), the scope right after a stall | not yet |
+| `main` (2026-12-27, later) | menus, the map and the scope drawn without the monitor's hidden window (no 0.3 s stop on X11): being tested | not yet |
+| tag `vr-2026.12.27.3` (bb3ee76) | Savage Wind 0.7.3 (`test` to bcb17bc); headsets with panels turned outwards; the scope right after a stall; the steady spectator view | yes: Windows, x86_64 (signed), Steam Frame aarch64 (signed) |
 | `main` (2026-12-27) | Savage Wind 0.7.2 and `test` to b418bd1; Multiview by default, each eye its own fog, occlusion, shafts and motion vectors; foveated rendering; the spectator view; Magnesis turned by the wrist; a flurry rush by swinging; closing a menu without the view swinging; the bow put away brings the weapon back | yes: `vr-2026.12.27.2` |
 | tag `vr-2026.12.27.2` (5c3f762) | the row above, and: no arm off its controller, the ground still as the head turns, the drop gesture, the quick menus in 3D, the scope and the Camera rune where you look, elemental blades and rods by swinging | yes: Windows, x86_64 (signed), Steam Frame aarch64 (signed) |
 | tag `vr-2026.12.27.1` (b570619) | the same; it did not compile for Windows | Linux x86_64 only |
